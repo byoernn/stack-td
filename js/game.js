@@ -264,7 +264,9 @@ export function step(G, dt) {
 
 function damage(G, u, dmg, pierce) {
   if (u.state !== 'walk') return;
-  u.hp -= pierce ? dmg : Math.max(1, dmg - u.armor);
+  const v = pierce ? dmg : Math.max(1, dmg - u.armor);
+  u.hp -= v;
+  fx(G, { t: 'dmg', x: u.x, z: u.z, v: Math.round(v * 10) / 10, fly: u.fly });
   if (u.hp <= 0) { u.state = 'dead'; fx(G, { t: 'die', x: u.x, z: u.z, fly: u.fly }); }
 }
 

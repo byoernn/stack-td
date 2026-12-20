@@ -134,6 +134,18 @@ export class Scene3D {
     this.camera.updateProjectionMatrix();
   }
 
+  // Grafikstufe: 'high' oder 'low' (ohne Bloom, kleinere Schatten, weniger Pixel)
+  setQuality(q) {
+    this.quality = q;
+    const low = q === 'low';
+    this.bloom.enabled = !low;
+    this.renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.5));
+    const size = low ? 1024 : 2048;
+    if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
+    this.emberPts.geometry.setDrawRange(0, low ? 90 : 260);
+    this.resize();
+  }
+
   resetView() {
     this.controls.target.set(0, 0, 0.6);
     this.camera.position.set(0, 15, 13);
@@ -286,6 +298,14 @@ export class Scene3D {
     this.rangeRing.visible = true;
   }
 
+  // Bildschirmposition eines Turmplatzes (für Karten-Animationen)
+  slotScreen(id) {
+    const m = this.slotMeshes?.get(id); if (!m) return null;
+    const v = m.g.getWorldPosition(new THREE.Vector3()); v.y += 0.6; v.project(this.camera);
+    const r = this.canvas.getBoundingClientRect();
+    return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+  }
+
   pick(cx, cy) {
     if (!this.slotMeshes) return null;
     const rect = this.canvas.getBoundingClientRect();
@@ -319,6 +339,28 @@ export class Scene3D {
     this.parts.push({ s: o, ring: true, life, max: life, maxR, op: 1 });
   }
 
+  // Schwebende Zahl (Canvas-Sprite, nach Text zwischengespeichert)
+  floatText(text, x, y, z, color = '#ffe6b0', size = 0.5, life = 0.9) {
+    this.textCache = this.textCache || new Map();
+    const key = text + color;
+    let tex = this.textCache.get(key);
+    if (!tex) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+      const x2 = c.getContext('2d');
+      x2.font = '700 46px "Grenze Gotisch", Georgia, serif'; x2.textAlign = 'center'; x2.textBaseline = 'middle';
+      x2.lineWidth = 7; x2.strokeStyle = 'rgba(10,6,4,.9)'; x2.strokeText(text, 64, 34);
+      x2.fillStyle = color; x2.fillText(text, 64, 34);
+      tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      if (this.textCache.size > 200) this.textCache.clear();
+      this.textCache.set(key, tex);
+    }
+    if (this.parts.length > 500) return;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+    s.renderOrder = 20; s.position.set(x + (Math.random() - 0.5) * 0.3, y, z); s.scale.set(size * 2, size, 1);
+    this.dyn.add(s);
+    this.parts.push({ s, v: new THREE.Vector3(0, 1.1, 0), life, max: life, grow: 0, g: -0.6, op: 1, size, text: true });
+  }
+
   consumeFx(G) {
     const last = MAPS[G.mapId].rows.length - 1;
     const castleZ = pid => (pid === 'p' ? last - 2.5 : -2.5) * S + (pid === 'p' ? 0.9 : -0.9);
@@ -329,6 +371,8 @@ export class Scene3D {
       if (e.t === 'hit') { const c = { frosttower: new THREE.Color(0.8, 2.4, 3.5), mage: new THREE.Color(2.6, 1, 4), archer: new THREE.Color(2, 1.6, 1) }[e.kind] || new THREE.Color(2, 2, 2); this.sparks(x, 0.6, z, c, 6, 2, 0.35, 0.1); }
       if (e.t === 'die') { this.puff(x, e.fly ? 1 : 0.3, z, 0x4a4438, 6, 0.6, 1.2, 0.6); this.spawn({ x, y: e.fly ? 1.2 : 0.6, z, color: new THREE.Color(1.2, 1.8, 2.4), add: true, size: 0.35, life: 1.4, g: 1.5, v: new THREE.Vector3(0, 0.8, 0) }); }
       if (e.t === 'shot' && e.kind === 'cannon') this.puff(x, 0.9, z, 0x5a5650, 4, 0.4, 0.9, 0.55);
+      if (e.t === 'dmg' && this.quality !== 'low' || e.t === 'dmg' && e.v >= 3) this.floatText(String(e.v), x, e.fly ? 1.9 : 1.4, z, e.v >= 4 ? '#ffb070' : '#f3e2c0', e.v >= 4 ? 0.55 : 0.42);
+      if (e.t === 'kinghit') this.floatText('−' + e.dmg, 0, 3.2, castleZ(e.pid), '#ff5a46', 1.0, 1.6);
       if (e.t === 'kinghit' || e.t === 'clash') {
         const cz = castleZ(e.pid);
         this.shake[e.pid] = 0.45;
@@ -428,7 +472,7 @@ export class Scene3D {
       if (p.ring) { p.s.scale.setScalar(0.2 + k * p.maxR * S / 2); p.s.material.opacity = Math.max(0, 1 - k); }
       else {
         p.v.y += p.g * dt; p.s.position.addScaledVector(p.v, dt);
-        p.s.scale.setScalar(p.size * (1 + p.grow * k));
+        if (p.text) p.s.scale.set(p.size * 2, p.size, 1); else p.s.scale.setScalar(p.size * (1 + p.grow * k));
         p.s.material.opacity = p.op * Math.max(0, 1 - k) * Math.min(1, k * 8 + 0.3);
       }
       if (p.life <= 0) { this.dyn.remove(p.s); p.s.material.dispose(); if (p.ring) p.s.geometry.dispose(); return false; }

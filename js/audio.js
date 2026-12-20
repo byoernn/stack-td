@@ -5,8 +5,9 @@ const D_MINOR = [62, 65, 67, 69, 72, 74, 77]; // D4 F4 G4 A4 C5 D5 F5
 export class Sound {
   constructor() {
     this.ctx = null; this.last = {}; this.battle = false;
-    try { this.muted = localStorage.getItem('stacksiege-mute') === '1'; } catch { this.muted = false; }
+    try { this.mode = localStorage.getItem('stacksiege-sound') || 'all'; } catch { this.mode = 'all'; }
   }
+  get muted() { return this.mode === 'off'; }
 
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -17,7 +18,7 @@ export class Sound {
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
     this.master.connect(comp); comp.connect(c.destination);
     this.sfx = c.createGain(); this.sfx.gain.value = 0.85; this.sfx.connect(this.master);
-    this.music = c.createGain(); this.music.gain.value = 0.5; this.music.connect(this.master);
+    this.music = c.createGain(); this.music.gain.value = this.mode === 'all' ? 0.5 : 0; this.music.connect(this.master);
     // Hall
     this.verb = c.createConvolver();
     const len = c.sampleRate * 3, ir = c.createBuffer(2, len, c.sampleRate);
@@ -29,10 +30,12 @@ export class Sound {
     this.ambient();
   }
 
-  setMuted(m) {
-    this.muted = m;
-    try { localStorage.setItem('stacksiege-mute', m ? '1' : '0'); } catch { /* egal */ }
-    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.1);
+  setMode(m) {
+    this.mode = m;
+    try { localStorage.setItem('stacksiege-sound', m); } catch { /* egal */ }
+    if (!this.ctx) return;
+    this.master.gain.setTargetAtTime(m === 'off' ? 0 : 0.9, this.ctx.currentTime, 0.1);
+    this.music.gain.setTargetAtTime(m === 'all' ? 0.5 : 0, this.ctx.currentTime, 0.3);
   }
 
   // ---------- Bausteine ----------
@@ -58,47 +61,90 @@ export class Sound {
   }
   ok(key, gap) { const now = this.ctx.currentTime; if ((this.last[key] || 0) + gap > now) return false; this.last[key] = now; return true; }
 
-  // ---------- Atmosphäre ----------
+  // ---------- Atmosphäre und Musik ----------
   ambient() {
     const c = this.ctx;
-    // Wind
+    // Wind als Grundrauschen
     const w = c.createBufferSource(); w.buffer = this.noiseBuf; w.loop = true;
     const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 0.7;
     const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.06; lg.gain.value = 260; lfo.connect(lg); lg.connect(bp.frequency); lfo.start();
-    const wg = c.createGain(); wg.gain.value = 0.07; w.connect(bp); bp.connect(wg); wg.connect(this.music); w.start();
-    const lfo2 = c.createOscillator(), lg2 = c.createGain(); lfo2.frequency.value = 0.11; lg2.gain.value = 0.035; lfo2.connect(lg2); lg2.connect(wg.gain); lfo2.start();
-    // Tiefer Drone in D
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 240; lp.Q.value = 2;
-    const dl = c.createOscillator(), dg = c.createGain(); dl.frequency.value = 0.04; dg.gain.value = 90; dl.connect(dg); dg.connect(lp.frequency); dl.start();
-    const dv = c.createGain(); dv.gain.value = 0.045; lp.connect(dv); dv.connect(this.music);
-    const s = c.createGain(); s.gain.value = 0.4; dv.connect(s); s.connect(this.verbIn);
-    for (const [f, d] of [[73.42, -6], [73.42, 6], [110, 3], [55, 0]]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(lp); o.start(); }
-    // Ferne Glocken und Chorflächen
-    const bell = () => {
-      if (!this.muted) {
-        const n = D_MINOR[Math.floor(Math.random() * D_MINOR.length)] - (Math.random() < 0.5 ? 12 : 0);
-        this.tone({ type: 'sine', f: NOTE(n), dur: 4, gain: 0.035, a: 1.2, out: this.music, rev: 1.2 });
-        this.tone({ type: 'triangle', f: NOTE(n + 7), dur: 3.5, gain: 0.012, a: 1.6, out: this.music, rev: 1.2 });
-      }
-      setTimeout(bell, 4000 + Math.random() * 6000);
-    };
-    setTimeout(bell, 2500);
+    const wg = c.createGain(); wg.gain.value = 0.05; w.connect(bp); bp.connect(wg); wg.connect(this.music); w.start();
+    // Komposition: d-Moll, 4/4, je Takt ein Akkord; die Kampfebene kommt während einer Welle dazu
+    this.bpm = 66; this.step = 0; this.nextT = c.currentTime + 0.3;
+    this.timer = setInterval(() => this.schedule(), 100);
+  }
+
+  // Akkorde (MIDI-Grundtöne + Terz/Quint) für 8 Takte
+  static PROG = [[50, 53, 57], [46, 50, 53], [53, 57, 60], [48, 52, 55], [50, 53, 57], [43, 46, 50], [45, 49, 52], [50, 53, 57]];
+  static MELODY = [ // [Achtel-Position im 8-Takt-Zyklus, MIDI, Länge in Achteln]
+    [0, 74, 3], [3, 72, 1], [4, 69, 4], [8, 70, 3], [11, 69, 1], [12, 65, 4], [16, 69, 2], [18, 72, 2], [20, 74, 4],
+    [24, 72, 3], [27, 70, 1], [28, 67, 4], [32, 74, 3], [35, 77, 1], [36, 76, 4], [40, 74, 2], [42, 70, 2], [44, 67, 4],
+    [48, 69, 3], [51, 70, 1], [52, 73, 4], [56, 74, 8]];
+
+  schedule() {
+    const c = this.ctx;
+    if (c.state !== 'running') return;
+    const e8 = 60 / this.bpm / 2; // Achtel
+    while (this.nextT < c.currentTime + 0.35) {
+      this.note8(this.step, this.nextT, e8);
+      this.step = (this.step + 1) % 64; this.nextT += e8;
+    }
+  }
+
+  note8(st, t, e8) {
+    if (this.mode !== 'all') return;
+    const bar = Math.floor(st / 8), pos = st % 8, ch = Sound.PROG[bar], at = t - this.ctx.currentTime;
+    const cycle = Math.floor(this.nextCycle ?? 0);
+    if (st === 63) this.nextCycle = (this.nextCycle ?? 0) + 1;
+    // Streicherfläche je Takt
+    if (pos === 0) {
+      for (const n of ch) this.string(n, at, e8 * 8.4, 0.022);
+      this.tone({ type: 'triangle', f: NOTE(ch[0] - 12), dur: e8 * 7, gain: 0.09, a: 0.08, at, out: this.music, filter: { f: 400 } });
+    }
+    // Harfen-Arpeggio
+    const arp = [0, 1, 2, 1, 0, 2, 1, 2];
+    if (pos % 1 === 0 && (this.battle || Math.random() < 0.7)) {
+      const n = ch[arp[pos]] + 12 + (pos >= 4 ? 12 : 0);
+      this.pluck(n, at, 0.03);
+    }
+    // Flötenmelodie jeden zweiten Durchlauf
+    if (cycle % 2 === 1) for (const [p8, n, len] of Sound.MELODY) if (p8 === st) this.flute(n, at, e8 * len);
+    // Kampfebene: Ostinato und Trommeln
+    if (this.battle) {
+      this.tone({ type: 'sawtooth', f: NOTE(ch[0] - 12), dur: e8 * 0.45, gain: 0.05, a: 0.005, at, out: this.music, filter: { f: 700 } });
+      if (pos % 2 === 0) this.tone({ type: 'sawtooth', f: NOTE(ch[0]), dur: e8 * 0.35, gain: 0.025, a: 0.005, at, out: this.music, filter: { f: 1200 } });
+      if (pos === 0 || pos === 3 || pos === 6) this.tone({ type: 'sine', f: pos === 0 ? 95 : 120, f2: 45, dur: 0.35, gain: pos === 0 ? 0.3 : 0.16, at, out: this.music, rev: 0.3 });
+      if (pos === 4) this.noise({ dur: 0.14, gain: 0.07, type: 'bandpass', f: 1800, q: 0.8, at, out: this.music, rev: 0.3 });
+      if (bar === 7 && pos >= 4) this.tone({ type: 'sine', f: 140, f2: 60, dur: 0.2, gain: 0.12, at: at + e8 / 2, out: this.music });
+    }
+  }
+
+  string(n, at, dur, gain) {
+    const c = this.ctx, t = c.currentTime + at, g = c.createGain(), fl = c.createBiquadFilter();
+    fl.type = 'lowpass'; fl.frequency.value = 900; fl.Q.value = 0.5;
+    for (const d of [-7, 7]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = NOTE(n); o.detune.value = d; o.connect(fl); o.start(t); o.stop(t + dur + 0.6); }
+    fl.connect(g);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + dur * 0.35); g.gain.linearRampToValueAtTime(gain * 0.8, t + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.5);
+    g.connect(this.music); const s = c.createGain(); s.gain.value = 0.6; g.connect(s); s.connect(this.verbIn);
+  }
+  pluck(n, at, gain) {
+    this.tone({ type: 'triangle', f: NOTE(n), dur: 1.4, gain, a: 0.003, at, out: this.music, rev: 0.7 });
+    this.tone({ type: 'sine', f: NOTE(n + 12), dur: 0.5, gain: gain * 0.4, a: 0.003, at, out: this.music });
+  }
+  flute(n, at, dur) {
+    const c = this.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(), v = c.createOscillator(), vg = c.createGain();
+    o.type = 'sine'; o.frequency.value = NOTE(n); v.frequency.value = 5.2; vg.gain.value = 5; v.connect(vg); vg.connect(o.detune);
+    o.connect(g);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.045, t + 0.12); g.gain.setValueAtTime(0.04, t + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
+    g.connect(this.music); const s = c.createGain(); s.gain.value = 0.9; g.connect(s); s.connect(this.verbIn);
+    this.noise({ dur: 0.08, gain: 0.006, type: 'bandpass', f: NOTE(n) * 2, q: 4, at, out: this.music });
+    for (const x of [o, v]) { x.start(t); x.stop(t + dur + 0.3); }
   }
 
   setBattle(on) {
     if (!this.ctx || on === this.battle) return;
     this.battle = on;
-    clearInterval(this.drumT);
-    if (!on) return;
-    let beat = 0;
-    this.drumT = setInterval(() => {
-      if (this.muted) return;
-      const acc = beat % 4 === 0;
-      this.tone({ type: 'sine', f: acc ? 95 : 120, f2: 45, dur: 0.35, gain: acc ? 0.32 : 0.16, out: this.music, rev: 0.3 });
-      this.noise({ dur: 0.08, gain: acc ? 0.06 : 0.03, type: 'lowpass', f: 900, out: this.music });
-      if (beat % 8 === 6) this.tone({ type: 'sine', f: 140, f2: 60, dur: 0.25, gain: 0.14, at: 0.15, out: this.music });
-      beat++;
-    }, 330);
+    this.bpm = on ? 92 : 66;
   }
 
   // ---------- Effekte ----------

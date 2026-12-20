@@ -17,9 +17,16 @@ import { GLYPH, mapIcon } from './icons.js';
   // Ton startet mit der ersten Eingabe (Browser-Regel)
   const unlock = () => { sound.start(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
   addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
-  const muteIcon = () => { $('muteBtn').innerHTML = sound.muted ? GLYPH.soundOff : GLYPH.soundOn; };
+  const MODES = { all: 'Musik und Effekte', sfx: 'Nur Effekte', off: 'Ton aus' };
+  const muteIcon = () => { const b = $('muteBtn'); b.innerHTML = sound.mode === 'off' ? GLYPH.soundOff : sound.mode === 'sfx' ? GLYPH.soundFx : GLYPH.soundOn; b.title = b.ariaLabel = 'Ton: ' + MODES[sound.mode]; };
   muteIcon();
-  $('muteBtn').onclick = () => { sound.start(); sound.setMuted(!sound.muted); muteIcon(); };
+  $('muteBtn').onclick = () => { sound.start(); const m = { all: 'sfx', sfx: 'off', off: 'all' }[sound.mode]; sound.setMode(m); muteIcon(); toast(MODES[m]); };
+  // Grafikstufe: auf Touch-Geräten und kleinen Bildschirmen standardmäßig niedrig
+  let quality = 'high';
+  try { quality = localStorage.getItem('stacksiege-quality') || (matchMedia('(pointer:coarse)').matches || innerWidth < 820 ? 'low' : 'high'); } catch { /* egal */ }
+  const applyQuality = () => { scene.setQuality(quality); const b = $('qualBtn'); b.textContent = quality === 'high' ? 'HQ' : 'LQ'; b.title = b.ariaLabel = 'Grafik: ' + (quality === 'high' ? 'hoch' : 'niedrig'); };
+  applyQuality();
+  $('qualBtn').onclick = () => { quality = quality === 'high' ? 'low' : 'high'; try { localStorage.setItem('stacksiege-quality', quality); } catch { /* egal */ } applyQuality(); toast('Grafik: ' + (quality === 'high' ? 'hoch' : 'niedrig')); };
   $('logBtn').innerHTML = GLYPH.log;
   document.addEventListener('click', e => { if (e.target.closest('button')) sound.play('click'); });
 
@@ -41,7 +48,7 @@ import { GLYPH, mapIcon } from './icons.js';
   $('logBtn').onclick = () => $('log').classList.toggle('on');
 
   function start(g) {
-    G = g; sel = null; lastLog = G.log.length; lastKey = '';
+    G = g; sel = null; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
     if (G.phase === 'over') G.shownOver = false;
     scene.build(G);
     scene.resetView();
@@ -103,6 +110,8 @@ import { GLYPH, mapIcon } from './icons.js';
     $('pStack').innerHTML = stackHtml(p); $('pStack').classList.toggle('charged', p.charged);
     $('pStackInfo').innerHTML = p.charged ? '<span class="charged">· geladen, stürmt nächsten Zug</span>' : `· ${p.stack.length} / ${RULES.stackMax}${p.stack.length === RULES.stackMax ? ' · Zug beenden lädt ihn' : ''}`;
     $('hand').innerHTML = p.hand.map((c, i) => cardHtml(c, p, i, p.hand.length)).join('');
+    for (const el of $('hand').children) { const u = +el.dataset.uid; if (knownHand.size && !knownHand.has(u)) el.classList.add('new'); }
+    knownHand = new Set(p.hand.map(c => c.uid));
     const mine = G.turn === 'p' && G.phase === 'play';
     $('end').disabled = !mine;
     $('release').disabled = !mine || !p.stack.length || p.charged || p.stack.length === RULES.stackMax;
@@ -131,6 +140,37 @@ import { GLYPH, mapIcon } from './icons.js';
     lastLog = n;
   }
 
+  // ---------- Animationen ----------
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let knownHand = new Set();
+  function fly(srcEl, to) {
+    if (reduced || !srcEl || !to) return;
+    const r = srcEl.getBoundingClientRect(), f = srcEl.cloneNode(true);
+    f.classList.add('flyer'); f.classList.remove('sel', 'new');
+    Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', transform: 'none' });
+    document.body.appendChild(f);
+    const dx = to.x - (r.left + r.width / 2), dy = to.y - (r.top + r.height / 2);
+    f.animate([{ transform: 'translate(0,-20px) scale(1.1)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(${to.scale || 0.35}) rotate(${to.rot || 0}deg)`, opacity: 0.2 }], { duration: 480, easing: 'cubic-bezier(.5,0,.75,0)' }).onfinish = () => f.remove();
+  }
+  const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  function playFromHand(uid, slotId) {
+    const el = document.querySelector(`#hand .card[data-uid="${uid}"]`);
+    const P = G.players.p, idx = P.stack.length;
+    const err = Game.playCard(G, 'p', uid, slotId);
+    if (!err && el) {
+      if (slotId) fly(el, { ...scene.slotScreen(slotId), scale: 0.25 });
+      else { const sock = $('pStack').children[Math.min(idx, RULES.stackMax - 1)]; if (sock) fly(el, { ...center(sock), scale: 0.4 }); }
+    }
+    return err;
+  }
+  let revealT = 0;
+  function revealEnemy(id) {
+    const d = CARDS[id], el = $('reveal');
+    el.innerHTML = `<span class="who">Der Feind spielt</span>` + cardHtml({ uid: 0, id }, { energy: 99, stack: [], charged: false }, 0, 1).replace('class="card', 'class="card big');
+    clearTimeout(revealT); revealT = setTimeout(() => { el.innerHTML = ''; }, 1700);
+    sound.play('card', { type: d.type });
+  }
+
   // ---------- Eingaben ----------
   function deselect() { sel = null; scene.highlight([]); if (G) scene.showRange(G, null); dirty = true; }
   function act(err) { if (err) { toast(err); sound.play('deny'); } else dirty = true; }
@@ -145,7 +185,7 @@ import { GLYPH, mapIcon } from './icons.js';
       const ids = Game.validSlots(G, 'p', c.id);
       if (!ids.length) { toast('Kein freier Sockel für diesen Turm.'); return deselect(); }
       sel = uid; scene.highlight(ids); dirty = true; sound.play('card', { type: 'tower' });
-    } else { deselect(); act(Game.playCard(G, 'p', uid)); }
+    } else { deselect(); act(playFromHand(uid)); }
   }
   $('hand').addEventListener('click', e => { const el = e.target.closest('.card'); if (el) clickCard(+el.dataset.uid); });
   $('hand').addEventListener('keydown', e => { if (e.key === 'Enter') { const el = e.target.closest('.card'); if (el) { e.preventDefault(); clickCard(+el.dataset.uid); } } });
@@ -155,10 +195,26 @@ import { GLYPH, mapIcon } from './icons.js';
   $('c').addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || !G) return;
     const id = scene.pick(e.clientX, e.clientY);
-    if (sel && id) { const err = Game.playCard(G, 'p', sel, id); if (!err) deselect(); act(err); }
+    if (sel && id) { const err = playFromHand(sel, id); if (!err) deselect(); act(err); }
     else if (sel) deselect();
+    else if (e.pointerType !== 'mouse') { towerTip(e); clearTimeout(window.__tipT); window.__tipT = setTimeout(() => { $('tip').style.display = 'none'; scene.showRange(G, null); }, 2500); }
   });
+  function towerTip(e) {
+    const tip = $('tip');
+    const id = G && G.phase !== 'over' ? scene.pick(e.clientX, e.clientY) : null;
+    const s = id && G.slots.find(s => s.id === id);
+    if (!s || !s.tower) { tip.style.display = 'none'; if (!sel && G) scene.showRange(G, null); return; }
+    const st = Game.towerStats(s.tower.kind, s.tower.level);
+    tip.innerHTML = `<b>${esc(st.name)}</b><span class="lv">Stufe ${s.tower.level} von ${RULES.maxLevel}</span> · ${s.side === 'p' ? 'deiner' : 'feindlich'}
+      <dl><dt>Schaden</dt><dd>${st.dmg}</dd><dt>Schuss/s</dt><dd>${st.rate.toFixed(2)}</dd><dt>Reichweite</dt><dd>${st.range.toFixed(2)}</dd><dt>Ziele</dt><dd>${st.air ? 'Boden + Luft' : 'nur Boden'}</dd></dl>`;
+    tip.style.display = 'block';
+    tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 16) + 'px';
+    tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + 'px';
+    scene.showRange(G, id, s.tower.kind);
+  }
+  $('c').addEventListener('pointerleave', () => { $('tip').style.display = 'none'; });
   $('c').addEventListener('pointermove', e => {
+    if (G && !sel && e.pointerType === 'mouse') towerTip(e);
     if (!G || !sel) return;
     const c = G.players.p.hand.find(c => c.uid === sel);
     scene.showRange(G, scene.pick(e.clientX, e.clientY), c && c.id);
@@ -178,9 +234,13 @@ import { GLYPH, mapIcon } from './icons.js';
     if (G.turn !== 'e' || G.phase !== 'play') { aiTimer = 1.0; return; }
     aiTimer -= dt;
     if (aiTimer > 0) return;
-    aiTimer = 0.8;
+    aiTimer = 1.1;
     const a = Game.aiAction(G);
-    if (a.type === 'play') { if (Game.playCard(G, 'e', a.uid, a.slot)) Game.endTurn(G, 'e'); }
+    if (a.type === 'play') {
+      const c = G.players.e.hand.find(c => c.uid === a.uid);
+      if (Game.playCard(G, 'e', a.uid, a.slot)) Game.endTurn(G, 'e');
+      else if (c) revealEnemy(c.id);
+    }
     else if (a.type === 'release') { if (Game.release(G, 'e')) Game.endTurn(G, 'e'); }
     else Game.endTurn(G, 'e');
     dirty = true;
