@@ -1,6 +1,8 @@
 # Stack & Siege
 
-Tower-Defense-Kartenspiel im Browser mit 3D-Spielfeld (Three.js). Kein Build-Schritt: reine HTML/CSS/JS-Module, läuft direkt auf GitHub Pages.
+Dark-Fantasy-Tower-Defense-Kartenspiel im Browser mit 3D-Diorama (Three.js). Kein Build-Schritt: reine HTML/CSS/JS-Module, läuft direkt auf GitHub Pages.
+
+**Stil:** Miniatur-Diorama in der Dämmerung – prozedurale Stein-, Holz- und Ziegeltexturen, Fackellicht, Bloom, Nebel und Glut. Kartenbilder werden beim Start aus den 3D-Modellen gerendert. Sound (Atmosphäre, Kampftrommeln, Effekte) wird live mit Web Audio erzeugt – es gibt keine Bild- oder Audiodateien.
 
 ## Regeln (Kurzfassung)
 
@@ -45,7 +47,10 @@ python3 -m http.server 8000
 |---|---|
 | `js/data.js` | Karten, Könige, Felder, Regelwerte (hier wird balanciert) |
 | `js/game.js` | Spiellogik, Wellensimulation, Gegner-KI (ohne Grafik) |
-| `js/scene.js` | 3D-Szene und Low-Poly-Modelle aus Three.js-Grundformen |
-| `js/icons.js` | SVG-Bilder der Karten |
+| `js/scene.js` | 3D-Szene, Licht, Nachbearbeitung, Partikel, Kartenbilder |
+| `js/gfx/models.js` | Modelle: Türme, Monster (mit Gliedmaßen-Animation), Burgen, Könige, Zauber, Umgebung |
+| `js/gfx/textures.js` | Prozedurale Texturen (Stein, Schindeln, Holz, Pflaster, Boden, Runen) |
+| `js/audio.js` | Prozeduraler Sound |
+| `js/icons.js` | UI-Glyphen und Map-Vorschau |
 | `js/main.js` | Oberfläche, Eingaben, Spielschleife |
 | `vendor/` | Three.js r170 (MIT-Lizenz, siehe `vendor/THREE-LICENSE`) |

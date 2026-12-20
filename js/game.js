@@ -129,10 +129,11 @@ export function playCard(G, pid, uid, slotId) {
     if (s.tower) { s.tower.level++; log(G, `${who(pid)}: ${def.name} auf Stufe ${s.tower.level}.`, pid); }
     else { s.tower = { kind: card.id, level: 1, cd: 0, ax: 0, az: 0 }; log(G, `${who(pid)}: ${def.name} gebaut.`, pid); }
     P.discard.push(card.id);
-    fx(G, { t: 'build', x: s.x, z: s.z });
+    fx(G, { t: 'build', x: s.x, z: s.z, level: s.tower.level, pid });
   } else {
     P.stack.push({ uid: card.uid, id: card.id, hp: def.type === 'monster' ? def.hp * (def.count || 1) : 0 });
     log(G, `${who(pid)}: ${def.name} in den Stack (${P.stack.length}/${RULES.stackMax}).`, pid);
+    fx(G, { t: 'card', pid, type: def.type });
   }
   return '';
 }
@@ -247,6 +248,7 @@ export function step(G, dt) {
     if (!best) continue;
     t.cd = 1 / st.rate;
     t.ax = best.x; t.az = best.z;
+    fx(G, { t: 'shot', kind: t.kind, x: s.x, z: s.z });
     W.shots.push({ id: G.nextUid++, kind: t.kind, x: s.x, z: s.z, y: 0.9, target: best.uid, tx: best.x, tz: best.z, dmg: st.dmg, splash: st.splash || 0, slow: st.slow || 0, pierce: !!st.pierce });
   }
   for (const sh of W.shots) {

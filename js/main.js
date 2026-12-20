@@ -1,14 +1,27 @@
-// Verbindet Spiellogik, 3D-Szene und Oberfläche.
+// Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
 import { CARDS, KINGS, MAPS, RULES } from './data.js';
 import * as Game from './game.js';
-import { Scene3D } from './scene.js';
-import { ICONS, KING_ICONS, mapIcon } from './icons.js';
+import { Scene3D, PORTRAIT_SPECS } from './scene.js';
+import { Sound } from './audio.js';
+import { GLYPH, mapIcon } from './icons.js';
 
 {
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const scene = new Scene3D($('c'));
-  let G = null, sel = null, choice = { map: 'kristall', king: 'aldric' }, aiTimer = 0, lastLog = 0, dirty = true, toastT = 0;
+  const sound = new Sound();
+  let G = null, sel = null, choice = { map: 'kristall', king: 'aldric' }, aiTimer = 0, lastLog = 0, dirty = true, toastT = 0, lastKey = '';
+  let PORT = {};
+  const img = id => (PORT[id] ? `<img src="${PORT[id]}" alt="">` : '');
+
+  // Ton startet mit der ersten Eingabe (Browser-Regel)
+  const unlock = () => { sound.start(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
+  addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+  const muteIcon = () => { $('muteBtn').innerHTML = sound.muted ? GLYPH.soundOff : GLYPH.soundOn; };
+  muteIcon();
+  $('muteBtn').onclick = () => { sound.start(); sound.setMuted(!sound.muted); muteIcon(); };
+  $('logBtn').innerHTML = GLYPH.log;
+  document.addEventListener('click', e => { if (e.target.closest('button')) sound.play('click'); });
 
   // ---------- Startbildschirm ----------
   function renderChoices() {
@@ -17,12 +30,12 @@ import { ICONS, KING_ICONS, mapIcon } from './icons.js';
         ${mapIcon(m.rows, m.lanes)}<div><b>${m.name}</b><em>${m.rows.join(' · ')}</em><br><span>${m.desc}</span></div></button>`).join('');
     $('kingChoice').innerHTML = Object.entries(KINGS).map(([id, k]) => `
       <button class="choice ${choice.king === id ? 'on' : ''}" data-king="${id}" aria-pressed="${choice.king === id}">
-        <div class="kp">${KING_ICONS[id]}</div><div><b>${k.name}</b><em>${k.special}</em><br><span>${k.desc}</span></div></button>`).join('');
+        <div class="kp">${img('k_' + id)}</div><div><b>${k.name}</b><em>${k.special}</em><br><span>${k.desc}</span></div></button>`).join('');
   }
-  $('mapChoice').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (b) { choice.map = b.dataset.map; renderChoices(); } });
+  $('mapChoice').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (b) { choice.map = b.dataset.map; renderChoices(); scene.build({ mapId: choice.map, slots: [], fx: [] }); } });
   $('kingChoice').addEventListener('click', e => { const b = e.target.closest('[data-king]'); if (b) { choice.king = b.dataset.king; renderChoices(); } });
   $('startBtn').onclick = () => start(Game.newGame(choice.map, choice.king));
-  $('againBtn').onclick = () => { $('over').classList.add('hidden'); $('start').classList.remove('hidden'); G = null; save(); };
+  $('againBtn').onclick = () => { $('over').classList.add('hidden'); $('start').classList.remove('hidden'); G = null; sound.setBattle(false); };
   $('rulesBtn').onclick = $('helpBtn').onclick = () => $('rules').classList.remove('hidden');
   $('rulesClose').onclick = () => $('rules').classList.add('hidden');
   $('logBtn').onclick = () => $('log').classList.toggle('on');
@@ -31,81 +44,87 @@ import { ICONS, KING_ICONS, mapIcon } from './icons.js';
     G = g; sel = null; lastLog = G.log.length; lastKey = '';
     if (G.phase === 'over') G.shownOver = false;
     scene.build(G);
+    scene.resetView();
     $('start').classList.add('hidden');
     $('over').classList.add('hidden');
-    $('log').innerHTML = '';
     dirty = true;
+    sound.play('turn');
   }
 
   // ---------- Karten ----------
-  function stats(id) {
+  const typeName = { monster: 'Monster', spell: 'Zauber', tower: 'Turm', king: 'König' };
+  function badges(id) {
     const d = CARDS[id];
-    if (d.type === 'monster') return `${d.count ? d.count + '× ' : ''}♥${d.hp} ⚔${d.atk}${d.armor ? ' ⛨' + d.armor : ''}${d.fly ? ' ✈' : ''}`;
-    if (d.type === 'tower') return `⚔${d.dmg} · ${d.rate}/s · ◎${d.range}`;
+    if (d.type === 'monster') return `<span class="badge atk">${GLYPH.atk}${d.atk}${d.count ? '×' + d.count : ''}</span><span class="badge hp">${GLYPH.hp}${d.hp}</span>`;
+    if (d.type === 'tower') return `<span class="badge atk">${GLYPH.atk}${d.dmg}</span><span class="badge rng">${GLYPH.rng}${d.range}</span>`;
     return '';
   }
-  const typeName = { monster: 'Monster', spell: 'Zauber', tower: 'Turm', king: 'König' };
-  function cardHtml(c, P) {
+  function cardText(id) {
+    const d = CARDS[id], extra = [];
+    if (d.type === 'monster') { if (d.armor) extra.push(`Rüstung ${d.armor}`); if (d.fly) extra.push('Fliegend'); }
+    if (d.type === 'tower') extra.push(`${d.rate} Schuss/s`);
+    return `${extra.length ? `<b>${extra.join(' · ')}</b><br>` : ''}${esc(d.desc)}`;
+  }
+  function cardHtml(c, P, i, n) {
     const d = CARDS[c.id];
     const off = d.cost > P.energy || (d.type !== 'tower' && (P.charged || P.stack.length >= RULES.stackMax));
-    return `<div class="card ${d.type} ${sel === c.uid ? 'sel' : ''} ${off ? 'off' : ''}" data-uid="${c.uid}" tabindex="0" role="button" aria-label="${esc(d.name)}, Kosten ${d.cost}">
-      <div class="cost">${d.cost}</div><div class="art">${ICONS[c.id]}</div>
-      <div class="nm">${esc(d.name)}</div><div class="st">${stats(c.id)}</div><div class="ds">${esc(d.desc)}</div><div class="tp">${typeName[d.type]}</div></div>`;
+    const mid = (n - 1) / 2, k = i - mid;
+    return `<div class="card ${d.type} ${sel === c.uid ? 'sel' : ''} ${off ? 'off' : ''}" style="--rot:${k * 4}deg;--lift:${Math.abs(k) * Math.abs(k) * 2.5}px" data-uid="${c.uid}" tabindex="0" role="button" aria-label="${esc(d.name)}, Kosten ${d.cost}: ${esc(d.desc)}">
+      <div class="cost">${d.cost}</div><div class="art">${img(c.id)}</div>
+      <div class="nm">${esc(d.name)}</div><div class="tx">${cardText(c.id)}</div><div class="tp">${typeName[d.type]}</div>${badges(c.id)}</div>`;
   }
   function stackHtml(P) {
     return Array.from({ length: RULES.stackMax }, (_, i) => {
       const c = P.stack[i];
-      if (!c) return `<div class="mini"></div>`;
+      if (!c) return `<div class="sock"></div>`;
       const d = CARDS[c.id];
-      return `<div class="mini f ${d.type}" title="${esc(d.name)}${d.type === 'monster' ? ' – Verteidigung ' + c.hp : ''}">${ICONS[c.id]}${d.type === 'monster' ? `<span class="h">${c.hp}</span>` : ''}</div>`;
+      return `<div class="sock f ${d.type}" title="${esc(d.name)}${d.type === 'monster' ? ' – Verteidigung ' + c.hp : ''}">${img(c.id)}${d.type === 'monster' ? `<span class="h">${c.hp}</span>` : ''}</div>`;
     }).join('');
   }
   function kingHtml(P, pid) {
     const k = KINGS[P.king];
     const en = Array.from({ length: RULES.energyCap }, (_, i) => `<i class="${i < P.energy ? 'on' : ''}"></i>`).join('');
-    return `<div class="portrait">${KING_ICONS[P.king]}</div><div class="info">
-      <div class="name">${k.name}</div><div class="hp"><i style="width:${P.hp / RULES.kingHp * 100}%"></i></div>
-      <div class="meta"><span><b>${P.hp}</b>/${RULES.kingHp} ♥</span>${pid === 'p' ? `<span class="energy" title="Energie ${P.energy}">${en}</span>` : `<span>Hand <b>${P.hand.length}</b></span>`}<span>Deck <b>${P.deck.length}</b></span></div></div>`;
+    return `<div class="portrait">${img('k_' + P.king)}</div><div class="info">
+      <div class="name">${k.name}</div><div class="vial"><i style="width:${P.hp / RULES.kingHp * 100}%"></i></div>
+      <div class="meta"><span><b>${P.hp}</b> / ${RULES.kingHp}</span>${pid === 'p' ? `<span class="embers" title="Glut ${P.energy}">${en}</span>` : `<span>Hand <b>${P.hand.length}</b></span>`}<span>Deck <b>${P.deck.length}</b></span></div></div>`;
   }
 
-  let lastKey = '';
   function render() {
     if (!G) return;
     const p = G.players.p, e = G.players.e;
-    const key = JSON.stringify([G.turn, G.phase, G.round, G.speed, sel, G.log.length, G.wave && [G.wave.attacker, G.wave.full],
+    const key = JSON.stringify([G.turn, G.phase, G.round, G.speed, sel, G.log.length, Object.keys(PORT).length, G.wave && [G.wave.attacker, G.wave.full],
       [p, e].map(P => [P.hp, P.energy, P.charged, P.deck.length, P.hand.map(c => c.uid), P.stack.map(c => c.id + c.hp)])]);
     dirty = false;
     if (key === lastKey) return;
     lastKey = key;
-    $('eKing').className = 'kingbox e'; $('eKing').innerHTML = kingHtml(e, 'e');
-    $('pKing').className = 'kingbox p'; $('pKing').innerHTML = kingHtml(p, 'p');
+    $('eKing').innerHTML = kingHtml(e, 'e');
+    $('pKing').innerHTML = kingHtml(p, 'p');
     $('eStack').innerHTML = stackHtml(e); $('eStack').classList.toggle('charged', e.charged);
     $('pStack').innerHTML = stackHtml(p); $('pStack').classList.toggle('charged', p.charged);
-    $('pStackInfo').innerHTML = p.charged ? '<span class="charged">· voll geladen, startet nächsten Zug</span>' : `· ${p.stack.length}/${RULES.stackMax}${p.stack.length === RULES.stackMax ? ' – Zug beenden lädt ihn' : ''}`;
-    $('hand').innerHTML = p.hand.map(c => cardHtml(c, p)).join('');
+    $('pStackInfo').innerHTML = p.charged ? '<span class="charged">· geladen, stürmt nächsten Zug</span>' : `· ${p.stack.length} / ${RULES.stackMax}${p.stack.length === RULES.stackMax ? ' · Zug beenden lädt ihn' : ''}`;
+    $('hand').innerHTML = p.hand.map((c, i) => cardHtml(c, p, i, p.hand.length)).join('');
     const mine = G.turn === 'p' && G.phase === 'play';
     $('end').disabled = !mine;
     $('release').disabled = !mine || !p.stack.length || p.charged || p.stack.length === RULES.stackMax;
     $('speed').textContent = `${G.speed}×`;
     const b = $('banner');
     b.className = '';
-    if (G.phase === 'wave') b.textContent = G.wave.attacker === 'p' ? (G.wave.full ? 'Deine volle Welle greift an!' : 'Deine Welle greift an') : (G.wave.full ? 'Volle Feindwelle!' : 'Feindwelle!');
+    if (G.phase === 'wave') b.textContent = G.wave.attacker === 'p' ? (G.wave.full ? 'Deine volle Welle stürmt!' : 'Deine Welle marschiert') : (G.wave.full ? 'Volle Feindwelle!' : 'Feindwelle!');
     else if (G.phase === 'over') b.textContent = '';
-    else if (G.turn === 'e') b.textContent = 'Gegner ist am Zug …';
-    else if (e.charged) { b.textContent = 'Gegner-Stack voll geladen – dein Verteidigungszug!'; b.className = 'warn'; }
-    else b.textContent = sel ? 'Wähle einen blauen Turmplatz' : `Runde ${G.round} – dein Zug`;
+    else if (G.turn === 'e') b.textContent = 'Der Feind plant …';
+    else if (e.charged) { b.textContent = 'Feindlicher Stack geladen – wappne dich!'; b.className = 'warn'; }
+    else b.textContent = sel ? 'Wähle einen leuchtenden Sockel' : `Runde ${G.round} · Dein Zug`;
     b.style.display = b.textContent ? '' : 'none';
-    const logs = G.log.map(l => `<p class="${l.kind}">${esc(l.msg)}</p>`).join('');
-    $('log').innerHTML = logs; $('log').scrollTop = 1e6;
+    $('log').innerHTML = '<h3>Chronik</h3>' + G.log.map(l => `<p class="${l.kind}">${esc(l.msg)}</p>`).join('');
+    $('log').scrollTop = 1e6;
   }
 
-  function toast(main, sub = '') {
-    $('toast').innerHTML = `${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
+  function toast(main) {
+    $('toast').textContent = main;
     $('toast').classList.add('on');
-    clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1800);
+    clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1900);
   }
   function checkLogToasts() {
-    // Wichtige Ereignisse groß einblenden
     const n = G.log.length;
     if (lastLog > n) lastLog = 0;
     for (const l of G.log.slice(lastLog)) if (l.kind === 'big') toast(l.msg);
@@ -113,8 +132,8 @@ import { ICONS, KING_ICONS, mapIcon } from './icons.js';
   }
 
   // ---------- Eingaben ----------
-  function deselect() { sel = null; scene.highlight([]); scene.showRange(G, null); dirty = true; }
-  function act(err) { if (err) toast(err); else { dirty = true; save(); } }
+  function deselect() { sel = null; scene.highlight([]); if (G) scene.showRange(G, null); dirty = true; }
+  function act(err) { if (err) { toast(err); sound.play('deny'); } else dirty = true; }
   function clickCard(uid) {
     if (!G || G.turn !== 'p' || G.phase !== 'play') return;
     const c = G.players.p.hand.find(c => c.uid === uid);
@@ -122,11 +141,10 @@ import { ICONS, KING_ICONS, mapIcon } from './icons.js';
     const d = CARDS[c.id];
     if (d.type === 'tower') {
       if (sel === uid) return deselect();
-      if (d.cost > G.players.p.energy) return toast('Zu wenig Energie.');
-      sel = uid;
+      if (d.cost > G.players.p.energy) { sound.play('deny'); return toast('Zu wenig Glut.'); }
       const ids = Game.validSlots(G, 'p', c.id);
-      if (!ids.length) { toast('Kein freier Platz für diesen Turm.'); return deselect(); }
-      scene.highlight(ids); dirty = true;
+      if (!ids.length) { toast('Kein freier Sockel für diesen Turm.'); return deselect(); }
+      sel = uid; scene.highlight(ids); dirty = true; sound.play('card', { type: 'tower' });
     } else { deselect(); act(Game.playCard(G, 'p', uid)); }
   }
   $('hand').addEventListener('click', e => { const el = e.target.closest('.card'); if (el) clickCard(+el.dataset.uid); });
@@ -137,11 +155,8 @@ import { ICONS, KING_ICONS, mapIcon } from './icons.js';
   $('c').addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || !G) return;
     const id = scene.pick(e.clientX, e.clientY);
-    if (sel && id) {
-      const err = Game.playCard(G, 'p', sel, id);
-      if (!err) deselect();
-      act(err);
-    } else if (sel) deselect();
+    if (sel && id) { const err = Game.playCard(G, 'p', sel, id); if (!err) deselect(); act(err); }
+    else if (sel) deselect();
   });
   $('c').addEventListener('pointermove', e => {
     if (!G || !sel) return;
@@ -160,26 +175,30 @@ import { ICONS, KING_ICONS, mapIcon } from './icons.js';
 
   // ---------- Gegner-KI ----------
   function aiTick(dt) {
-    if (G.turn !== 'e' || G.phase !== 'play') { aiTimer = 0.9; return; }
+    if (G.turn !== 'e' || G.phase !== 'play') { aiTimer = 1.0; return; }
     aiTimer -= dt;
     if (aiTimer > 0) return;
-    aiTimer = 0.75;
+    aiTimer = 0.8;
     const a = Game.aiAction(G);
-    if (a.type === 'play') {
-      const err = Game.playCard(G, 'e', a.uid, a.slot);
-      if (err) Game.endTurn(G, 'e');
-    } else if (a.type === 'release') { if (Game.release(G, 'e')) Game.endTurn(G, 'e'); }
+    if (a.type === 'play') { if (Game.playCard(G, 'e', a.uid, a.slot)) Game.endTurn(G, 'e'); }
+    else if (a.type === 'release') { if (Game.release(G, 'e')) Game.endTurn(G, 'e'); }
     else Game.endTurn(G, 'e');
-    dirty = true; save();
+    dirty = true;
   }
 
-  // ---------- Speichern über Neuladen hinweg ----------
+  // ---------- Zustand über Neuladen hinweg ----------
   const hot = window.claude?.hot;
-  function save() { /* Zustand wird beim Snapshot gelesen */ }
   hot?.snapshot?.(() => (G ? { G: { ...G, fx: [] } } : {}));
   function boot(data) {
     renderChoices();
+    scene.build({ mapId: choice.map, slots: [], fx: [] });
     if (data && data.G && data.G.players) start(data.G);
+    // Kartenbilder aus den 3D-Modellen rendern, sobald die Seite steht
+    setTimeout(() => {
+      try { PORT = Scene3D.portraits(PORTRAIT_SPECS()); } catch (err) { console.warn('Kartenbilder fehlgeschlagen', err); }
+      $('loading').style.display = 'none';
+      renderChoices(); dirty = true; lastKey = '';
+    }, 60);
   }
   hot?.ready ? hot.ready(boot) : boot(hot?.data ?? {});
 
@@ -194,24 +213,26 @@ import { ICONS, KING_ICONS, mapIcon } from './icons.js';
         dirty = true;
       }
       if (G.phase === 'play') aiTick(dt);
+      sound.setBattle(G.phase === 'wave');
       if (G.phase !== wasPhase || G.turn !== wasTurn) {
-        if (G.phase === 'play' && G.turn === 'p' && wasTurn === 'e') toast('Dein Zug');
+        if (G.phase === 'play' && G.turn === 'p' && wasTurn === 'e') { toast('Dein Zug'); sound.play('turn'); }
         wasPhase = G.phase; wasTurn = G.turn; dirty = true;
       }
       checkLogToasts();
       if (G.phase === 'over' && !G.shownOver) {
         G.shownOver = true;
         const won = G.winner === 'p';
-        $('overTitle').textContent = won ? 'Sieg!' : 'Niederlage';
-        $('overText').textContent = won ? `Die Burg von ${KINGS[G.players.e.king].name} ist gefallen – nach ${G.round} Runden.` : `${KINGS[G.players.e.king].name} hat deine Burg erobert. Versuch es noch einmal.`;
-        setTimeout(() => $('over').classList.remove('hidden'), 1200);
+        sound.play(won ? 'win' : 'lose');
+        $('overTitle').textContent = won ? 'Sieg!' : 'Gefallen';
+        $('overText').textContent = won ? `Die Burg von ${KINGS[G.players.e.king].name} liegt in Trümmern – nach ${G.round} Runden.` : `${KINGS[G.players.e.king].name} hat deine Burg erobert. Sammle dein Heer und versuch es erneut.`;
+        setTimeout(() => $('over').classList.remove('hidden'), 1400);
       }
       if (dirty) render();
-      scene.sync(G, dt);
-    } else scene.renderer.render(scene.scene, scene.camera);
+      sound.handle(G.fx);
+    }
+    document.body.classList.toggle('nogame', !G);
+    scene.sync(G, dt);
     requestAnimationFrame(frame);
   }
-  // Hintergrund für den Startbildschirm
-  scene.build({ mapId: 'kristall', slots: [], fx: [] });
   requestAnimationFrame(frame);
 }

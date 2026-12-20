@@ -1,0 +1,202 @@
+// Prozedurale Texturen (Canvas): Stein, Ziegel, Holz, Pflaster, Boden, Partikel, Runen.
+import * as THREE from 'three';
+
+// ---------- Rauschen ----------
+function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+function vnoise(x, y, s, period) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const w = v => ((v % period) + period) % period;
+  const a = hash(w(xi), w(yi), s), b = hash(w(xi + 1), w(yi), s), c = hash(w(xi), w(yi + 1), s), d = hash(w(xi + 1), w(yi + 1), s);
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+// Kachelbares fbm: x,y in [0,1)
+export function fbm(x, y, s = 1, oct = 4, base = 4) {
+  let sum = 0, amp = 0.5, f = base;
+  for (let o = 0; o < oct; o++) { sum += amp * vnoise(x * f, y * f, s + o * 17, f); amp *= 0.5; f *= 2; }
+  return sum / (1 - Math.pow(0.5, oct));
+}
+export function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
+
+function canvas(n) { const c = document.createElement('canvas'); c.width = c.height = n; return c; }
+function tex(c, srgb = true, rep = 1) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep);
+  t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const mix = (a, b, t) => a + (b - a) * t;
+function rgb(hex) { return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]; }
+
+// Zeichnet Farb- und Höhenbild Pixel für Pixel. f(u,v) -> [r,g,b,height]
+function paint(n, f) {
+  const c = canvas(n), h = canvas(n), cx = c.getContext('2d'), hx = h.getContext('2d');
+  const ci = cx.createImageData(n, n), hi = hx.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const [r, g, b, ht] = f(x / n, y / n, x, y), i = (y * n + x) * 4;
+    ci.data[i] = r; ci.data[i + 1] = g; ci.data[i + 2] = b; ci.data[i + 3] = 255;
+    const hv = Math.max(0, Math.min(255, ht * 255));
+    hi.data[i] = hi.data[i + 1] = hi.data[i + 2] = hv; hi.data[i + 3] = 255;
+  }
+  cx.putImageData(ci, 0, 0); hx.putImageData(hi, 0, 0);
+  return { c, h };
+}
+
+// Unregelmäßige Steinquader
+export function stoneTex(base = 0x77746c, seed = 3, rows = 6) {
+  const r = rng(seed), [R, G, B] = rgb(base);
+  const bricks = [];
+  for (let row = 0; row < rows; row++) {
+    let x = row % 2 ? -r() * 0.3 : 0;
+    const off = r() * 0.1;
+    while (x < 1) { const w = 0.22 + r() * 0.22; bricks.push({ row, x0: x, x1: x + w, tone: 0.75 + r() * 0.4, off }); x += w; }
+  }
+  const { c, h } = paint(256, (u, v) => {
+    const row = Math.floor(v * rows), fv = v * rows - row;
+    let br = null;
+    for (const b of bricks) if (b.row === row && ((u >= b.x0 && u < b.x1) || (u + 1 >= b.x0 && u + 1 < b.x1))) { br = b; break; }
+    const fu = br ? ((u - br.x0 + 1) % 1) / (br.x1 - br.x0) : 0;
+    const edge = Math.min(fv, 1 - fv, fu * 3, (1 - fu) * 3);
+    const n = fbm(u, v, seed, 5, 8), n2 = fbm(u, v, seed + 9, 3, 32);
+    const mortar = edge < 0.06;
+    const tone = br ? br.tone : 0.6;
+    const k = mortar ? 0.35 : tone * (0.7 + n * 0.5) * (0.85 + n2 * 0.25) * (edge < 0.15 ? 0.8 + edge * 1.3 : 1);
+    const moss = Math.max(0, fbm(u, v, seed + 40, 4, 4) - 0.6) * 2.2;
+    return [R * k * (1 - moss * 0.4), G * k * (1 + moss * 0.1), B * k * (1 - moss * 0.5), mortar ? 0.1 : 0.55 + n * 0.35 - (edge < 0.15 ? (0.15 - edge) * 2 : 0)];
+  });
+  return { map: tex(c), bump: tex(h, false) };
+}
+
+// Dachschindeln
+export function shingleTex(base = 0x5a2e2a, seed = 5) {
+  const [R, G, B] = rgb(base), rows = 10, cols = 8;
+  const { c, h } = paint(256, (u, v) => {
+    const row = Math.floor(v * rows), fv = v * rows - row;
+    const uu = u * cols + (row % 2) * 0.5, col = Math.floor(uu), fu = uu - col;
+    const round = Math.hypot((fu - 0.5) * 1.4, (1 - fv) * 0.9);
+    const t = 0.65 + hash(col, row, seed) * 0.45;
+    const n = fbm(u, v, seed, 4, 16);
+    const shade = fv < 0.12 ? 0.45 : 0.75 + fv * 0.3;
+    const k = t * shade * (0.8 + n * 0.35) * (round > 0.9 ? 0.6 : 1);
+    return [R * k, G * k, B * k, fv * 0.8 + n * 0.2];
+  });
+  return { map: tex(c), bump: tex(h, false) };
+}
+
+// Holzbretter
+export function plankTex(base = 0x6b4a2e, seed = 7) {
+  const [R, G, B] = rgb(base), n = 5;
+  const { c, h } = paint(256, (u, v) => {
+    const p = Math.floor(u * n), fu = u * n - p;
+    const grain = fbm((u * 3 + p * 0.37) % 1, v, seed + p, 4, 4);
+    const lines = 0.5 + 0.5 * Math.sin((v * 40 + grain * 12 + p * 3) );
+    const gap = fu < 0.05 || fu > 0.95;
+    const t = 0.75 + hash(p, 0, seed) * 0.35;
+    const k = gap ? 0.25 : t * (0.7 + lines * 0.2 + grain * 0.3);
+    return [R * k, G * k, B * k, gap ? 0 : 0.5 + lines * 0.2];
+  });
+  return { map: tex(c), bump: tex(h, false) };
+}
+
+// Kopfsteinpflaster (Voronoi)
+export function cobbleTex(base = 0x6e655a, seed = 11) {
+  const r = rng(seed), pts = [];
+  for (let i = 0; i < 46; i++) pts.push([r(), r(), 0.7 + r() * 0.45]);
+  const [R, G, B] = rgb(base);
+  const { c, h } = paint(256, (u, v) => {
+    let d1 = 9, d2 = 9, t = 1;
+    for (const [px, py, tone] of pts) for (const ox of [-1, 0, 1]) for (const oy of [-1, 0, 1]) {
+      const d = Math.hypot(u - px - ox, v - py - oy);
+      if (d < d1) { d2 = d1; d1 = d; t = tone; } else if (d < d2) d2 = d;
+    }
+    const e = d2 - d1, n = fbm(u, v, seed, 4, 16);
+    const gap = e < 0.018;
+    const dirt = fbm(u, v, seed + 3, 3, 4);
+    const k = gap ? 0.3 : t * (0.75 + n * 0.35) * Math.min(1, 0.6 + e * 8);
+    return [mix(R * k, 90 * k, dirt * 0.4), mix(G * k, 72 * k, dirt * 0.4), mix(B * k, 50 * k, dirt * 0.4), gap ? 0 : Math.min(1, 0.4 + e * 6) * (0.8 + n * 0.2)];
+  });
+  return { map: tex(c), bump: tex(h, false) };
+}
+
+// Waldboden: Moos, Erde, Laub
+export function groundTex(seed = 13) {
+  const { c, h } = paint(512, (u, v) => {
+    const n = fbm(u, v, seed, 5, 4), m = fbm(u, v, seed + 5, 4, 16), d = fbm(u, v, seed + 9, 3, 64);
+    const moss = Math.min(1, Math.max(0, (n - 0.42) * 3));
+    const r = mix(92, 60, moss) * (0.75 + d * 0.4), g = mix(74, 82, moss) * (0.75 + d * 0.4), b = mix(52, 44, moss) * (0.75 + d * 0.4);
+    const leaf = hash(Math.floor(u * 140), Math.floor(v * 140), seed) > 0.985;
+    return leaf ? [92, 54, 28, 0.7] : [r * (0.8 + m * 0.3), g * (0.8 + m * 0.3), b * (0.8 + m * 0.3), n * 0.6 + d * 0.4];
+  });
+  return { map: tex(c, true, 14), bump: tex(h, false, 14) };
+}
+
+// Gebürstetes, angelaufenes Metall
+export function metalTex(base = 0x4a4d52, seed = 17) {
+  const [R, G, B] = rgb(base);
+  const { c } = paint(128, (u, v) => {
+    const s = fbm(u * 0.2 % 1, v, seed, 4, 32), n = fbm(u, v, seed + 2, 4, 8);
+    const k = 0.7 + s * 0.3 + n * 0.2;
+    return [R * k, G * k, B * k, 0];
+  });
+  return tex(c);
+}
+
+// Weicher Partikel
+export function softSprite() {
+  const c = canvas(64), x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// Rauchwolke (unregelmäßig)
+export function smokeSprite() {
+  const { c } = paint(64, (u, v) => {
+    const d = Math.hypot(u - 0.5, v - 0.5) * 2, n = fbm(u, v, 21, 4, 4);
+    const a = Math.max(0, 1 - d - (n - 0.5) * 0.8);
+    return [255, 255, 255, a];
+  });
+  // Höhe als Alpha übernehmen
+  const x = c.getContext('2d'), img = x.getImageData(0, 0, 64, 64);
+  for (let y = 0; y < 64; y++) for (let i = 0; i < 64; i++) {
+    const d = Math.hypot(i / 64 - 0.5, y / 64 - 0.5) * 2, n = fbm(i / 64, y / 64, 21, 4, 4);
+    img.data[(y * 64 + i) * 4 + 3] = Math.max(0, Math.min(255, (1 - d - (n - 0.5) * 0.8) * 255));
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// Runenkreis für Turmplätze (als Alpha/Emissive)
+export function runeRingTex(seed = 23) {
+  const c = canvas(256), x = c.getContext('2d'), r = rng(seed);
+  x.translate(128, 128);
+  x.strokeStyle = '#fff'; x.lineCap = 'round';
+  x.lineWidth = 3; x.beginPath(); x.arc(0, 0, 118, 0, Math.PI * 2); x.stroke();
+  x.lineWidth = 1.5; x.beginPath(); x.arc(0, 0, 96, 0, Math.PI * 2); x.stroke();
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    x.save(); x.rotate(i / n * Math.PI * 2); x.translate(0, -107); x.lineWidth = 2.2;
+    x.beginPath();
+    const k = Math.floor(r() * 5);
+    if (k === 0) { x.moveTo(0, -7); x.lineTo(0, 7); x.moveTo(0, -3); x.lineTo(5, -7); }
+    if (k === 1) { x.moveTo(-4, 7); x.lineTo(0, -7); x.lineTo(4, 7); }
+    if (k === 2) { x.moveTo(0, -7); x.lineTo(0, 7); x.moveTo(-4, -2); x.lineTo(4, 2); }
+    if (k === 3) { x.moveTo(-4, -7); x.lineTo(4, 0); x.lineTo(-4, 7); }
+    if (k === 4) { x.moveTo(0, -7); x.lineTo(0, 7); x.moveTo(0, 0); x.lineTo(5, 5); x.moveTo(0, 0); x.lineTo(-5, 5); }
+    x.stroke(); x.restore();
+  }
+  const t = new THREE.CanvasTexture(c); return t;
+}
+
+// Fahnenstoff mit Wappen
+export function bannerTex(color, emblem) {
+  const c = canvas(128), x = c.getContext('2d');
+  x.fillStyle = color; x.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 1400; i++) { x.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+  x.strokeStyle = '#d8b46a'; x.lineWidth = 5; x.strokeRect(6, 6, 116, 116);
+  x.fillStyle = '#d8b46a'; x.translate(64, 64);
+  if (emblem === 'p') { x.beginPath(); x.moveTo(0, -36); x.lineTo(28, -20); x.lineTo(24, 18); x.lineTo(0, 38); x.lineTo(-24, 18); x.lineTo(-28, -20); x.closePath(); x.fill(); x.fillStyle = color; x.fillRect(-4, -26, 8, 52); x.fillRect(-18, -8, 36, 8); }
+  else { x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 16 : 36; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}

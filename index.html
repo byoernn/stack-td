@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stack &amp; Siege</title>
-<meta name="claude:search" content="Stack &amp; Siege ist ein Tower-Defense-Kartenspiel im Browser mit 3D-Spielfeld. Man baut Türme auf Feldern im Rautenmuster, lädt Monster und Zauber in einen Stack aus bis zu 7 Karten und schickt sie als Welle gegen die gegnerische Burg. Low-Poly-Fantasy-Look mit Burgen, Bäumen und Karten auf der Hand, ähnlich einem Deckbuilder gemischt mit Tower Defense.">
+<meta name="claude:search" content="Stack &amp; Siege ist ein Dark-Fantasy-Tower-Defense-Kartenspiel im Browser mit 3D-Diorama in der Dämmerung. Man baut Türme auf steinernen Runensockeln, lädt Monster und Zauber in einen Stack aus bis zu 7 Karten und schickt sie als Welle gegen die feindliche Burg, begleitet von Fackellicht, Glut, Trommeln und Hörnern. Eisen-, Gold- und Pergament-Optik mit gotischer Schrift, ähnlich einem Deckbuilder gemischt mit Tower Defense.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
@@ -18,57 +18,60 @@
   <canvas id="c" aria-label="3D-Spielfeld"></canvas>
 
   <header id="top" class="hud">
-    <div class="kingbox" id="eKing"></div>
-    <div class="stackwrap"><div class="stacklabel">Gegner-Stack</div><div class="stack" id="eStack"></div></div>
+    <div class="kingbox e" id="eKing"></div>
+    <div class="stackwrap"><div class="stacklabel">Feindlicher Stack</div><div class="stack" id="eStack"></div></div>
   </header>
 
   <div id="banner" aria-live="polite"></div>
   <div id="toast" aria-live="polite"></div>
-  <aside id="log" class="hud" aria-label="Spielverlauf"></aside>
+  <aside id="log" class="hud" aria-label="Chronik"></aside>
+
+  <div id="menu" class="hud">
+    <button id="speed" class="icon" title="Tempo der Welle">2×</button>
+    <button id="muteBtn" class="icon" title="Ton an/aus" aria-label="Ton an oder aus"></button>
+    <button id="logBtn" class="icon" title="Chronik" aria-label="Chronik"></button>
+    <button id="helpBtn" class="icon" title="Regeln" aria-label="Regeln">?</button>
+  </div>
 
   <footer id="bottom" class="hud">
     <div class="row">
-      <div class="kingbox" id="pKing"></div>
+      <div class="kingbox p" id="pKing"></div>
       <div class="stackwrap"><div class="stacklabel">Dein Stack <span id="pStackInfo"></span></div><div class="stack" id="pStack"></div></div>
       <div class="actions">
         <button id="release" title="Taste R">Stack auslösen</button>
         <button id="end" class="primary" title="Leertaste">Zug beenden</button>
-        <div class="minor">
-          <button id="speed" title="Tempo der Welle">2×</button>
-          <button id="logBtn" title="Spielverlauf">Verlauf</button>
-          <button id="helpBtn" title="Regeln">Regeln</button>
-        </div>
       </div>
     </div>
     <div id="hand" aria-label="Deine Hand"></div>
   </footer>
 
-  <section id="start" class="overlay">
+  <section id="start" class="overlay intro">
     <div class="panel">
       <h1>Stack &amp; Siege</h1>
-      <p class="lead">Baue Türme, lade deinen Stack mit Monstern und Zaubern und schicke die Welle gegen die feindliche Burg. Sieben Karten voll? Dann schlägt sie mit Bonus zu.</p>
-      <h2>Feld wählen</h2>
+      <p class="lead">Errichte Türme auf den Runensockeln, lade deinen Stack mit Monstern und Zaubern und schick die Welle gegen die feindliche Burg. Sind alle sieben Plätze voll, schlägt sie mit voller Wucht zu.</p>
+      <h2>Schlachtfeld</h2>
       <div class="choices" id="mapChoice"></div>
-      <h2>König wählen</h2>
+      <h2>Dein König</h2>
       <div class="choices" id="kingChoice"></div>
-      <div class="startrow"><button id="startBtn" class="primary big">Schlacht beginnen</button><button id="rulesBtn">Regeln lesen</button></div>
+      <div class="startrow"><button id="startBtn" class="primary big">In die Schlacht</button><button id="rulesBtn">Regeln</button></div>
+      <p class="loading" id="loading">Schmiede Kartenbilder …</p>
     </div>
   </section>
 
   <section id="rules" class="overlay hidden">
     <div class="panel">
-      <h2>So wird gespielt</h2>
+      <h2>Kriegsrecht</h2>
       <ol class="rules">
-        <li><b>Ziel:</b> Bring die gegnerische Burg (30 Leben) auf 0.</li>
-        <li><b>Zug:</b> Du ziehst 1 Karte und bekommst Energie (3, dann jeden Zug 1 mehr, höchstens 7). Du startest mit 5 Karten.</li>
-        <li><b>Türme</b> baust du auf deiner Feldhälfte (blaue Plätze). Den gleichen Turm noch einmal auf denselben Platz legen = Stufe +1 (bis Stufe 3).</li>
-        <li><b>Monster und Zauber</b> legst du in deinen Stack (höchstens 7 Karten). Zauber wirken beim Auslösen auf die ganze Welle.</li>
-        <li><b>Auslösen:</b> Du kannst den Stack jederzeit auslösen; das beendet deinen Zug. Die Monster laufen den Weg zur Gegnerburg, seine Türme schießen auf sie.</li>
-        <li><b>Voll geladen:</b> Beendest du den Zug mit 7 Karten, ist der Stack geladen. Der Gegner hat genau einen Zug, um sich vorzubereiten. Zu Beginn deines nächsten Zuges startet die Welle mit Bonus: +50 % Leben und Angriff.</li>
-        <li><b>Stack als Verteidigung:</b> Erreicht ein feindliches Monster deine Burg, kämpft es zuerst gegen die oberste Monsterkarte in deinem Stack. Fällt dadurch eine Karte aus einem geladenen Stack, ist die Ladung gebrochen.</li>
-        <li><b>Königskarte:</b> Liegt sie in einem voll geladenen Stack, feuert dein König seinen Spezialangriff. Beim normalen Auslösen verpufft sie.</li>
+        <li><b>Ziel:</b> Bring die feindliche Burg (30 Leben) zu Fall.</li>
+        <li><b>Zug:</b> Du ziehst eine Karte und erhältst Glut (Energie): erst 3, dann jeden Zug eine mehr, höchstens 7. Du beginnst mit 5 Karten.</li>
+        <li><b>Türme</b> errichtest du auf den Sockeln deiner Feldhälfte. Legst du denselben Turm noch einmal auf denselben Sockel, steigt er eine Stufe (höchstens 3).</li>
+        <li><b>Monster und Zauber</b> wandern in deinen Stack (höchstens 7 Karten). Zauber wirken beim Auslösen auf die ganze Welle.</li>
+        <li><b>Auslösen:</b> Du kannst den Stack jederzeit losschicken; das beendet deinen Zug. Die Monster marschieren zur feindlichen Burg, seine Türme feuern auf sie.</li>
+        <li><b>Voll geladen:</b> Beendest du den Zug mit 7 Karten, ist der Stack geladen. Der Gegner hat genau einen Zug, um sich zu wappnen. Zu Beginn deines nächsten Zuges stürmt die Welle mit +50 % Leben und Angriff.</li>
+        <li><b>Stack als Schild:</b> Erreicht ein feindliches Monster deine Burg, kämpft es zuerst gegen die oberste Monsterkarte in deinem Stack. Fällt dabei eine Karte aus einem geladenen Stack, ist die Ladung gebrochen.</li>
+        <li><b>Königskarte:</b> Liegt sie in einem voll geladenen Stack, entfesselt dein König seinen Spezialangriff. Beim vorzeitigen Auslösen verpufft sie.</li>
       </ol>
-      <p class="keys">Tasten: Leertaste = Zug beenden, R = Stack auslösen, Esc = Auswahl abbrechen. Ziehen dreht die Kamera, Mausrad zoomt.</p>
+      <p class="keys">Leertaste: Zug beenden · R: Stack auslösen · Esc: Auswahl abbrechen · Ziehen dreht die Kamera, Mausrad zoomt.</p>
       <button id="rulesClose" class="primary">Verstanden</button>
     </div>
   </section>
@@ -77,7 +80,7 @@
     <div class="panel center">
       <h1 id="overTitle"></h1>
       <p id="overText" class="lead"></p>
-      <div class="startrow"><button id="againBtn" class="primary big">Noch eine Schlacht</button></div>
+      <div class="startrow"><button id="againBtn" class="primary big">Neue Schlacht</button></div>
     </div>
   </section>
 </div>
