@@ -1,0 +1,362 @@
+// Spiellogik ohne Grafik. Der Zustand G ist reines JSON (speicherbar).
+import { CARDS, KINGS, MAPS, DECK, RULES } from './data.js';
+
+const other = pid => (pid === 'p' ? 'e' : 'p');
+const rnd = n => Math.floor(Math.random() * n);
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+// ---------- Wege ----------
+const laneCache = {};
+export function lanes(mapId) {
+  if (laneCache[mapId]) return laneCache[mapId];
+  return (laneCache[mapId] = MAPS[mapId].lanes.map(pts => {
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    return { pts, cum, len: cum[cum.length - 1] };
+  }));
+}
+// Position auf einem Weg. Angreifer 'e' läuft von oben nach unten, 'p' umgekehrt.
+export function lanePos(mapId, li, d, attacker) {
+  const L = lanes(mapId)[li];
+  let s = attacker === 'e' ? d : L.len - d;
+  s = Math.max(0, Math.min(L.len, s));
+  let i = 1;
+  while (i < L.cum.length - 1 && L.cum[i] < s) i++;
+  const a = L.pts[i - 1], b = L.pts[i], seg = L.cum[i] - L.cum[i - 1] || 1, t = (s - L.cum[i - 1]) / seg;
+  const dx = b[0] - a[0], dz = b[1] - a[1], dir = attacker === 'e' ? 1 : -1;
+  return { x: a[0] + dx * t, z: a[1] + dz * t, dx: dx * dir, dz: dz * dir };
+}
+
+export function towerStats(kind, level) {
+  const c = CARDS[kind], l = level - 1;
+  return { ...c, dmg: Math.round(c.dmg * (1 + 0.7 * l) * 10) / 10, range: c.range + 0.15 * l, rate: c.rate * (1 + 0.15 * l) };
+}
+
+// ---------- Aufbau ----------
+function mkPlayer(G, id, king) {
+  const deck = shuffle([...DECK]);
+  deck.splice(RULES.handStart + rnd(5), 0, 'king'); // Königskarte kommt in den ersten Zügen
+  return { id, king, hp: RULES.kingHp, energy: 0, turns: 0, deck, hand: [], stack: [], discard: [], charged: false };
+}
+
+export function newGame(mapId, kingId) {
+  const map = MAPS[mapId];
+  const others = Object.keys(KINGS).filter(k => k !== kingId);
+  const G = { mapId, nextUid: 1, turn: 'p', phase: 'play', round: 1, winner: null, speed: 2, log: [], fx: [], wave: null, slots: [] };
+  const last = map.rows.length - 1;
+  map.rows.forEach((n, r) => {
+    if (r === 0 || r === last) return;
+    for (let i = 0; i < n; i++) G.slots.push({ id: `s${r}_${i}`, r, x: i - (n - 1) / 2, z: r - 2.5, side: r < last / 2 ? 'e' : 'p', tower: null });
+  });
+  G.players = { p: mkPlayer(G, 'p', kingId), e: mkPlayer(G, 'e', others[rnd(others.length)]) };
+  for (const pid of ['p', 'e']) draw(G, pid, RULES.handStart);
+  log(G, `Kampf auf „${map.name}“: ${KINGS[kingId].name} gegen ${KINGS[G.players.e.king].name}.`);
+  startTurn(G, 'p');
+  return G;
+}
+
+export function log(G, msg, kind = '') { G.log.push({ msg, kind }); if (G.log.length > 60) G.log.shift(); }
+function fx(G, e) { G.fx.push(e); if (G.fx.length > 200) G.fx.shift(); }
+const who = pid => (pid === 'p' ? 'Du' : 'Gegner');
+
+function draw(G, pid, n = 1) {
+  const P = G.players[pid];
+  for (let k = 0; k < n; k++) {
+    if (!P.deck.length) { P.deck = shuffle(P.discard); P.discard = []; if (!P.deck.length) return; }
+    const id = P.deck.shift();
+    if (P.hand.length >= RULES.handMax) { P.discard.push(id); continue; }
+    P.hand.push({ uid: G.nextUid++, id });
+  }
+}
+
+// ---------- Züge ----------
+export function startTurn(G, pid) {
+  const P = G.players[pid];
+  G.turn = pid;
+  if (pid === 'p') G.round++;
+  P.turns++;
+  P.energy = Math.min(RULES.energyBase + P.turns, RULES.energyCap);
+  draw(G, pid, 1);
+  if (G.round > 24) {
+    const dmg = Math.min(5, G.round - 24);
+    P.hp = Math.max(0, P.hp - dmg);
+    log(G, `Belagerungsmüdigkeit: ${pid === 'p' ? 'deine' : 'gegnerische'} Burg verliert ${dmg} Leben.`);
+    fx(G, { t: 'kinghit', pid, dmg });
+    if (P.hp <= 0 && !G.winner) { G.winner = other(pid); G.phase = 'over'; log(G, pid === 'p' ? 'Niederlage. Deine Burg ist erschöpft.' : 'Sieg! Die gegnerische Burg ist erschöpft.', 'big'); return; }
+  }
+  if (P.charged) {
+    if (P.stack.length === RULES.stackMax) {
+      log(G, `${who(pid)}: voll geladener Stack wird ausgelöst!`, 'big');
+      releaseStack(G, pid, true);
+    } else P.charged = false;
+  }
+}
+
+export function canPlay(G, pid, uid, slotId) {
+  if (G.phase !== 'play' || G.turn !== pid) return 'Nicht dein Zug.';
+  const P = G.players[pid];
+  const card = P.hand.find(c => c.uid === uid);
+  if (!card) return 'Karte nicht auf der Hand.';
+  const def = CARDS[card.id];
+  if (def.cost > P.energy) return 'Zu wenig Energie.';
+  if (def.type === 'tower') {
+    const s = G.slots.find(s => s.id === slotId);
+    if (!s) return 'Wähle einen Turmplatz.';
+    if (s.side !== pid) return 'Nur auf deiner Feldseite.';
+    if (s.tower && s.tower.kind !== card.id) return 'Dort steht ein anderer Turm.';
+    if (s.tower && s.tower.level >= RULES.maxLevel) return 'Turm hat schon die Höchststufe.';
+    return '';
+  }
+  if (P.charged) return 'Stack ist voll geladen.';
+  if (P.stack.length >= RULES.stackMax) return 'Stack ist voll (7).';
+  return '';
+}
+
+export function validSlots(G, pid, kind) {
+  return G.slots.filter(s => s.side === pid && (!s.tower || (s.tower.kind === kind && s.tower.level < RULES.maxLevel))).map(s => s.id);
+}
+
+export function playCard(G, pid, uid, slotId) {
+  const err = canPlay(G, pid, uid, slotId);
+  if (err) return err;
+  const P = G.players[pid];
+  const idx = P.hand.findIndex(c => c.uid === uid);
+  const card = P.hand.splice(idx, 1)[0];
+  const def = CARDS[card.id];
+  P.energy -= def.cost;
+  if (def.type === 'tower') {
+    const s = G.slots.find(s => s.id === slotId);
+    if (s.tower) { s.tower.level++; log(G, `${who(pid)}: ${def.name} auf Stufe ${s.tower.level}.`, pid); }
+    else { s.tower = { kind: card.id, level: 1, cd: 0, ax: 0, az: 0 }; log(G, `${who(pid)}: ${def.name} gebaut.`, pid); }
+    P.discard.push(card.id);
+    fx(G, { t: 'build', x: s.x, z: s.z });
+  } else {
+    P.stack.push({ uid: card.uid, id: card.id, hp: def.type === 'monster' ? def.hp * (def.count || 1) : 0 });
+    log(G, `${who(pid)}: ${def.name} in den Stack (${P.stack.length}/${RULES.stackMax}).`, pid);
+  }
+  return '';
+}
+
+export function release(G, pid) {
+  if (G.phase !== 'play' || G.turn !== pid) return 'Nicht dein Zug.';
+  const P = G.players[pid];
+  if (!P.stack.length) return 'Stack ist leer.';
+  if (P.charged) return 'Stack ist schon voll geladen.';
+  if (P.stack.length === RULES.stackMax) return 'Voller Stack: beende den Zug, um ihn zu laden.';
+  log(G, `${who(pid)}: Stack ausgelöst (${P.stack.length} Karten, ohne Bonus).`, pid);
+  releaseStack(G, pid, false);
+  G.wave.endsTurn = true;
+  return '';
+}
+
+export function endTurn(G, pid) {
+  if (G.phase !== 'play' || G.turn !== pid) return 'Nicht dein Zug.';
+  const P = G.players[pid];
+  if (P.stack.length === RULES.stackMax && !P.charged) {
+    P.charged = true;
+    log(G, `${who(pid)}: Stack voll geladen! ${pid === 'p' ? 'Der Gegner hat' : 'Du hast'} einen Zug zur Verteidigung.`, 'big');
+    fx(G, { t: 'charged', pid });
+  }
+  startTurn(G, other(pid));
+  return '';
+}
+
+function downgrade(G, s, why) {
+  if (!s || !s.tower) return;
+  const name = CARDS[s.tower.kind].name;
+  s.tower.level--;
+  fx(G, { t: 'boom', x: s.x, z: s.z, big: true });
+  if (s.tower.level <= 0) { s.tower = null; log(G, `${why}: ${name} zerstört.`, 'big'); }
+  else log(G, `${why}: ${name} fällt auf Stufe ${s.tower.level}.`);
+}
+
+function releaseStack(G, pid, full) {
+  const P = G.players[pid], O = G.players[other(pid)];
+  const cards = P.stack.splice(0);
+  P.charged = false;
+  const royal = full && cards.some(c => c.id === 'king');
+  const m = { atk: 0, atkMul: full ? RULES.fullBonus : 1, hpMul: full ? RULES.fullBonus : 1, armor: 0, spd: 1, towerRate: 1, extra: 0 };
+  const enemyTowers = () => G.slots.filter(s => s.side === O.id && s.tower);
+  for (const c of cards) {
+    if (c.id === 'rage') m.atk += 2;
+    if (c.id === 'shield') { m.hpMul *= 1.4; m.armor += 1; }
+    if (c.id === 'haste') m.spd *= 1.35;
+    if (c.id === 'frost') m.towerRate *= 0.5;
+    if (c.id === 'fireball') {
+      const t = enemyTowers().sort((a, b) => b.tower.level * CARDS[b.tower.kind].cost - a.tower.level * CARDS[a.tower.kind].cost)[0];
+      if (t) downgrade(G, t, 'Feuerball');
+    }
+  }
+  if (royal) {
+    const k = KINGS[P.king];
+    log(G, `${k.name}: ${k.special}!`, 'big');
+    fx(G, { t: 'royal', pid, king: P.king });
+    if (P.king === 'aldric') m.atkMul *= 2;
+    if (P.king === 'mira') enemyTowers().forEach(s => downgrade(G, s, 'Sternenfall'));
+    if (P.king === 'vorn') m.extra = 6;
+  }
+  const units = [];
+  const nLanes = lanes(G.mapId).length;
+  const add = (kind, scale) => {
+    const d = CARDS[kind];
+    units.push({
+      uid: G.nextUid++, kind, lane: units.length % nLanes, d: 0, state: 'wait', spawn: units.length * RULES.spawnGap,
+      hp: Math.max(1, Math.round(d.hp * m.hpMul * scale)), maxHp: Math.max(1, Math.round(d.hp * m.hpMul)),
+      atk: Math.round((d.atk + m.atk) * m.atkMul), spd: d.spd * m.spd, armor: (d.armor || 0) + m.armor, fly: !!d.fly, slow: 0, x: 0, z: 0,
+    });
+  };
+  for (const c of cards) {
+    const d = CARDS[c.id];
+    if (d.type !== 'monster') continue;
+    const n = d.count || 1, scale = c.hp / (d.hp * n); // angeschlagene Verteidiger bleiben angeschlagen
+    for (let i = 0; i < n; i++) add(c.id, scale);
+  }
+  for (let i = 0; i < m.extra; i++) add('skeleton', 1);
+  P.discard.push(...cards.map(c => c.id));
+  G.wave = { attacker: pid, defender: O.id, units, t: 0, shots: [], towerRate: m.towerRate, full, royal, endsTurn: false };
+  G.phase = 'wave';
+  fx(G, { t: 'release', pid, full });
+}
+
+// ---------- Welle simulieren ----------
+export function step(G, dt) {
+  const W = G.wave;
+  if (!W) return;
+  W.t += dt;
+  for (const u of W.units) {
+    if (u.state === 'wait' && W.t >= u.spawn) u.state = 'walk';
+    if (u.state !== 'walk') continue;
+    u.slow = Math.max(0, u.slow - dt);
+    u.d += u.spd * (u.slow > 0 ? 0.55 : 1) * dt;
+    const p = lanePos(G.mapId, u.lane, u.d, W.attacker);
+    u.x = p.x; u.z = p.z; u.dx = p.dx; u.dz = p.dz;
+    if (u.d >= lanes(G.mapId)[u.lane].len) arrive(G, u);
+  }
+  for (const s of G.slots) {
+    const t = s.tower;
+    if (!t || s.side !== W.defender) continue;
+    const st = towerStats(t.kind, t.level);
+    t.cd = Math.max(0, t.cd - dt * W.towerRate);
+    if (t.cd > 0) continue;
+    let best = null;
+    for (const u of W.units) {
+      if (u.state !== 'walk' || (u.fly && !st.air)) continue;
+      if (Math.hypot(u.x - s.x, u.z - s.z) > st.range) continue;
+      if (!best || u.d > best.d) best = u;
+    }
+    if (!best) continue;
+    t.cd = 1 / st.rate;
+    t.ax = best.x; t.az = best.z;
+    W.shots.push({ id: G.nextUid++, kind: t.kind, x: s.x, z: s.z, y: 0.9, target: best.uid, tx: best.x, tz: best.z, dmg: st.dmg, splash: st.splash || 0, slow: st.slow || 0, pierce: !!st.pierce });
+  }
+  for (const sh of W.shots) {
+    const u = W.units.find(u => u.uid === sh.target);
+    if (u && u.state === 'walk') { sh.tx = u.x; sh.tz = u.z; }
+    const dx = sh.tx - sh.x, dz = sh.tz - sh.z, dist = Math.hypot(dx, dz), v = 7 * dt;
+    if (dist <= v) { sh.done = true; hit(G, sh, u); }
+    else { sh.x += dx / dist * v; sh.z += dz / dist * v; }
+  }
+  W.shots = W.shots.filter(s => !s.done);
+  if (W.units.every(u => u.state === 'dead' || u.state === 'done') && !W.shots.length) endWave(G);
+}
+
+function damage(G, u, dmg, pierce) {
+  if (u.state !== 'walk') return;
+  u.hp -= pierce ? dmg : Math.max(1, dmg - u.armor);
+  if (u.hp <= 0) { u.state = 'dead'; fx(G, { t: 'die', x: u.x, z: u.z, fly: u.fly }); }
+}
+
+function hit(G, sh, u) {
+  const W = G.wave;
+  if (sh.splash) {
+    fx(G, { t: 'boom', x: sh.tx, z: sh.tz });
+    for (const o of W.units) if (o.state === 'walk' && !o.fly && Math.hypot(o.x - sh.tx, o.z - sh.tz) <= sh.splash) damage(G, o, sh.dmg, sh.pierce);
+    return;
+  }
+  if (!u || u.state !== 'walk') return;
+  if (sh.slow) u.slow = sh.slow;
+  fx(G, { t: 'hit', x: u.x, z: u.z, kind: sh.kind });
+  damage(G, u, sh.dmg, sh.pierce);
+}
+
+// Monster erreicht den König: zuerst blockt der Stack des Verteidigers (oberste Monsterkarte zuerst)
+function arrive(G, u) {
+  const W = G.wave, O = G.players[W.defender];
+  u.state = 'done';
+  let hp = u.hp;
+  for (let i = O.stack.length - 1; i >= 0 && hp > 0; i--) {
+    const c = O.stack[i], d = CARDS[c.id];
+    if (d.type !== 'monster') continue;
+    const datk = d.atk * (d.count || 1);
+    const rU = Math.ceil(hp / datk), rD = Math.ceil(c.hp / Math.max(1, u.atk));
+    fx(G, { t: 'clash', pid: O.id });
+    if (rD < rU) hp -= datk * rD, c.hp = 0;
+    else { c.hp -= u.atk * rU; hp = 0; }
+    if (c.hp <= 0) {
+      O.stack.splice(i, 1); O.discard.push(c.id);
+      log(G, `${d.name} im Stack von ${O.id === 'p' ? 'dir' : 'Gegner'} fällt bei der Verteidigung.`);
+      if (O.charged) { O.charged = false; log(G, `Ladung von ${O.id === 'p' ? 'dir' : 'Gegner'} gebrochen!`, 'big'); }
+    }
+  }
+  if (hp > 0) {
+    O.hp = Math.max(0, O.hp - u.atk);
+    fx(G, { t: 'kinghit', pid: O.id, dmg: u.atk });
+    if (O.hp <= 0 && !G.winner) { G.winner = W.attacker; log(G, W.attacker === 'p' ? 'Sieg! Der gegnerische König ist gefallen.' : 'Niederlage. Dein König ist gefallen.', 'big'); }
+  }
+}
+
+function endWave(G) {
+  const W = G.wave;
+  const killed = W.units.filter(u => u.state === 'dead').length;
+  if (W.units.length) log(G, `Welle vorbei: ${killed} von ${W.units.length} Monstern besiegt.`);
+  G.wave = null;
+  for (const s of G.slots) if (s.tower) s.tower.cd = 0;
+  if (G.winner) { G.phase = 'over'; return; }
+  G.phase = 'play';
+  if (W.endsTurn) endTurn(G, W.attacker);
+}
+
+// ---------- Gegner-KI ----------
+function coverage(G, s, range) {
+  let n = 0;
+  lanes(G.mapId).forEach((L, li) => {
+    for (let d = 0; d < L.len; d += 0.1) { const p = lanePos(G.mapId, li, d, 'e'); if (Math.hypot(p.x - s.x, p.z - s.z) <= range) n++; }
+  });
+  return n;
+}
+
+export function aiAction(G) {
+  const me = G.players.e, op = G.players.p;
+  const hand = me.hand.filter(c => !canPlay(G, 'e', c.uid, CARDS[c.id].type === 'tower' ? validSlots(G, 'e', c.id)[0] : undefined));
+  const monstersIn = st => st.filter(c => CARDS[c.id].type === 'monster').length;
+  const threat = monstersIn(op.stack) >= 3 || op.charged;
+  const myTowers = G.slots.filter(s => s.side === 'e' && s.tower).length;
+  const mySlots = G.slots.filter(s => s.side === 'e').length;
+  const towers = hand.filter(c => CARDS[c.id].type === 'tower').sort((a, b) => CARDS[b.id].cost - CARDS[a.id].cost);
+  const placeTower = c => {
+    const r = CARDS[c.id].range;
+    const best = validSlots(G, 'e', c.id).map(id => G.slots.find(s => s.id === id))
+      .map(s => ({ s, score: coverage(G, s, r) * (s.tower ? 1.6 : 1) }))
+      .sort((a, b) => b.score - a.score)[0];
+    return best && { type: 'play', uid: c.uid, slot: best.s.id };
+  };
+
+  // Bei Gefahr (oder ohne Verteidigung) zuerst Türme
+  if (towers.length && (threat || myTowers < 2 || (myTowers < mySlots / 3 && Math.random() < 0.2))) {
+    const a = placeTower(towers[0]);
+    if (a) return a;
+  }
+  if (!me.charged) {
+    const king = hand.find(c => c.id === 'king');
+    if (king && me.stack.length >= 2) return { type: 'play', uid: king.uid };
+    const mons = hand.filter(c => CARDS[c.id].type === 'monster').sort((a, b) => CARDS[b.id].cost - CARDS[a.id].cost);
+    if (mons.length) return { type: 'play', uid: mons[0].uid };
+    const spell = hand.find(c => CARDS[c.id].type === 'spell' && (c.id === 'fireball' || monstersIn(me.stack) >= 2));
+    if (spell) return { type: 'play', uid: spell.uid };
+  }
+  for (const c of towers) { const a = placeTower(c); if (a) return a; }
+  // Früh auslösen, wenn der Spieler keine Türme hat
+  const opTowers = G.slots.filter(s => s.side === 'p' && s.tower).length;
+  if (!me.charged && me.stack.length >= 3 && me.stack.length < 7 && monstersIn(me.stack) >= 2 && (opTowers === 0 || Math.random() < 0.1)) return { type: 'release' };
+  return { type: 'end' };
+}
