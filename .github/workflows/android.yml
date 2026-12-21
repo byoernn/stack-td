@@ -54,6 +54,28 @@ jobs:
         with:
           name: stack-siege-android-${{ env.VERSION_NAME }}
           path: out/
+      - name: Feste Dateinamen für „android-latest“
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir latest
+          cp out/*-debug.apk latest/stack-siege-debug.apk
+          cp out/*-release.apk latest/stack-siege-release.apk
+          cp out/*.aab latest/stack-siege.aab
+      - name: Release „android-latest“ aktualisieren (immer derselbe Link)
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: Android-App (aktueller Stand)
+          make_latest: true
+          body: |
+            Stand: Version ${{ env.VERSION_NAME }}, Commit ${{ github.sha }}.
+
+            **Zum Installieren auf dem Handy: `stack-siege-debug.apk`** herunterladen und öffnen (Installation aus unbekannten Quellen erlauben).
+            `stack-siege-release.apk` ist ohne Signierschlüssel unsigniert, `stack-siege.aab` ist das Format für Google Play.
+
+            Probleme? Im Spiel ? → Diagnose → Teilen oder Herunterladen.
+          files: latest/*
       - name: GitHub-Release (nur bei Tags v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
