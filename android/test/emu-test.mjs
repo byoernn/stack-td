@@ -1,6 +1,6 @@
 // Test der Android-App im Emulator (läuft in .github/workflows/android-emulator.yml).
 // Steuert die WebView über die DevTools (nur Debug-APK), macht Screenshots per adb und schreibt results.json.
-import { chromium } from 'playwright-core';
+import { _android as android } from 'playwright-core';
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 
@@ -12,18 +12,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const R = { steps: [], errors: [], console: [] };
 const step = (name, data = {}) => { R.steps.push({ name, ...data }); console.log(name, JSON.stringify(data)); };
 
+let device = null;
 async function connect() {
-  for (let i = 0; i < 30; i++) {
+  let last = null;
+  for (let i = 0; i < 20; i++) {
     try {
-      const pid = adb(`shell pidof ${PKG}`);
-      adb(`forward tcp:9222 localabstract:webview_devtools_remote_${pid}`);
-      const b = await chromium.connectOverCDP('http://127.0.0.1:9222');
-      const page = b.contexts()[0]?.pages()[0];
-      if (page) return { b, page };
-    } catch (e) { /* noch nicht bereit */ }
-    await sleep(2000);
+      if (!device) [device] = await android.devices();
+      const wv = await device.webView({ pkg: PKG }, { timeout: 15000 });
+      const page = await wv.page();
+      return { b: { close: async () => {} }, page };
+    } catch (e) { last = e; }
+    await sleep(3000);
   }
-  throw new Error('WebView nicht erreichbar');
+  throw new Error('WebView nicht erreichbar: ' + (last && last.message));
 }
 function watch(page) {
   page.on('pageerror', e => R.errors.push(String(e.message || e)));
