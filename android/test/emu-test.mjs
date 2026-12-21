@@ -64,7 +64,7 @@ try {
   const canvasPng = async name => {
     const url = await page.evaluate(() => { const sc = window.__stackSiege.scene; sc.composer.render(); return sc.renderer.domElement.toDataURL('image/png'); });
     writeFileSync(`${OUT}/${name}.png`, Buffer.from(url.split(',')[1], 'base64'));
-    return page.evaluate(() => { const sc = window.__stackSiege.scene, gl = sc.renderer.getContext(); sc.composer.render(); const px = new Uint8Array(4 * 64); gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, px); let sum = 0; for (const v of px) sum += v; return { avg: Math.round(sum / px.length), w: gl.drawingBufferWidth, h: gl.drawingBufferHeight, lost: gl.isContextLost(), canvas: [sc.renderer.domElement.clientWidth, sc.renderer.domElement.clientHeight] }; });
+    return page.evaluate(() => { const sc = window.__stackSiege.scene, gl = sc.renderer.getContext(); sc.composer.render(); const px = new Uint8Array(4 * 64); gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, px); let sum = 0; for (const v of px) sum += v; return { avg: Math.round(sum / px.length), floatRT: sc.floatRT, bloom: sc.bloom.enabled, w: gl.drawingBufferWidth, h: gl.drawingBufferHeight, lost: gl.isContextLost(), canvas: [sc.renderer.domElement.clientWidth, sc.renderer.domElement.clientHeight] }; });
   };
   try { step('Zeichenfläche', await within(canvasPng('4b-canvas-direkt'), 90000, 'Zeichenfläche')); } catch (e) { R.errors.push(e.message); }
   try { writeFileSync(`${OUT}/diagnose.txt`, await within(page.evaluate(() => window.__diag ? window.__diag.report() : 'kein __diag'), 60000, 'Diagnose')); } catch (e) { R.errors.push(e.message); }

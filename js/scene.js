@@ -103,9 +103,14 @@ export class Scene3D {
     this.parts = [];
     this.embers();
     // Nachbearbeitung
-    this.composer = new EffectComposer(r);
+    // Kann die GPU nicht in Halbfloat-Puffer zeichnen (manche ältere Geräte, Emulatoren), bliebe das Bild
+    // schwarz: dann 8-Bit-Puffer und kein Bloom
+    this.floatRT = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float');
+    if (!this.floatRT) window.__diag?.log('GRAFIK', 'Keine Halbfloat-Puffer: Nachbearbeitung mit 8 Bit, ohne Bloom');
+    this.composer = this.floatRT ? new EffectComposer(r) : new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.55, 1.0);
+    this.bloom.enabled = this.floatRT;
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.vignette = new ShaderPass(VignetteShader); this.composer.addPass(this.vignette);
@@ -138,7 +143,7 @@ export class Scene3D {
   setQuality(q) {
     this.quality = q;
     const low = q === 'low';
-    this.bloom.enabled = !low;
+    this.bloom.enabled = !low && this.floatRT;
     this.renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.5));
     const size = low ? 1024 : 2048;
     if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
