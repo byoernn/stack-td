@@ -1,5 +1,5 @@
 // Spiellogik ohne Grafik. Der Zustand G ist reines JSON (speicherbar).
-import { CARDS, KINGS, MAPS, DECK, RULES, DIFFS, HORDE, AI_STARS, STARABLE, baseOf, starOf, starId, starMul } from './data.js';
+import { CARDS, KINGS, MAPS, DECK, MASTER_DECK, RULES, DIFFS, HORDE, AI_STARS, STARABLE, baseOf, starOf, starId, starMul } from './data.js';
 import { t } from './i18n.js';
 
 const other = pid => (pid === 'p' ? 'e' : 'p');
@@ -65,7 +65,7 @@ export function newGame(mapId, kingId, opts = {}) {
     for (let i = 0; i < n; i++) G.slots.push({ id: `s${r}_${i}`, r, x: i - (n - 1) / 2, z: r - 2.5, side: mode === 'endless' || r >= last / 2 ? 'p' : 'e', tower: null });
   });
   // KI-Deck: je nach Stufe mit höheren Sternen
-  let eDeck = opts.eDeck ? [...opts.eDeck] : [...DECK];
+  let eDeck = opts.eDeck ? [...opts.eDeck] : [...(DIFFS[diff]?.master ? MASTER_DECK : DECK)];
   if (mode === 'duel' && !opts.eDeck) for (const [n, star] of AI_STARS[diff] || []) starUp(eDeck, n, star);
   G.players = { p: mkPlayer(G, 'p', kingId, opts.deck), e: mkPlayer(G, 'e', opts.eKing || others[rnd(others.length)], eDeck) };
   if (opts.noKing) for (const P of Object.values(G.players)) P.deck = P.deck.filter(id => id !== 'king');
@@ -152,6 +152,7 @@ function spawnHorde(G) {
     if (c.id === 'rage') m.towerDmg *= 1.4;
     if (c.id === 'haste') m.towerRate *= 1.35;
     if (c.id === 'frost') m.spd *= 0.7;
+    if (c.id === 'fog') m.spd *= 0.85, m.towerRangeP = 1.2;
     if (c.id === 'fireball') m.burn += 5;
     if (c.id === 'lightning') m.stun = (m.stun || 0) + 2.5;
     if (c.id === 'shield') { P.hp += 4; log(G, t('Schutzrune: Burg +4 Leben.')); }
@@ -184,11 +185,11 @@ function spawnHorde(G) {
     const hp = Math.max(1, Math.round(d.hp * hpMul * sm * m.hpCut) - m.burn);
     units.push({ uid: G.nextUid++, kind, lane: units.length % nLanes, d: 0, state: 'wait', spawn: units.length * gap, hp, maxHp: Math.max(hp, 1),
       star, atk: Math.round(d.atk * sm) + Math.floor(NW.n / 6) + (boss ? 6 : 0), spd: d.spd * m.spd * (boss ? 0.8 : 1), armor: (d.armor || 0) + (NW.n >= 12 ? 1 : 0) + (boss ? 2 : 0), fly: !!d.fly, slow: 0, x: 0, z: 0, boss: !!boss,
-      heal: (d.heal || 0) * NW.hpMul, stun: m.stun || 0 });
+      heal: (d.heal || 0) * NW.hpMul, stun: m.stun || 0, dodge: d.dodge || 0 });
   };
   for (const k of NW.kinds) for (let i = 0; i < (CARDS[k].count || 1); i++) add(k, NW.hpMul);
   if (NW.boss) add('troll', NW.hpMul * 3.2, true);
-  G.wave = { attacker: 'e', defender: 'p', units, t: 0, shots: [], towerRate: m.towerRate, towerDmg: m.towerDmg, full: NW.boss, royal: false, endsTurn: false, leaks: 0, horde: true };
+  G.wave = { attacker: 'e', defender: 'p', units, t: 0, shots: [], towerRate: m.towerRate, towerRange: m.towerRangeP || 1, towerDmg: m.towerDmg, full: NW.boss, royal: false, endsTurn: false, leaks: 0, horde: true };
   G.phase = 'wave';
   log(G, NW.boss ? t('Welle {n} – Kriegsherr der Horde!: {m} Monster.', { n: NW.n, m: units.length }) : t('Welle {n}: {m} Monster.', { n: NW.n, m: units.length }), NW.boss ? 'big' : '');
   fx(G, { t: 'release', pid: 'e', full: NW.boss });
@@ -290,6 +291,7 @@ function releaseStack(G, pid, full) {
     if (c.id === 'shield') { m.hpMul *= 1.4; m.armor += 1; }
     if (c.id === 'haste') m.spd *= 1.35;
     if (c.id === 'frost') m.towerRate *= 0.5;
+    if (c.id === 'fog') m.towerRange = (m.towerRange || 1) * 0.5;
     if (c.id === 'lightning') { m.stun = 3.5; enemyTowers().forEach(s => fx(G, { t: 'zap', x: s.x, z: s.z })); }
     if (c.id === 'fireball') {
       const t = enemyTowers().sort((a, b) => b.tower.level * CARDS[b.tower.kind].cost - a.tower.level * CARDS[a.tower.kind].cost)[0];
@@ -312,7 +314,7 @@ function releaseStack(G, pid, full) {
       uid: G.nextUid++, kind, lane: units.length % nLanes, d: 0, state: 'wait', spawn: units.length * RULES.spawnGap,
       hp: Math.max(1, Math.round(d.hp * m.hpMul * scale)), maxHp: Math.max(1, Math.round(d.hp * m.hpMul)),
       atk: Math.round((d.atk + m.atk) * m.atkMul), spd: d.spd * m.spd, armor: (d.armor || 0) + m.armor, fly: !!d.fly, slow: 0, x: 0, z: 0,
-      kind: baseOf(kind), star: starOf(kind), heal: d.heal || 0,
+      kind: baseOf(kind), star: starOf(kind), heal: d.heal || 0, dodge: d.dodge || 0,
     });
   };
   for (const c of cards) {
@@ -323,7 +325,7 @@ function releaseStack(G, pid, full) {
   }
   for (let i = 0; i < m.extra; i++) add('skeleton', 1);
   P.discard.push(...cards.map(c => c.id));
-  G.wave = { attacker: pid, defender: O.id, units, t: 0, shots: [], towerRate: m.towerRate, full, royal, endsTurn: false, stun: m.stun || 0 };
+  G.wave = { attacker: pid, defender: O.id, units, t: 0, shots: [], towerRate: m.towerRate, towerRange: m.towerRange || 1, full, royal, endsTurn: false, stun: m.stun || 0 };
   G.phase = 'wave';
   fx(G, { t: 'release', pid, full });
 }
@@ -367,14 +369,14 @@ export function step(G, dt) {
     let best = null;
     for (const u of W.units) {
       if (u.state !== 'walk' || (u.fly && !st.air)) continue;
-      if (Math.hypot(u.x - s.x, u.z - s.z) > st.range) continue;
+      if (Math.hypot(u.x - s.x, u.z - s.z) > st.range * (W.towerRange || 1)) continue;
       if (!best || u.d > best.d) best = u;
     }
     if (!best) continue;
     t.cd = 1 / st.rate;
     t.ax = best.x; t.az = best.z;
     fx(G, { t: 'shot', kind: t.kind, x: s.x, z: s.z });
-    W.shots.push({ id: G.nextUid++, kind: t.kind, x: s.x, z: s.z, y: 0.9, target: best.uid, tx: best.x, tz: best.z, dmg: st.dmg * (W.towerDmg || 1), splash: st.splash || 0, slow: st.slow || 0, pierce: !!st.pierce, poison: st.poison ? st.poison * (W.towerDmg || 1) : 0 });
+    W.shots.push({ id: G.nextUid++, kind: t.kind, x: s.x, z: s.z, y: 0.9, target: best.uid, tx: best.x, tz: best.z, dmg: st.dmg * (W.towerDmg || 1), splash: st.splash || 0, slow: st.slow || 0, pierce: !!st.pierce, heavy: st.heavy || 0, poison: st.poison ? st.poison * (W.towerDmg || 1) : 0 });
   }
   for (const sh of W.shots) {
     const u = W.units.find(u => u.uid === sh.target);
@@ -403,10 +405,12 @@ function hit(G, sh, u) {
     return;
   }
   if (!u || u.state !== 'walk') return;
+  // Spukgeist: weicht Einzelschüssen aus
+  if (u.dodge && Math.random() < u.dodge) { fx(G, { t: 'miss', x: u.x, z: u.z, fly: u.fly }); return; }
   if (sh.slow) u.slow = sh.slow;
   if (sh.poison) { u.pdps = u.poison > 0 ? Math.max(u.pdps, sh.poison) : sh.poison; u.poison = 3; }
   fx(G, { t: 'hit', x: u.x, z: u.z, kind: sh.kind });
-  damage(G, u, sh.dmg, sh.pierce);
+  damage(G, u, sh.heavy && u.armor > 0 ? sh.dmg * sh.heavy : sh.dmg, sh.pierce);
 }
 
 // Monster erreicht den König: zuerst blockt der Stack des Verteidigers (oberste Monsterkarte zuerst)
@@ -463,21 +467,23 @@ function coverage(G, s, range) {
   return n;
 }
 
-export function aiAction(G) {
-  const me = G.players.e, op = G.players.p;
-  const hand = me.hand.filter(c => !canPlay(G, 'e', c.uid, CARDS[c.id].type === 'tower' ? validSlots(G, 'e', c.id)[0] : undefined));
+// pid: wer zieht (Standard: KI). Für den Spieler-Bot der Balance-Tests gibt es ein eigenes Profil.
+const BOT = { lazy: 0, smart: true };
+export function aiAction(G, pid = 'e') {
+  const opp = other(pid), me = G.players[pid], op = G.players[opp];
+  const hand = me.hand.filter(c => !canPlay(G, pid, c.uid, CARDS[c.id].type === 'tower' ? validSlots(G, pid, c.id)[0] : undefined));
   const monstersIn = st => st.filter(c => CARDS[c.id].type === 'monster').length;
   const threat = monstersIn(op.stack) >= 3 || op.charged;
-  const myTowers = G.slots.filter(s => s.side === 'e' && s.tower).length;
-  const D = DIFFS[G.diff] || DIFFS.ritter;
+  const myTowers = G.slots.filter(s => s.side === pid && s.tower).length;
+  const D = pid === 'e' ? DIFFS[G.diff] || DIFFS.ritter : BOT;
   if (D.lazy && Math.random() < D.lazy) return { type: 'end' };
   // Starke Gegner kontern einen geladenen Stack mit einem eigenen Angriff
   if (D.smart && op.charged && monstersIn(me.stack) >= 2 && !me.charged && me.stack.length < G.stackMax) return { type: 'release' };
-  const mySlots = G.slots.filter(s => s.side === 'e').length;
+  const mySlots = G.slots.filter(s => s.side === pid).length;
   const towers = hand.filter(c => CARDS[c.id].type === 'tower').sort((a, b) => CARDS[b.id].cost - CARDS[a.id].cost);
   const placeTower = c => {
     const r = CARDS[c.id].range;
-    const best = validSlots(G, 'e', c.id).map(id => G.slots.find(s => s.id === id))
+    const best = validSlots(G, pid, c.id).map(id => G.slots.find(s => s.id === id))
       .map(s => ({ s, score: coverage(G, s, r) * (s.tower ? 1.6 : 1) }))
       .sort((a, b) => b.score - a.score)[0];
     return best && { type: 'play', uid: c.uid, slot: best.s.id };
@@ -498,7 +504,7 @@ export function aiAction(G) {
   }
   for (const c of towers) { const a = placeTower(c); if (a) return a; }
   // Früh auslösen, wenn der Spieler keine Türme hat
-  const opTowers = G.slots.filter(s => s.side === 'p' && s.tower).length;
+  const opTowers = G.slots.filter(s => s.side === opp && s.tower).length;
   if (!me.charged && me.stack.length >= Math.min(3, G.stackMax - 1) && me.stack.length < G.stackMax && monstersIn(me.stack) >= 2 && (opTowers === 0 || Math.random() < 0.1)) return { type: 'release' };
   return { type: 'end' };
 }

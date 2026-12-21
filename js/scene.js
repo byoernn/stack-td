@@ -369,8 +369,9 @@ export class Scene3D {
       const x = (e.x || 0) * S, z = (e.z || 0) * S;
       if (e.t === 'build') { this.puff(x, 0.3, z, 0x8a8070, 10, 0.7, 1.4, 0.6); this.sparks(x, 0.5, z, new THREE.Color(3, 2.2, 0.8), 18, 3, 0.8); this.shockwave(x, z, new THREE.Color(2.4, 1.8, 0.6), 1.3); }
       if (e.t === 'boom') { this.sparks(x, 0.5, z, new THREE.Color(4, 1.6, 0.4), e.big ? 30 : 12, e.big ? 5 : 3, 0.6, 0.16); this.puff(x, 0.4, z, 0x2a2622, e.big ? 12 : 6, 0.8, 1.6, 0.7); this.shockwave(x, z, new THREE.Color(3, 1.2, 0.3), e.big ? 2.4 : 1.2); }
-      if (e.t === 'hit') { const c = { frosttower: new THREE.Color(0.8, 2.4, 3.5), mage: new THREE.Color(2.6, 1, 4), archer: new THREE.Color(2, 1.6, 1), poison: new THREE.Color(0.8, 3.4, 0.5) }[e.kind] || new THREE.Color(2, 2, 2); this.sparks(x, 0.6, z, c, 6, 2, 0.35, 0.1); }
+      if (e.t === 'hit') { const c = { frosttower: new THREE.Color(0.8, 2.4, 3.5), mage: new THREE.Color(2.6, 1, 4), archer: new THREE.Color(2, 1.6, 1), ballista: new THREE.Color(2.4, 1.8, 1.2), poison: new THREE.Color(0.8, 3.4, 0.5) }[e.kind] || new THREE.Color(2, 2, 2); this.sparks(x, 0.6, z, c, 6, 2, 0.35, 0.1); }
       if (e.t === 'die') { this.puff(x, e.fly ? 1 : 0.3, z, 0x4a4438, 6, 0.6, 1.2, 0.6); this.spawn({ x, y: e.fly ? 1.2 : 0.6, z, color: new THREE.Color(1.2, 1.8, 2.4), add: true, size: 0.35, life: 1.4, g: 1.5, v: new THREE.Vector3(0, 0.8, 0) }); }
+      if (e.t === 'miss' && this.quality !== 'low') this.floatText('~', x, e.fly ? 1.9 : 1.4, z, '#b8c8ff', 0.5);
       if (e.t === 'shot' && e.kind === 'cannon') this.puff(x, 0.9, z, 0x5a5650, 4, 0.4, 0.9, 0.55);
       if (e.t === 'dmg' && this.quality !== 'low' || e.t === 'dmg' && e.v >= 3) this.floatText(String(e.v), x, e.fly ? 1.9 : 1.4, z, e.poison ? '#9cff7a' : e.v >= 4 ? '#ffb070' : '#f3e2c0', e.v >= 4 ? 0.55 : 0.42);
       if (e.t === 'heal') { for (let i = 0; i < 6; i++) this.spawn({ x: x + (Math.random() - 0.5) * 0.8, y: 0.3, z: z + (Math.random() - 0.5) * 0.8, color: new THREE.Color(1, 3.4, 1.2), add: true, size: 0.14, life: 0.9, g: 1.4, v: new THREE.Vector3(0, 0.6, 0) }); }
@@ -420,7 +421,7 @@ export class Scene3D {
       const ud = e.g.userData, h = ud.head;
       if (h.userData.spin) h.rotation.y += dt * h.userData.spin;
       if (h.userData.bob) h.position.y = h.userData.bob + Math.sin(t * 2 + s.x) * 0.07;
-      if (s.tower.kind === 'cannon' || s.tower.kind === 'archer') {
+      if (s.tower.kind === 'cannon' || s.tower.kind === 'archer' || s.tower.kind === 'ballista') {
         const target = Math.atan2(s.tower.ax - s.x, s.tower.az - s.z) - e.g.rotation.y;
         h.rotation.y += (((target - h.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 6);
       }
@@ -455,13 +456,14 @@ export class Scene3D {
       if (!o) {
         o = new THREE.Group();
         if (sh.kind === 'archer') { o.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.4, 4).rotateX(Math.PI / 2), M.woodDark)); o.add(mesh(new THREE.ConeGeometry(0.025, 0.07, 4).rotateX(Math.PI / 2).translate(0, 0, 0.22), M.iron)); }
+        else if (sh.kind === 'ballista') { o.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5).rotateX(Math.PI / 2), M.woodDark)); o.add(mesh(new THREE.ConeGeometry(0.045, 0.14, 4).rotateX(Math.PI / 2).translate(0, 0, 0.4), M.iron)); }
         else if (sh.kind === 'cannon') o.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), M.iron));
         else { const c = sh.kind === 'frosttower' ? new THREE.Color(1, 3, 4.5) : sh.kind === 'poison' ? new THREE.Color(0.8, 4, 0.6) : new THREE.Color(3.5, 1.2, 5); o.add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }))); o.userData.trail = c; }
         o.userData.start = { x: sh.x, z: sh.z };
         this.dyn.add(o); this.shots.set(sh.id, o);
       }
       const st = o.userData.start, total = Math.hypot(sh.tx - st.x, sh.tz - st.z) + 0.001, left = Math.hypot(sh.tx - sh.x, sh.tz - sh.z);
-      const arc = (sh.kind === 'cannon' ? 1.1 : sh.kind === 'archer' ? 0.5 : 0.15) * Math.sin(Math.PI * (1 - left / total));
+      const arc = (sh.kind === 'cannon' ? 1.1 : sh.kind === 'archer' ? 0.5 : sh.kind === 'ballista' ? 0.25 : 0.15) * Math.sin(Math.PI * (1 - left / total));
       const np = new THREE.Vector3(sh.x * S, 0.6 + arc + (left / total) * 0.9, sh.z * S);
       if (o.position.lengthSq()) o.lookAt(np.clone().add(np.clone().sub(o.position)));
       o.position.copy(np);
@@ -529,7 +531,11 @@ export class Scene3D {
     for (const { id, make, view } of kinds) {
       const obj = make(); scene.add(obj);
       obj.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
+      // Nur sichtbare Teile zählen (Lebensbalken und Teamring sind ausgeblendet)
+      // Flieger: nur sichtbare Teile zählen, sonst schwebt das Tier am oberen Rand (Bodenring ist ausgeblendet)
+      let box = new THREE.Box3();
+      if (view?.tight) obj.traverseVisible(o => { if (o.isMesh) box.expandByObject(o); }); else box = box.setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3()), ctr = box.getCenter(new THREE.Vector3());
       const fit = Math.max(size.y, size.x / (W / H) * 0.95) * (view?.zoom || 1);
       const dist = fit / 2 / Math.tan(15 * Math.PI / 180) * 1.12;
       const az = view?.az ?? 0.6, el = view?.el ?? 0.2;
@@ -545,8 +551,8 @@ export class Scene3D {
 }
 
 export const PORTRAIT_SPECS = () => [
-  ...['goblin', 'bat', 'skeleton', 'orc', 'knight', 'troll', 'healer', 'ram', 'recruit'].map(id => ({ id, make: () => { const g = unitModel(id, 'e'); g.userData.bar.visible = false; g.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(g, 0.4, true, false); if (id === 'skeleton') { const grp = new THREE.Group(); for (const x of [-0.3, 0, 0.3]) { const s = unitModel('skeleton', 'e'); s.userData.bar.visible = false; s.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(s, x * 3, true, false); s.position.set(x, 0, -Math.abs(x)); grp.add(s); } return grp; } return g; }, view: { az: 0.5, el: 0.12 } })),
-  ...['archer', 'cannon', 'frosttower', 'mage', 'poison'].map(id => ({ id, make: () => { const g = towerModel(id, 2, 'p'); g.userData.head.rotation.y = 0.6; return g; }, view: { az: 0.7, el: 0.25 } })),
-  ...['fireball', 'frost', 'rage', 'shield', 'haste', 'lightning', 'king'].map(id => ({ id, make: () => spellModel(id), view: { az: id === 'shield' || id === 'haste' || id === 'lightning' ? 0.3 : 0.5, el: 0.15, zoom: 1.1 } })),
+  ...['goblin', 'bat', 'skeleton', 'orc', 'knight', 'troll', 'healer', 'ram', 'ghost', 'drake', 'recruit'].map(id => ({ id, make: () => { const g = unitModel(id, 'e'); g.userData.bar.visible = false; g.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(g, 0.4, true, false); if (id === 'skeleton') { const grp = new THREE.Group(); for (const x of [-0.3, 0, 0.3]) { const s = unitModel('skeleton', 'e'); s.userData.bar.visible = false; s.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(s, x * 3, true, false); s.position.set(x, 0, -Math.abs(x)); grp.add(s); } return grp; } return g; }, view: id === 'drake' || id === 'bat' ? { az: 0.5, el: 0.45, tight: true, zoom: 1.15 } : { az: 0.5, el: 0.12 } })),
+  ...['archer', 'cannon', 'frosttower', 'mage', 'poison', 'ballista'].map(id => ({ id, make: () => { const g = towerModel(id, 2, 'p'); g.userData.head.rotation.y = 0.6; return g; }, view: { az: 0.7, el: 0.25, zoom: id === 'ballista' ? 1.15 : 1 } })),
+  ...['fireball', 'frost', 'rage', 'shield', 'haste', 'lightning', 'fog', 'king'].map(id => ({ id, make: () => spellModel(id), view: { az: id === 'shield' || id === 'haste' || id === 'lightning' || id === 'fog' ? 0.3 : 0.5, el: 0.15, zoom: 1.1 } })),
   ...['aldric', 'mira', 'vorn'].map(id => ({ id: 'k_' + id, make: () => kingModel(id), view: { az: 0.35, el: 0.1 } })),
 ];

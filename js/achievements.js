@@ -17,7 +17,7 @@ const CHAP = [N('Kapitel 1: Die Grenzwacht'), N('Kapitel 2: Der erste Gegenangri
 // title: deutscher Text (Schlüssel der Übersetzung), done: Bedingung
 export const ACHIEVEMENTS = [
   ...CHAP.map((title, i) => ({ id: `chapter_${i + 1}`, title, done: s => s.chaptersWon.includes(i) })),
-  ...DIFF_ORDER.map(d => ({ id: `beat_${d}`, title: { knappe: N('Feldzug: Knappe besiegt'), ritter: N('Feldzug: Ritter besiegt'), kriegsherr: N('Feldzug: Kriegsherr besiegt'), albtraum: N('Feldzug: Albtraum besiegt') }[d], done: s => s.cleared.includes(d) })),
+  ...DIFF_ORDER.map(d => ({ id: `beat_${d}`, title: { knappe: N('Feldzug: Knappe besiegt'), ritter: N('Feldzug: Ritter besiegt'), kriegsherr: N('Feldzug: Kriegsherr besiegt'), albtraum: N('Feldzug: Albtraum besiegt'), blutmond: N('Meisterstufe: Blutmond besiegt'), schatten: N('Meisterstufe: Schattenkönig besiegt'), weltenende: N('Meisterstufe: Weltenende besiegt') }[d], done: s => s.cleared.includes(d) })),
   { id: 'first_booster', title: N('Erster Booster geöffnet'), done: s => s.packs >= 1 },
   { id: 'boosters_25', title: N('25 Booster geöffnet'), done: s => s.packs >= 25 },
   { id: 'forge_first', title: N('Erste Karte geschmiedet'), done: s => (s.forged || 0) >= 1 },
@@ -31,7 +31,8 @@ export const ACHIEVEMENTS = [
 // Stufen: benötigte XP und Titel
 const LEVELS = [
   [0, N('Rekrut')], [150, N('Wachmann')], [400, N('Bogenschütze')], [800, N('Hauptmann')], [1400, N('Ritter')],
-  [2200, N('Burgvogt')], [3300, N('Feldherr')], [4800, N('Kriegsherr')], [6800, N('Grenzfürst')], [9500, N('Legende der Grenze')],
+  [2200, N('Burgvogt')], [3300, N('Feldherr')], [4800, N('Kriegsherr')], [6800, N('Grenzfürst')], [9500, N('Markgraf')],
+  [13000, N('Drachentöter')], [18000, N('Sagenheld')], [25000, N('Bezwinger der Schatten')], [34000, N('Legende der Grenze')],
 ];
 // XP: jedes verdiente Gold zählt 1, jeder Erfolg 100
 export function progress() {

@@ -26,6 +26,8 @@ export const CARDS = {
   troll:    { name: t('Höhlentroll'),     type: 'monster', cost: 4, hp: 28, atk: 5, spd: 0.8, desc: t('Langsam, aber zäh.') },
   healer:   { name: t('Schamanin'),       type: 'monster', cost: 2, hp: 8,  atk: 1, spd: 1.1, heal: 1.6, desc: t('Heilt Monster in der Nähe.') },
   ram:      { name: t('Rammbock'),        type: 'monster', cost: 3, hp: 18, atk: 8, spd: 0.6, armor: 2, desc: t('Langsam, gepanzert, schwerer Schlag gegen die Burg.') },
+  ghost:    { name: t('Spukgeist'),       type: 'monster', cost: 2, hp: 9,  atk: 3, spd: 1.25, dodge: 0.4, desc: t('Durchscheinend: weicht 40 % der Schüsse aus. Flächenschaden trifft immer.') },
+  drake:    { name: t('Drachenwelpe'),    type: 'monster', cost: 4, hp: 24, atk: 5, spd: 0.95, fly: true, desc: t('Fliegt und hält viel aus.') },
   // Zauber – gehen in den Stack und wirken beim Auslösen auf die Welle
   fireball: { name: t('Feuerball'),   type: 'spell', cost: 2, desc: t('Stärkster Gegnerturm verliert 1 Stufe.') },
   frost:    { name: t('Eissturm'),    type: 'spell', cost: 2, desc: t('Gegnertürme feuern halb so schnell.') },
@@ -33,12 +35,14 @@ export const CARDS = {
   shield:   { name: t('Schutzrune'),  type: 'spell', cost: 2, desc: t('Alle Monster der Welle: +40 % Leben, +1 Rüstung.') },
   haste:    { name: t('Eile'),        type: 'spell', cost: 1, desc: t('Die Welle läuft 35 % schneller.') },
   lightning:{ name: t('Kettenblitz'), type: 'spell', cost: 2, desc: t('Gegnertürme sind zu Wellenbeginn 3,5 s gelähmt.') },
+  fog:      { name: t('Nebelschleier'), type: 'spell', cost: 1, desc: t('Gegnertürme: −50 % Reichweite.') },
   // Türme – kommen aufs Feld; gleicher Turm auf gleichen Platz = Stufe +1
   archer:     { name: t('Bogenturm'),   type: 'tower', cost: 2, dmg: 2, rate: 1.25, range: 1.6,  air: true,  desc: t('Trifft Boden und Luft.') },
   cannon:     { name: t('Kanonenturm'), type: 'tower', cost: 3, dmg: 4, rate: 0.55, range: 1.45, air: false, splash: 0.6, desc: t('Flächenschaden, nur Bodenziele.') },
   frosttower: { name: t('Frostturm'),   type: 'tower', cost: 2, dmg: 1, rate: 1.0,  range: 1.35, air: true,  slow: 1.5, desc: t('Verlangsamt Ziele um 45 %.') },
   mage:       { name: t('Magierturm'),  type: 'tower', cost: 3, dmg: 4, rate: 0.7,  range: 1.5,  air: true,  pierce: true, desc: t('Ignoriert Rüstung.') },
   poison:     { name: t('Giftturm'),    type: 'tower', cost: 2, dmg: 1, rate: 0.9,  range: 1.4,  air: true,  poison: 1.2, desc: t('Vergiftet: Schaden über 3 s, ignoriert Rüstung.') },
+  ballista:   { name: t('Balliste'),    type: 'tower', cost: 3, dmg: 5, rate: 0.45, range: 2.1,  air: true,  heavy: 2, desc: t('Größte Reichweite. Doppelter Schaden gegen gepanzerte Ziele.') },
   // Königskarte – nötig für den Spezialangriff
   king: { name: t('Königskarte'), type: 'king', cost: 3, desc: t('Im vollen Stack: Spezialangriff deines Königs.') },
 };
@@ -56,8 +60,8 @@ export const STAR_NAME = [t('Gewöhnlich'), t('Selten'), t('Einzigartig'), t('My
 // Legendäre Karten tragen einen eigenen Namen
 const LEGEND_NAMES = {
   goblin: t('Goblin-Häuptling'), bat: t('Vampirfürst'), skeleton: t('Knochenlegion'), orc: t('Ork-Kriegsherr'), knight: t('Todesritter'),
-  troll: t('Bergtroll'), healer: t('Hohepriesterin'), ram: t('Belagerungsturm'),
-  archer: t('Adlerhorst'), cannon: t('Donnerbastion'), frosttower: t('Eiszitadelle'), mage: t('Arkanspitze'), poison: t('Pestschlund'),
+  troll: t('Bergtroll'), healer: t('Hohepriesterin'), ram: t('Belagerungsturm'), ghost: t('Banshee'), drake: t('Urdrache'),
+  archer: t('Adlerhorst'), cannon: t('Donnerbastion'), frosttower: t('Eiszitadelle'), mage: t('Arkanspitze'), poison: t('Pestschlund'), ballista: t('Sturmspeer'),
 };
 export const STARABLE = Object.keys(LEGEND_NAMES);
 export const starId = (base, star) => (star > 1 ? `${base}_s${star}` : base);
@@ -87,7 +91,7 @@ CARDS.recruit = { name: t('Rekrut'), type: 'monster', cost: 1, hp: 5, atk: 1, sp
 export const ECON = {
   startGold: 200, packPrice: 100, packSize: 5, pity: 10,
   starOdds: [0, 0.2, 0.05, 0.012, 0.002],   // Chance je Karte auf ★2 … ★5 (Rest ★1)
-  duelWin: [40, 60, 90, 130], firstClear: 100, duelLoss: 15, perWave: 6, perBoss: 20,
+  duelWin: [40, 60, 90, 130, 170, 220, 280], firstClear: 100, duelLoss: 15, perWave: 6, perBoss: 20,
   deckSize: 30,
 };
 
@@ -104,8 +108,17 @@ export const DECK = [
   'archer', 'archer', 'archer', 'cannon', 'cannon', 'frosttower', 'frosttower', 'mage', 'mage',
 ];
 
+// Deck der Meisterstufen: das Startdeck mit den neueren Karten
+export const MASTER_DECK = [
+  'goblin', 'goblin', 'ghost', 'bat', 'bat', 'skeleton', 'skeleton',
+  'orc', 'orc', 'ghost', 'knight', 'knight', 'troll', 'drake',
+  'fireball', 'fireball', 'frost', 'rage', 'fog', 'shield', 'haste',
+  'archer', 'archer', 'archer', 'cannon', 'ballista', 'frosttower', 'frosttower', 'mage', 'mage',
+];
+
 const mirror = lane => lane.map(([x, z]) => [-x, z]);
 const flankL = [[0, -2.5], [-1.5, -2], [-2.7, -1], [-2.7, 1], [-1.5, 2], [0, 2.5]];
+const cross = [[0, -2.5], [0, -2], [-2, -2], [-2, 0], [2, 0], [2, 2], [0, 2], [0, 2.5]];
 const twinL = [[0, -2.5], [-0.6, -2.1], [-1.25, -1.5], [-1.25, 1.5], [-0.6, 2.1], [0, 2.5]];
 
 export const MAPS = {
@@ -118,6 +131,11 @@ export const MAPS = {
     name: t('Zwillingspfad'), rows: [1, 2, 1, 1, 2, 1],
     desc: t('Schmales Feld, zwei Wege. Nur 3 Turmplätze je Seite.'), horde: 0.55,
     lanes: [twinL, mirror(twinL)],
+  },
+  oedland: {
+    name: t('Ödland'), rows: [1, 4, 4, 4, 4, 1],
+    desc: t('Zwei Wege kreuzen sich in der Mitte. Türme dort treffen beide.'), horde: 0.6,
+    lanes: [cross, mirror(cross)],
   },
   flanke: {
     name: t('Doppelflanke'), rows: [1, 3, 5, 5, 3, 1],
@@ -132,11 +150,16 @@ export const DIFFS = {
   ritter:     { name: t('Ritter'),     desc: t('Ein ebenbürtiger Gegner.'),               energy: 0,  kingHp: 30, draw: 1, lazy: 0.08, smart: false },
   kriegsherr: { name: t('Kriegsherr'), desc: t('+1 Glut, stärkere Burg, kontert.'),        energy: 1,  kingHp: 36, draw: 1.25, lazy: 0,    smart: true },
   albtraum:   { name: t('Albtraum'),   desc: t('+2 Glut, Burg mit 44 Leben, kontert.'),     energy: 2,  kingHp: 44, draw: 1.6, lazy: 0,    smart: true },
+  // Meisterstufen: erscheinen nacheinander, sobald die vorige Stufe besiegt ist
+  blutmond:   { name: t('Blutmond'),     desc: t('Meisterstufe: einzigartige Truppen, erste Mythen, Burg mit 50 Leben.'), energy: 2, kingHp: 50, draw: 1.7, lazy: 0, smart: true, master: true },
+  schatten:   { name: t('Schattenkönig'),desc: t('Meisterstufe: viele mythische Karten und eine Legende.'), energy: 2, kingHp: 56, draw: 1.8, lazy: 0, smart: true, master: true },
+  weltenende: { name: t('Weltenende'),   desc: t('Meisterstufe: Mythen und Legenden, +3 Glut, Burg mit 64 Leben.'), energy: 3, kingHp: 64, draw: 2, lazy: 0, smart: true, master: true },
 };
-export const DIFF_ORDER = ['knappe', 'ritter', 'kriegsherr', 'albtraum'];
+export const DIFF_ORDER = ['knappe', 'ritter', 'kriegsherr', 'albtraum', 'blutmond', 'schatten', 'weltenende'];
 
 // Endlosmodus: Monster, ab welcher Welle sie kommen, und ihr Wellenpreis
-export const HORDE = [['goblin', 1, 1], ['orc', 2, 2], ['bat', 3, 1], ['skeleton', 4, 2], ['healer', 5, 2], ['knight', 6, 3], ['troll', 8, 4], ['ram', 10, 4]];
+export const HORDE = [['goblin', 1, 1], ['orc', 2, 2], ['bat', 3, 1], ['skeleton', 4, 2], ['healer', 5, 2], ['knight', 6, 3], ['ghost', 7, 2], ['troll', 8, 4], ['ram', 10, 4], ['drake', 12, 4]];
 
 // KI-Decks: [Anzahl, Sterne] – so viele Monster/Türme werden auf diese Stufe gehoben
-export const AI_STARS = { knappe: [], ritter: [[6, 2]], kriegsherr: [[12, 2], [2, 3]], albtraum: [[10, 3], [4, 4]] };
+export const AI_STARS = { knappe: [], ritter: [[6, 2]], kriegsherr: [[12, 2], [2, 3]], albtraum: [[10, 3], [4, 4]],
+  blutmond: [[23, 3], [4, 4]], schatten: [[23, 3], [8, 4], [1, 5]], weltenende: [[23, 3], [12, 4], [3, 5]] };

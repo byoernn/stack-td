@@ -9,7 +9,7 @@ Dark-Fantasy-Tower-Defense trifft Kartenspiel: Baue Türme auf Runensockeln, lad
 ### Spielmodi
 
 - **Story:** acht Kapitel als Einstieg. Am Anfang gibt es nur Türme, keinen Stack und kein Stapeln. Jedes Kapitel erklärt eine Funktion und schaltet die nächste frei: Stack (3, dann 5, dann 7 Plätze), Zauber und Laden, Türme stapeln (Stufe 3, später 5), Königskarte, Booster, Deckbau und Schmiede. Wer schon spielen kann, überspringt die Story.
-- **Feldzug:** Duell gegen die KI in vier Stufen (Knappe, Ritter, Kriegsherr, Albtraum); jeder Sieg schaltet die nächste frei
+- **Feldzug:** Duell gegen die KI in vier Stufen (Knappe, Ritter, Kriegsherr, Albtraum). Danach folgen drei **Meisterstufen** (Blutmond, Schattenkönig, Weltenende), deren KI mit mythischen und legendären Karten spielt; jede erscheint, sobald die vorige besiegt ist
 - **Endlose Belagerung:** klassisches Tower Defense; Welle für Welle wird die Horde stärker, alle fünf Wellen kommt ein Kriegsherr, ab Welle 12 marschieren Monster mit Sternen mit
 
 ### Sterne, Booster und Schmiede
@@ -19,13 +19,37 @@ Dark-Fantasy-Tower-Defense trifft Kartenspiel: Baue Türme auf Runensockeln, lad
 - Ein Turm übernimmt den höchsten Stern der Karten, die auf ihm gestapelt sind.
 - **Schmiede:** 5 gleiche Karten einer Stufe ergeben 1 Karte der nächsten Stufe.
 - **Booster „Kriegsbeute“** (100 Gold): 5 Karten, die letzte mindestens ★★. Chancen pro Karte: ★★ 20 %, ★★★ 5 %, ★★★★ 1,2 %, ★★★★★ 0,2 %. Spätestens jedes 10. Pack enthält eine ★★★-Karte. Zauber gibt es nur mit einem Stern.
-- **Gold** gibt es für Story-Kapitel, Siege im Feldzug (40 bis 130 je nach Stufe, +100 beim ersten Sieg), als Trostpreis und für gehaltene Wellen der Endlosen Belagerung.
+- **Gold** gibt es für Story-Kapitel, Siege im Feldzug (40 bis 280 je nach Stufe, +100 beim ersten Sieg), als Trostpreis und für gehaltene Wellen der Endlosen Belagerung.
 - **Deckbau:** bis zu 30 Karten, so viele gleiche, wie du besitzt. Freie Plätze füllen schwache **Rekruten** auf. „Auto-Deck“ stellt ein Deck zusammen, die Glut-Kurve zeigt die Kostenverteilung.
-- Die KI spielt ab der Stufe Ritter mit Sternkarten (Albtraum bis ★★★★).
+- Die KI spielt ab der Stufe Ritter mit Sternkarten (Albtraum bis ★★★★, Weltenende mit ★★★★★).
+
+### Balancing
+
+`node scripts/progress.mjs` simuliert Spieler über Hunderte Partien (Gold, Booster, Schmiede, Auto-Deck), `node scripts/tiers.mjs` misst die Siegquote je Stufe zu festen Zeitpunkten. Ergebnis mit dem (gegenüber Menschen schwächeren) Bot:
+
+| nach Partien | Ø Sterne im Deck | Albtraum | Blutmond | Schattenkönig | Weltenende |
+|---|---|---|---|---|---|
+| 25 | 2,1 | 19 % | 6 % | 3 % | 1 % |
+| 75 | 2,6 | 50 % | 34 % | 14 % | 2 % |
+| 150 | 2,9 | 62 % | 38 % | 18 % | 3 % |
+| 300 | 3,1 | 73 % | 58 % | 38 % | 11 % |
+
+Größere Decks (45, 60, 90 Karten) waren in allen Phasen schwächer als 30, weil der Ablagestapel neu gemischt wird und gute Karten seltener kommen. Das Deck bleibt deshalb bei 30 Karten, eine Reserve ist nicht nötig.
 
 ### Als App installieren
 
 Stack & Siege ist eine PWA: Im Browser „App installieren“ (Startbildschirm) bzw. „Zum Home-Bildschirm“ wählen. Danach startet es im Vollbild und läuft auch offline. Alle Dateien, auch Three.js und die Schriften, liegen im Repo; das Spiel lädt nichts von fremden Servern. Hoch- und Querformat, Touch und Geräte mit Notch werden unterstützt.
+
+### Android-App
+
+`android/` enthält eine schlanke Android-Hülle: eine WebView, die das Spiel aus den App-Dateien lädt. Sie braucht keine Berechtigungen (auch kein Internet), läuft komplett offline, im Vollbild, hoch und quer, und die Zurück-Taste schließt zuerst offene Fenster. Die App ist eigenständig und hängt nicht von TrueGames ab.
+
+Gebaut wird automatisch von GitHub Actions (`.github/workflows/android.yml`), sobald sich Spiel- oder App-Dateien ändern, oder von Hand über „Run workflow“. Unter **Actions → Android-App bauen → Artifacts** liegen dann:
+
+- `…-debug.apk` zum direkten Installieren auf dem Handy (Installation aus unbekannten Quellen erlauben),
+- `…-release.apk` und `….aab` (das AAB ist das Format für Google Play).
+
+Ohne Schlüssel ist das Release unsigniert. Zum Signieren einmalig einen Schlüssel erzeugen, zum Beispiel mit `keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias stacksiege`, und als Repository-Secrets hinterlegen: `ANDROID_KEYSTORE_BASE64` (Ausgabe von `base64 -w0 release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Ein Tag wie `v1.0.0` erzeugt zusätzlich ein GitHub-Release mit den Dateien. Lokal geht es mit Android Studio (Ordner `android/` öffnen) oder `gradle assembleDebug` im Ordner `android/`.
 
 ### Sprachen
 
@@ -33,7 +57,7 @@ Deutsch und Englisch. Die Sprache folgt der Browsereinstellung (sonst Deutsch) u
 
 ### Erfolge und Stufen
 
-20 Erfolge (Story-Kapitel, Feldzug-Stufen, Booster, Schmiede, Sternkarten, Sammlung, Endlos-Wellen) und 10 Stufen von Rekrut bis Legende der Grenze. XP gibt es für jedes verdiente Gold und 100 je Erfolg. Übersicht in der Kriegskammer unter „Erfolge“.
+23 Erfolge (Story-Kapitel, Feldzug- und Meisterstufen, Booster, Schmiede, Sternkarten, Sammlung, Endlos-Wellen) und 14 Stufen von Rekrut bis Legende der Grenze. XP gibt es für jedes verdiente Gold und 100 je Erfolg. Übersicht in der Kriegskammer unter „Erfolge“.
 
 Nach jedem Speichern schreibt das Spiel zusätzlich `localStorage['truegames.progress']` (Format v1: XP, Stufe, alle Erfolge mit Zeitpunkt, bis zu 10 Kennzahlen, Titel auf Deutsch und Englisch) für den TrueGames-Katalog. Im Browser bleibt der Eintrag ungenutzt. Das Spiel kommt ohne Werbung, Käufe und Tracking aus; Booster gibt es nur für erspieltes Gold.
 
@@ -62,7 +86,7 @@ Nach jedem Speichern schreibt das Spiel zusätzlich `localStorage['truegames.pro
 - Das ganze Feld gehört dir; die Horde marschiert von der oberen Festung zu deiner Burg (30 Leben).
 - Jede Runde: 2 Karten ziehen, Glut auffüllen (bis 9), bauen, dann **Welle rufen**. Oben siehst du, was als Nächstes kommt.
 - Monster im Stack bilden deine **Garnison** und blocken Feinde an der Burg. Zauber und die Königskarte wirken zu Beginn der Welle als Verteidigung (z. B. Eissturm verlangsamt die Horde, Kriegsschrei stärkt die Türme) und werden verbraucht.
-- Ab Welle 5 kommen Schamaninnen, die die Horde heilen, ab Welle 10 gepanzerte Rammböcke.
+- Ab Welle 5 kommen Schamaninnen, die die Horde heilen, ab Welle 7 Spukgeister, die Schüssen ausweichen, ab Welle 10 gepanzerte Rammböcke und ab Welle 12 Drachenwelpen.
 - Welle ohne Verluste gehalten = Bonuskarte. Rekorde werden je Feld im Browser gespeichert.
 
 ## Felder
@@ -71,6 +95,7 @@ Nach jedem Speichern schreibt das Spiel zusätzlich `localStorage['truegames.pro
 |---|---|---|
 | Kristall | 1 · 3 · 5 · 5 · 3 · 1 | ein langer Schlangenpfad |
 | Zwillingspfad | 1 · 2 · 1 · 1 · 2 · 1 | zwei Wege, schmales Feld |
+| Ödland | 1 · 4 · 4 · 4 · 4 · 1 | zwei Wege, die sich in der Mitte kreuzen |
 | Doppelflanke | 1 · 3 · 5 · 5 · 3 · 1 | zwei kurze Außenwege |
 
 Die äußeren „1“-Felder sind die Burgen, alle anderen Felder sind Turmplätze.
@@ -106,6 +131,8 @@ python3 -m http.server 8000
 | `js/achievements.js` | Erfolge, XP, Stufen und die TrueGames-Fortschrittsdatei |
 | `js/story.js` | Die acht Story-Kapitel mit Einstellungen, Hinweisen und Belohnungen |
 | `scripts/balance.mjs` | Balance-Simulation ohne Grafik (Sternkurven im Vergleich) |
+| `scripts/progress.mjs`, `scripts/tiers.mjs` | Fortschritts-Simulation und Siegquoten je Feldzug-Stufe |
+| `android/` | Android-App (WebView-Hülle), gebaut von `.github/workflows/android.yml` |
 | `js/main.js` | Oberfläche, Eingaben, Spielschleife |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA: installierbar und offline spielbar |
 | `vendor/` | Three.js r170 (MIT-Lizenz, siehe `vendor/THREE-LICENSE`) |

@@ -1,6 +1,6 @@
 // Service Worker: macht Stack & Siege offline spielbar.
 // Online wird immer die neueste Fassung geladen; VERSION nur erhöhen, wenn Dateien wegfallen.
-const VERSION = 'stacksiege-v4';
+const VERSION = 'stacksiege-v5';
 const CORE = [
   "./",
   "index.html",

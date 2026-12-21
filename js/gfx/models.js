@@ -49,6 +49,11 @@ export function initMaterials() {
     venom: new THREE.MeshStandardMaterial({ color: 0x6cff4a, emissive: 0x3cdc2a, emissiveIntensity: 1.6, roughness: 0.2 }),
     venomGlow: glow(0.9, 3.6, 0.5), bolt: glow(1.6, 2.6, 5), healGlow: glow(1.2, 3.4, 1.2),
     mossStone: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 3, color: 0x7a8a6a }),
+    ghost: new THREE.MeshStandardMaterial({ color: 0xbfd6ff, emissive: 0x5a7cc8, emissiveIntensity: 0.9, roughness: 0.6, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
+    eyeGhost: glow(1.4, 2.6, 4.5),
+    drake: std({ color: 0x8a2e22, roughness: 0.55, metalness: 0.15 }), drakeBelly: std({ color: 0xc89a5a, roughness: 0.7 }),
+    drakeWing: std({ color: 0x5a1c18, roughness: 0.75, side: THREE.DoubleSide }),
+    fog: new THREE.MeshStandardMaterial({ color: 0xb8c2d2, emissive: 0x4a5668, emissiveIntensity: 0.6, roughness: 1, transparent: true, opacity: 0.42, depthWrite: false, flatShading: true }),
   };
   return M;
 }
@@ -186,6 +191,25 @@ export function towerModel(kind, level, pid) {
     head.userData.spin = -1.5; head.userData.bob = head.position.y; g.add(head);
     teamRing(g, pid, 0.46, 0.13);
     gems(g, L, 0.5, 0.06);
+  } else if (kind === 'ballista') {
+    // Balliste: Steinsockel, Holzplattform und eine große Armbrust auf Drehkranz
+    const h = 0.5 + 0.14 * (L - 1);
+    g.add(mesh(lathe([[0.66, 0], [0.66, 0.08], [0.58, 0.14], [0.52, h * 0.7], [0.58, h], [0, h]], 8), M.stone));
+    g.add(mesh(cyl(0.62, 0.6, 0.08, 8), M.wood, 0, h + 0.04));
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; g.add(mesh(box(0.06, 0.18, 0.06), M.woodDark, Math.cos(a) * 0.58, h + 0.15, Math.sin(a) * 0.58)); }
+    head.position.y = h + 0.1;
+    head.add(mesh(cyl(0.12, 0.16, 0.14, 8), M.iron, 0, 0.07));
+    const stock = mesh(box(0.1, 0.08, 0.8), M.woodDark, 0, 0.22, 0.05); stock.rotation.x = -0.12; head.add(stock);
+    const arm = new THREE.Mesh(new THREE.TorusGeometry(0.36 + L * 0.02, 0.025, 5, 16, Math.PI * 0.8), M.wood);
+    arm.rotation.set(-Math.PI / 2 - 0.12, 0, Math.PI * 0.1); arm.position.set(0, 0.27, 0.2); head.add(arm);
+    head.add(mesh(box(0.7 + L * 0.03, 0.01, 0.01), M.bone, 0, 0.27, 0.09));
+    const bolt = mesh(cyl(0.014, 0.014, 0.7, 5), M.woodDark, 0, 0.28, 0.12); bolt.rotation.x = Math.PI / 2; head.add(bolt);
+    const tip = mesh(cone(0.035, 0.12, 4), M.iron, 0, 0.28, 0.5); tip.rotation.x = Math.PI / 2; head.add(tip);
+    for (const s of [-1, 1]) head.add(mesh(cyl(0.05, 0.05, 0.06, 8), M.bronze, s * 0.07, 0.2, -0.28));
+    head.scale.setScalar(1.5); g.add(head);
+    const pole = mesh(cyl(0.012, 0.012, 0.6, 4), M.woodDark, -0.5, h + 0.3, -0.3); g.add(pole);
+    const f = flag(pid, 0.3, 0.18); f.position.set(-0.5, h + 0.52, -0.3); g.add(f); g.userData.cloths.push(f);
+    gems(g, L, 0.62, 0.1);
   } else if (kind === 'poison') {
     const h = 0.9 + 0.22 * (L - 1);
     g.add(mesh(roughen(lathe([[0.6, 0], [0.6, 0.08], [0.5, 0.16], [0.42, h * 0.5], [0.46, h], [0.52, h + 0.06], [0, h + 0.06]], 9), 0.03, 4), M.mossStone));
@@ -357,6 +381,42 @@ export function unitModel(kind, pid) {
     eyes(log, M.eyeR, 0.04, 0.6, 0.04, 0.015);
     for (const z of [-0.2, 0.2]) log.add(mesh(cyl(0.006, 0.006, 0.24, 3), M.iron, 0, 0.13, z));
     A.gait = 5; A.swing = 0; g.scale.setScalar(1.15);
+  } else if (kind === 'ghost') {
+    // Spukgeist: schwebender, durchscheinender Umhang mit leuchtenden Augen
+    A.hover = true;
+    const torso = new THREE.Group(); torso.position.y = 0.12; body.add(torso);
+    const robe = mesh(lathe([[0.0, 0.0], [0.2, 0.0], [0.17, 0.08], [0.15, 0.25], [0.12, 0.42], [0.08, 0.5], [0, 0.52]], 12), M.ghost);
+    const p = robe.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < 0.02) { const a = Math.atan2(p.getZ(i), p.getX(i)); p.setY(i, p.getY(i) + Math.sin(a * 5) * 0.05 + 0.03); }
+    robe.geometry.computeVertexNormals(); torso.add(robe);
+    const head = new THREE.Group(); head.position.y = 0.55; torso.add(head);
+    head.add(mesh(sphere(0.12, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.7), M.ghost));
+    head.add(mesh(sphere(0.085, 10, 8), M.black, 0, -0.01, 0.02));
+    eyes(head, M.eyeGhost, 0.0, 0.085, 0.035, 0.018);
+    for (const s of [-1, 1]) A.arms.push(limb(cone(0.04, 0.3, 6), M.ghost, 0.3, s * 0.15, 0.42));
+    A.arms.forEach(a => torso.add(a));
+    A.gait = 4; A.swing = 0.5; g.scale.setScalar(1.15);
+  } else if (kind === 'drake') {
+    // Drachenwelpe: geschuppter Körper, Hals, Schwanz und große Schwingen
+    A.fly = true; body.position.y = 1.0;
+    const b = mesh(sphere(0.16, 12, 10), M.drake); b.scale.set(1, 0.9, 1.6); body.add(b);
+    const belly = mesh(sphere(0.13, 10, 8), M.drakeBelly, 0, -0.05, 0.02); belly.scale.set(0.9, 0.7, 1.4); body.add(belly);
+    const neck = mesh(cyl(0.06, 0.09, 0.26, 8), M.drake, 0, 0.1, 0.26); neck.rotation.x = 0.9; body.add(neck);
+    const head = new THREE.Group(); head.position.set(0, 0.2, 0.4); body.add(head);
+    const skull = mesh(sphere(0.09, 10, 8), M.drake); skull.scale.set(0.9, 0.8, 1.3); head.add(skull);
+    const snout = mesh(box(0.1, 0.06, 0.14), M.drake, 0, -0.02, 0.1); head.add(snout);
+    for (const s of [-1, 1]) { const h = mesh(cone(0.025, 0.16, 5), M.bone, s * 0.05, 0.07, -0.06); h.rotation.x = -1.1; head.add(h); }
+    eyes(head, M.eyeO, 0.03, 0.07, 0.045, 0.016);
+    const tail = mesh(cone(0.08, 0.5, 7), M.drake, 0, 0, -0.42); tail.rotation.x = -Math.PI / 2 - 0.2; body.add(tail);
+    for (let i = 0; i < 5; i++) body.add(mesh(cone(0.025, 0.07, 4), M.bone, 0, 0.13 - i * 0.012, 0.15 - i * 0.1));
+    const ws = new THREE.Shape();
+    ws.moveTo(0, 0.06); ws.lineTo(0.3, 0.16); ws.lineTo(0.62, 0.08); ws.quadraticCurveTo(0.52, -0.02, 0.48, -0.14); ws.quadraticCurveTo(0.38, -0.05, 0.3, -0.16); ws.quadraticCurveTo(0.2, -0.05, 0.1, -0.14); ws.lineTo(0, -0.06);
+    for (const s of [-1, 1]) {
+      const w = new THREE.Group(); w.position.set(s * 0.1, 0.06, 0.02);
+      const m = mesh(new THREE.ShapeGeometry(ws), M.drakeWing); m.rotation.x = -Math.PI / 2; m.scale.x = s; w.add(m);
+      body.add(w); A.wings.push(w);
+    }
+    g.scale.setScalar(1.25);
   } else if (kind === 'recruit') {
     // Rekrut: Milizbauer mit Lederwams, Kappe und Speer
     for (const s of [-1, 1]) A.legs.push(limb(cyl(0.04, 0.035, 0.24, 6), M.leather, 0.24, s * 0.07, 0.26));
@@ -393,10 +453,11 @@ export function animateUnit(g, t, moving, slow) {
   const ph = t * A.gait * k;
   if (A.fly) {
     A.body.position.y = 1.0 + Math.sin(t * 5) * 0.08;
-    const w = Math.sin(t * 16 * k) * 0.8; if (A.wings[0]) { A.wings[0].rotation.z = w; A.wings[1].rotation.z = -w; }
+    const w = Math.sin(t * (A.kind === 'drake' ? 7 : 16) * k) * 0.8; if (A.wings[0]) { A.wings[0].rotation.z = w; A.wings[1].rotation.z = -w; }
     return;
   }
   const s = moving ? Math.sin(ph) * A.swing : 0;
+  if (A.hover) { A.body.position.y = 0.12 + Math.sin(t * 3) * 0.05; if (A.arms[0]) { A.arms[0].rotation.x = -0.6 + s * 0.3; A.arms[1].rotation.x = -0.6 - s * 0.3; } return; }
   if (A.legs[0]) { A.legs[0].rotation.x = s; A.legs[1].rotation.x = -s; }
   if (A.arms[0]) { A.arms[0].rotation.x = -s * 0.8; A.arms[1].rotation.x = s * 0.8 - 0.3; }
   A.body.position.y = moving ? Math.abs(Math.cos(ph)) * 0.03 : 0;
@@ -508,6 +569,15 @@ export function spellModel(id) {
     g.add(mesh(new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }), M.bolt));
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.add(mesh(sphere(0.035, 6, 4), M.bolt, Math.cos(a) * 0.5, Math.sin(a) * 0.5, -0.1)); }
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.012, 4, 40), M.bolt); ring.position.z = -0.1; g.add(ring);
+  } else if (id === 'fog') {
+    // Nebelschleier: Wolkenballen um einen schwachen Lichtkern
+    for (let i = 0; i < 14; i++) {
+      const a = i * 2.39, r = 0.12 + (i % 4) * 0.09;
+      const c = mesh(roughen(new THREE.IcosahedronGeometry(0.13 + (i % 3) * 0.05, 2), 0.035, i + 3), M.fog, Math.cos(a) * r * 1.4, Math.sin(i * 1.3) * 0.1 - (i % 4) * 0.03, Math.sin(a) * r * 0.5);
+      c.scale.y = 0.7; g.add(c);
+    }
+    for (let i = 0; i < 3; i++) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.42 + i * 0.1, 0.012, 4, 40, Math.PI * 1.2), M.fog); w.rotation.set(Math.PI / 2 + 0.25, 0, i * 2); w.position.y = -0.05 + i * 0.07; g.add(w); }
+    g.add(mesh(sphere(0.07, 10, 8), M.eyeGhost, 0.05, 0.02, 0.18));
   } else if (id === 'king') {
     g.add(mesh(cyl(0.42, 0.38, 0.22, 24, 1, true), M.gold));
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.add(mesh(cone(0.07, 0.3, 4), M.gold, Math.cos(a) * 0.4, 0.25, Math.sin(a) * 0.4)); g.add(mesh(sphere(0.04, 6, 4), M.gold, Math.cos(a) * 0.4, 0.42, Math.sin(a) * 0.4)); }

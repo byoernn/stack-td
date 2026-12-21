@@ -15,12 +15,21 @@ export function botTurn(G) {
   }
   Game.endTurn(G, 'p');
 }
-export function play(G, maxGuard = 40000) {
+// Ein Zug mit der KI-Logik für eine Seite (der Spieler-Bot nutzt sie mit eigenem Profil)
+export function aiTurn(G, pid) {
+  for (let n = 0; n < 30 && G.phase === 'play' && G.turn === pid; n++) {
+    const a = Game.aiAction(G, pid);
+    if (a.type === 'play') { if (Game.playCard(G, pid, a.uid, a.slot)) { Game.endTurn(G, pid); break; } }
+    else if (a.type === 'release') { if (Game.release(G, pid)) Game.endTurn(G, pid); break; }
+    else { Game.endTurn(G, pid); break; }
+  }
+}
+export function play(G, maxGuard = 40000, smart = false) {
   let guard = 0;
   while (G.phase !== 'over' && guard++ < maxGuard) {
     if (G.phase === 'wave') { Game.step(G, 0.02); continue; }
-    if (G.turn === 'e') { const a = Game.aiAction(G); if (a.type === 'play') { if (Game.playCard(G, 'e', a.uid, a.slot)) Game.endTurn(G, 'e'); } else if (a.type === 'release') { if (Game.release(G, 'e')) Game.endTurn(G, 'e'); } else Game.endTurn(G, 'e'); continue; }
-    botTurn(G);
+    if (G.turn === 'e') { aiTurn(G, 'e'); continue; }
+    if (smart && G.mode !== 'endless') aiTurn(G, 'p'); else botTurn(G);
     if (G.mode === 'endless' && G.waveNo > 120) break;
   }
   return G;

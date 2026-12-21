@@ -83,7 +83,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
       $('skipStory').hidden = Meta.s.storyDone;
     }
     const won = progress();
-    $('diffChoice').innerHTML = DIFF_ORDER.map((id, i) => `
+    // Meisterstufen erscheinen erst, wenn die vorige Stufe besiegt ist
+    $('diffChoice').innerHTML = DIFF_ORDER.filter((id, i) => !DIFFS[id].master || i <= won + 1).map((id, i) => `
       <button class="chip ${choice.diff === id ? 'on' : ''}" data-diff="${id}" aria-pressed="${choice.diff === id}"><b>${DIFFS[id].name}</b>${i <= won ? `<span class="won">${t('besiegt')}</span>` : ''}<small>${DIFFS[id].desc}</small></button>`).join('');
     const rec = records();
     $('mapChoice').innerHTML = Object.entries(MAPS).map(([id, m]) => `
@@ -147,7 +148,25 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     choice.map = maps[(maps.indexOf(G.mapId) + 1) % maps.length];
     start(Game.newGame(choice.map, G.players.p.king, { mode: 'duel', diff: choice.diff, deck: Meta.playDeck() }));
   };
-  $('rulesBtn').onclick = $('helpBtn').onclick = () => $('rules').classList.remove('hidden');
+  const showRules = () => { $('leaveBtn').hidden = !G || G.phase === 'over' || !$('start').classList.contains('hidden'); $('rules').classList.remove('hidden'); };
+  $('rulesBtn').onclick = $('helpBtn').onclick = showRules;
+  // Partie ohne Belohnung verlassen und zurück zum Startbildschirm
+  $('leaveBtn').onclick = () => { $('rules').classList.add('hidden'); $('log').classList.remove('on'); G = null; sel = null; coachStop(); sound.setBattle(false); $('start').classList.remove('hidden'); renderChoices(); };
+  // Im Hintergrund (Tab gewechselt, App pausiert): Ton anhalten
+  const pauseAudio = hidden => { try { if (sound.ctx) hidden ? sound.ctx.suspend() : sound.ctx.resume(); } catch { /* egal */ } };
+  document.addEventListener('visibilitychange', () => pauseAudio(document.hidden));
+  window.__stackSiegePause = () => pauseAudio(true);
+  // Zurück-Taste (Android-App, Browser-Verlauf): schließt Fenster der Reihe nach. false = nichts mehr offen
+  window.__stackSiegeBack = () => {
+    const open = id => !$(id).classList.contains('hidden');
+    if (open('rules')) { $('rules').classList.add('hidden'); return true; }
+    if (open('coll')) { $('collClose').click(); return true; }
+    if ($('log').classList.contains('on')) { $('log').classList.remove('on'); return true; }
+    if (open('over')) { $('againBtn').click(); return true; }
+    if (G && sel) { deselect(); return true; }
+    if (G && open('start') === false) { showRules(); return true; }
+    return false;
+  };
   $('rulesClose').onclick = () => $('rules').classList.add('hidden');
   $('logBtn').onclick = () => $('log').classList.toggle('on');
 
@@ -176,7 +195,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   }
   function cardText(id) {
     const d = CARDS[id], extra = [];
-    if (d.type === 'monster') { if (d.armor) extra.push(t('Rüstung {n}', { n: d.armor })); if (d.fly) extra.push(t('Fliegend')); if (d.heal) extra.push(t('Heilt {n}/s', { n: d.heal })); }
+    if (d.type === 'monster') { if (d.armor) extra.push(t('Rüstung {n}', { n: d.armor })); if (d.fly) extra.push(t('Fliegend')); if (d.heal) extra.push(t('Heilt {n}/s', { n: d.heal })); if (d.dodge) extra.push(t('Ausweichen {n} %', { n: Math.round(d.dodge * 100) })); }
     if (d.type === 'tower') extra.push(t('{n} Schuss/s', { n: +tStats(id).rate.toFixed(2) }));
     return `${extra.length ? `<b>${extra.join(' · ')}</b><br>` : ''}${esc(d.desc)}`;
   }

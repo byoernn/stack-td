@@ -136,6 +136,8 @@ body.nogame #speed,body.nogame #logBtn{display:none}
 .rules{padding-left:22px;margin:0;display:grid;gap:8px;font-size:16.5px;max-width:72ch}
 .rules b{color:var(--gold-hi)}
 .keys{color:var(--muted);font-size:14.5px;margin:16px 0}
+.rulehead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rulehead h2{margin-right:auto}
 
 #tip{position:fixed;z-index:4;pointer-events:none;display:none;min-width:170px;padding:8px 12px;font-size:14px;background:var(--panel) var(--grain);border:1px solid var(--edge-hi);border-radius:6px;box-shadow:0 8px 20px #000c}
 #tip b{font-family:"Grenze Gotisch",serif;font-size:18px;color:var(--gold-hi);display:block}
