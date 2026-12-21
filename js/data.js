@@ -41,37 +41,52 @@ export const CARDS = {
   king: { name: 'Königskarte', type: 'king', cost: 3, desc: 'Im vollen Stack: Spezialangriff deines Königs.' },
 };
 
-// Elite-Karten: entstehen in der Schmiede aus 5 gleichen Karten und sind allein so stark wie diese 5.
-// Monster: 5-fache Leben und Angriff in einem Stack-Platz. Türme: werden direkt auf Stufe 5 gebaut.
-const ELITE_NAMES = {
+// ---------- Sterne (Seltenheit) ----------
+// Jede Monster- und Turmkarte gibt es mit 1 bis 5 Sternen. 5 gleiche Karten einer Stufe
+// werden in der Schmiede zu 1 Karte der nächsten Stufe; höhere Sterne gibt es auch mit Glück im Booster.
+// STAR_CURVE: Stärke-Faktor je Stern (Leben/Angriff bei Monstern, Schaden bei Türmen).
+// Anfangs flach, bei 4 und 5 Sternen deutlich stärker (Varianten mit scripts/balance.mjs getestet).
+export let STAR_CURVE = [1, 1.8, 3, 6.5, 15];
+export const MAX_STAR = 5, FUSE = 5;
+export const STAR_COST = [0, 1, 1, 2, 3];          // Glut-Aufschlag je Stern
+export const STAR_KEY = ['common', 'rare', 'unique', 'mythic', 'legend'];
+export const STAR_NAME = ['Gewöhnlich', 'Selten', 'Einzigartig', 'Mythisch', 'Legendär'];
+// Legendäre Karten tragen einen eigenen Namen
+const LEGEND_NAMES = {
   goblin: 'Goblin-Häuptling', bat: 'Vampirfürst', skeleton: 'Knochenlegion', orc: 'Ork-Kriegsherr', knight: 'Todesritter',
   troll: 'Bergtroll', healer: 'Hohepriesterin', ram: 'Belagerungsturm',
   archer: 'Adlerhorst', cannon: 'Donnerbastion', frosttower: 'Eiszitadelle', mage: 'Arkanspitze', poison: 'Pestschlund',
 };
-export const FUSE = 5; // so viele gleiche Karten ergeben eine Elite-Karte
-for (const [base, name] of Object.entries(ELITE_NAMES)) {
-  const b = CARDS[base], e = { ...b, name, base, elite: true, cost: Math.min(7, b.cost * 2 + 1) };
-  if (b.type === 'monster') { e.hp = b.hp * FUSE; e.atk = b.atk * FUSE; if (b.heal) e.heal = b.heal * FUSE; e.desc = `So stark wie 5 × ${b.name}. ${b.desc}`; }
-  else { e.level = 5; e.desc = `Wird direkt auf Stufe 5 gebaut. ${b.desc}`; }
-  CARDS[base + '_e'] = e;
-}
-export const baseOf = id => CARDS[id]?.base || id;
+export const STARABLE = Object.keys(LEGEND_NAMES);
+export const starId = (base, star) => (star > 1 ? `${base}_s${star}` : base);
+export const baseOf = id => (id ? String(id).replace(/_s\d$/, '') : id);
+export const starOf = id => { const m = /_s(\d)$/.exec(id || ''); return m ? +m[1] : 1; };
+export const starMul = star => STAR_CURVE[Math.max(1, Math.min(MAX_STAR, star)) - 1];
 
-// Seltenheit für Booster-Packs
-export const RARITY = {
-  goblin: 'common', bat: 'common', skeleton: 'common', orc: 'common', rage: 'common', haste: 'common', archer: 'common', frosttower: 'common',
-  knight: 'rare', healer: 'rare', fireball: 'rare', frost: 'rare', shield: 'rare', cannon: 'rare', poison: 'rare',
-  troll: 'epic', ram: 'epic', mage: 'epic', lightning: 'epic',
-};
-for (const id of Object.keys(ELITE_NAMES)) RARITY[id + '_e'] = 'legend';
-export const RARITY_NAME = { common: 'Gewöhnlich', rare: 'Selten', epic: 'Episch', legend: 'Elite' };
+// Erzeugt die Sternvarianten neu (auch für Balance-Tests mit anderen Kurven)
+export function setStarCurve(curve) {
+  STAR_CURVE = curve;
+  for (const base of STARABLE) {
+    const b = CARDS[base];
+    for (let s = 2; s <= MAX_STAR; s++) {
+      const m = curve[s - 1], c = { ...b, base, star: s, cost: Math.min(7, b.cost + STAR_COST[s - 1]) };
+      if (s === MAX_STAR) c.name = LEGEND_NAMES[base];
+      if (b.type === 'monster') { c.hp = Math.round(b.hp * m); c.atk = Math.max(1, Math.round(b.atk * m)); if (b.heal) c.heal = Math.round(b.heal * m * 10) / 10; }
+      CARDS[starId(base, s)] = c;
+    }
+  }
+}
+setStarCurve(STAR_CURVE);
+
+// Reserve: fehlen Karten im Deck, füllen Rekruten auf (unbegrenzt, nicht im Booster)
+CARDS.recruit = { name: 'Rekrut', type: 'monster', cost: 1, hp: 5, atk: 1, spd: 1.2, desc: 'Reserve: füllt dein Deck auf, wenn Karten fehlen.' };
 
 // Wirtschaft: Gold, Booster, Belohnungen
 export const ECON = {
   startGold: 200, packPrice: 100, packSize: 5, pity: 10,
-  odds: { common: 0.72, rare: 0.23, epic: 0.05 }, eliteDrop: 0.02,
-  duelWin: [40, 60, 90, 130], firstClear: 100, duelLoss: 15, perWave: 6, perBoss: 20, tutorial: 100,
-  deckSize: 30, maxCopies: 4, maxElite: 2,
+  starOdds: [0, 0.2, 0.05, 0.012, 0.002],   // Chance je Karte auf ★2 … ★5 (Rest ★1)
+  duelWin: [40, 60, 90, 130], firstClear: 100, duelLoss: 15, perWave: 6, perBoss: 20,
+  deckSize: 30,
 };
 
 export const KINGS = {
@@ -121,5 +136,5 @@ export const DIFF_ORDER = ['knappe', 'ritter', 'kriegsherr', 'albtraum'];
 // Endlosmodus: Monster, ab welcher Welle sie kommen, und ihr Wellenpreis
 export const HORDE = [['goblin', 1, 1], ['orc', 2, 2], ['bat', 3, 1], ['skeleton', 4, 2], ['healer', 5, 2], ['knight', 6, 3], ['troll', 8, 4], ['ram', 10, 4]];
 
-// Stärkere KI-Gegner spielen mit Elite-Karten (ersetzen je eine Grundkarte im Deck)
-export const AI_ELITES = { knappe: [], ritter: [], kriegsherr: ['archer_e'], albtraum: ['orc_e', 'knight_e', 'archer_e'] };
+// KI-Decks: [Anzahl, Sterne] – so viele Monster/Türme werden auf diese Stufe gehoben
+export const AI_STARS = { knappe: [], ritter: [[6, 2]], kriegsherr: [[12, 2], [2, 3]], albtraum: [[10, 3], [4, 4]] };

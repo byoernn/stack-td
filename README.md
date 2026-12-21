@@ -8,18 +8,20 @@ Dark-Fantasy-Tower-Defense trifft Kartenspiel: Baue Türme auf Runensockeln, lad
 
 ### Spielmodi
 
-- **Tutorial:** eine geführte erste Schlacht
+- **Story:** acht Kapitel als Einstieg. Am Anfang gibt es nur Türme, keinen Stack und kein Stapeln. Jedes Kapitel erklärt eine Funktion und schaltet die nächste frei: Stack (3, dann 5, dann 7 Plätze), Zauber und Laden, Türme stapeln (Stufe 3, später 5), Königskarte, Booster, Deckbau und Schmiede. Wer schon spielen kann, überspringt die Story.
 - **Feldzug:** Duell gegen die KI in vier Stufen (Knappe, Ritter, Kriegsherr, Albtraum); jeder Sieg schaltet die nächste frei
-- **Endlose Belagerung:** klassisches Tower Defense; Welle für Welle wird die Horde stärker, alle fünf Wellen kommt ein Kriegsherr
+- **Endlose Belagerung:** klassisches Tower Defense; Welle für Welle wird die Horde stärker, alle fünf Wellen kommt ein Kriegsherr, ab Welle 12 marschieren Monster mit Sternen mit
 
-### Sammlung, Booster und Schmiede
+### Sterne, Booster und Schmiede
 
-- **Gold** gibt es für Siege im Feldzug (40 bis 130 je nach Stufe, +100 beim ersten Sieg), als Trostpreis bei Niederlagen und für jede gehaltene Welle der Endlosen Belagerung.
-- **Booster „Kriegsbeute“** (100 Gold): 5 Karten, die letzte mindestens selten. Seltenheiten: Gewöhnlich 72 %, Selten 23 %, Episch 5 %. Spätestens jedes 10. Pack enthält eine epische Karte (Pity). Mit 2 % Glück steckt eine fertige Elite-Karte im Pack.
-- **Schmiede:** 5 gleiche Karten verschmelzen zu einer **Elite-Karte**, die allein so stark ist wie alle 5: Elite-Monster haben 5-fache Leben und Angriff in nur einem Stack-Platz, Elite-Türme stehen sofort auf Stufe 5.
-- **Deckbau:** 30 Karten aus der eigenen Sammlung, höchstens 4 gleiche und 2 gleiche Elite-Karten. „Auto-Deck“ stellt ein Deck automatisch zusammen.
-- Neue Karten gibt es nur aus Boostern: Schamanin (heilt), Rammbock (gepanzert, schwerer Schlag), Giftturm (Schaden über Zeit) und Kettenblitz (lähmt Türme bzw. die Horde).
-- Die KI spielt ab der Stufe Kriegsherr selbst mit Elite-Karten.
+- Jede Monster- und Turmkarte gibt es in **5 Sternstufen**: ★ Gewöhnlich, ★★ Selten, ★★★ Einzigartig, ★★★★ Mythisch, ★★★★★ Legendär (mit eigenem Namen, z. B. Goblin-Häuptling).
+- Stärke je Stufe (Leben, Angriff, Turmschaden): ×1 · ×1,8 · ×3 · ×6,5 · ×15. Am Anfang flach, ab ★★★★ hebt sich eine Karte deutlich ab. Dafür kostet sie mehr Glut (+1, +1, +2, +3).
+- Ein Turm übernimmt den höchsten Stern der Karten, die auf ihm gestapelt sind.
+- **Schmiede:** 5 gleiche Karten einer Stufe ergeben 1 Karte der nächsten Stufe.
+- **Booster „Kriegsbeute“** (100 Gold): 5 Karten, die letzte mindestens ★★. Chancen pro Karte: ★★ 20 %, ★★★ 5 %, ★★★★ 1,2 %, ★★★★★ 0,2 %. Spätestens jedes 10. Pack enthält eine ★★★-Karte. Zauber gibt es nur mit einem Stern.
+- **Gold** gibt es für Story-Kapitel, Siege im Feldzug (40 bis 130 je nach Stufe, +100 beim ersten Sieg), als Trostpreis und für gehaltene Wellen der Endlosen Belagerung.
+- **Deckbau:** bis zu 30 Karten, so viele gleiche, wie du besitzt. Freie Plätze füllen schwache **Rekruten** auf. „Auto-Deck“ stellt ein Deck zusammen, die Glut-Kurve zeigt die Kostenverteilung.
+- Die KI spielt ab der Stufe Ritter mit Sternkarten (Albtraum bis ★★★★).
 
 ### Als App installieren
 
@@ -34,7 +36,7 @@ Stack & Siege ist eine PWA: Im Browser „App installieren“ (Startbildschirm) 
 - **Ziel:** Die gegnerische Burg (30 Leben) auf 0 bringen.
 - **Hand:** Start mit 5 Karten, pro Zug 1 Karte ziehen. Energie: 3, dann +1 pro Zug (max. 7).
 - **Angriffskarten** (Monster und Zauber) kommen in den **Stack** (max. 7 Karten).
-- **Turmkarten** kommen auf die eigene Feldhälfte. Gleicher Turm auf denselben Platz = **Stufe +1** (max. 5). Elite-Türme stehen sofort auf Stufe 5.
+- **Turmkarten** kommen auf die eigene Feldhälfte. Gleicher Turm auf denselben Platz = **Stufe +1** (max. 5). Der Turm übernimmt den höchsten Stern im Stapel.
 - **Auslösen:** Jederzeit möglich (beendet den Zug), dann ohne Bonus.
 - **Voll geladen:** Endet dein Zug mit 7 Karten im Stack, ist er geladen. Der Gegner hat **einen Zug** zur Verteidigung, danach startet die Welle mit +50 % Leben und Angriff.
 - **Stack = Angriff und Verteidigung:** Feindliche Monster, die deine Burg erreichen, kämpfen zuerst gegen die oberste Monsterkarte deines Stacks. Verliert ein geladener Stack eine Karte, ist die Ladung gebrochen.
@@ -85,7 +87,9 @@ python3 -m http.server 8000
 | `js/gfx/textures.js` | Prozedurale Texturen (Stein, Schindeln, Holz, Pflaster, Boden, Runen) |
 | `js/audio.js` | Prozeduraler Sound |
 | `js/icons.js` | UI-Glyphen und Map-Vorschau |
-| `js/meta.js` | Gold, Sammlung, Deck, Booster und Schmiede (im localStorage) |
+| `js/meta.js` | Gold, Sammlung, Deck, Booster, Schmiede und Freischaltungen (im localStorage) |
+| `js/story.js` | Die acht Story-Kapitel mit Einstellungen, Hinweisen und Belohnungen |
+| `scripts/balance.mjs` | Balance-Simulation ohne Grafik (Sternkurven im Vergleich) |
 | `js/main.js` | Oberfläche, Eingaben, Spielschleife |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA: installierbar und offline spielbar |
 | `vendor/` | Three.js r170 (MIT-Lizenz, siehe `vendor/THREE-LICENSE`) |

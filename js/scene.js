@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { MAPS, RULES, CARDS, baseOf } from './data.js';
+import { MAPS, RULES, CARDS, baseOf, starOf } from './data.js';
 import { lanes, towerStats } from './game.js';
 import * as T from './gfx/textures.js';
 import { M, TEAM, initMaterials, mesh, towerModel, eliteHalo, unitModel, animateUnit, castleModel, kingModel, spellModel, pineGeometry, deadTreeGeometry, rockGeometry, graveGeometry, pillarModel, brazierModel } from './gfx/models.js';
@@ -292,9 +292,9 @@ export class Scene3D {
   showRange(G, slotId, kind) {
     const s = slotId && G.slots.find(s => s.id === slotId);
     if (!s || !kind) { this.rangeRing.visible = false; return; }
-    const b = baseOf(kind), elite = CARDS[kind]?.elite;
-    const lvl = elite ? RULES.maxLevel : s.tower && s.tower.kind === b ? Math.min(RULES.maxLevel, s.tower.level + 1) : 1;
-    this.rangeRing.scale.setScalar(towerStats(b, lvl).range * S);
+    const b = baseOf(kind), mx = G.maxLevel || RULES.maxLevel, same = s.tower && s.tower.kind === b;
+    const lvl = same ? Math.min(mx, s.tower.level + 1) : 1, star = Math.max(starOf(kind), same ? s.tower.star || 1 : 1);
+    this.rangeRing.scale.setScalar(towerStats(b, lvl, star).range * S);
     this.rangeRing.position.set(s.x * S, 0.25, s.z * S);
     this.rangeRing.visible = true;
   }
@@ -403,12 +403,12 @@ export class Scene3D {
     if (G) for (const s of G.slots) {
       if (!s.tower) continue;
       seen.add(s.id);
-      const key = s.tower.kind + s.tower.level + (s.tower.elite ? 'e' : '');
+      const star = s.tower.star || 1, key = s.tower.kind + s.tower.level + 's' + star;
       let e = this.towers.get(s.id);
       if (!e || e.key !== key) {
         if (e) this.dyn.remove(e.g);
         const g = towerModel(s.tower.kind, s.tower.level, s.side);
-        if (s.tower.elite) { const halo = eliteHalo(0.68, 0.06); g.add(halo); g.userData.halo = halo; }
+        if (star > 1) { const halo = eliteHalo(0.68, 0.06, star); g.add(halo); g.userData.halo = halo; }
         g.position.set(s.x * S, 0.2, s.z * S);
         g.rotation.y = s.side === 'p' ? Math.PI : 0;
         g.userData.slotId = s.id;
@@ -435,7 +435,7 @@ export class Scene3D {
       if (u.state !== 'walk') continue;
       live.add(u.uid);
       let e = this.units.get(u.uid);
-      if (!e) { e = unitModel(u.kind, W.attacker); e.scale.multiplyScalar(u.elite ? 1.9 : u.boss ? 1.7 : 1.35); if (u.elite || u.boss) e.add(eliteHalo(0.3, 0.04)); this.dyn.add(e); this.units.set(u.uid, e); this.puff(u.x * S, 0.2, u.z * S, 0x3a3028, 3, 0.4, 0.8, 0.4); }
+      if (!e) { e = unitModel(u.kind, W.attacker); const st = u.star || 1; e.scale.multiplyScalar(u.boss ? 1.7 : 1.35 * (1 + (st - 1) * 0.1)); if (st > 1 || u.boss) e.add(eliteHalo(0.3, 0.04, u.boss ? 5 : st)); this.dyn.add(e); this.units.set(u.uid, e); this.puff(u.x * S, 0.2, u.z * S, 0x3a3028, 3, 0.4, 0.8, 0.4); }
       e.position.set(u.x * S, 0.03, u.z * S);
       if (u.dx || u.dz) { const target = Math.atan2(u.dx, u.dz); e.rotation.y += (((target - e.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10); }
       animateUnit(e, t + u.uid, true, u.slow > 0);
@@ -545,7 +545,7 @@ export class Scene3D {
 }
 
 export const PORTRAIT_SPECS = () => [
-  ...['goblin', 'bat', 'skeleton', 'orc', 'knight', 'troll', 'healer', 'ram'].map(id => ({ id, make: () => { const g = unitModel(id, 'e'); g.userData.bar.visible = false; g.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(g, 0.4, true, false); if (id === 'skeleton') { const grp = new THREE.Group(); for (const x of [-0.3, 0, 0.3]) { const s = unitModel('skeleton', 'e'); s.userData.bar.visible = false; s.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(s, x * 3, true, false); s.position.set(x, 0, -Math.abs(x)); grp.add(s); } return grp; } return g; }, view: { az: 0.5, el: 0.12 } })),
+  ...['goblin', 'bat', 'skeleton', 'orc', 'knight', 'troll', 'healer', 'ram', 'recruit'].map(id => ({ id, make: () => { const g = unitModel(id, 'e'); g.userData.bar.visible = false; g.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(g, 0.4, true, false); if (id === 'skeleton') { const grp = new THREE.Group(); for (const x of [-0.3, 0, 0.3]) { const s = unitModel('skeleton', 'e'); s.userData.bar.visible = false; s.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(s, x * 3, true, false); s.position.set(x, 0, -Math.abs(x)); grp.add(s); } return grp; } return g; }, view: { az: 0.5, el: 0.12 } })),
   ...['archer', 'cannon', 'frosttower', 'mage', 'poison'].map(id => ({ id, make: () => { const g = towerModel(id, 2, 'p'); g.userData.head.rotation.y = 0.6; return g; }, view: { az: 0.7, el: 0.25 } })),
   ...['fireball', 'frost', 'rage', 'shield', 'haste', 'lightning', 'king'].map(id => ({ id, make: () => spellModel(id), view: { az: id === 'shield' || id === 'haste' || id === 'lightning' ? 0.3 : 0.5, el: 0.15, zoom: 1.1 } })),
   ...['aldric', 'mira', 'vorn'].map(id => ({ id: 'k_' + id, make: () => kingModel(id), view: { az: 0.35, el: 0.1 } })),

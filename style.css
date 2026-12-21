@@ -172,8 +172,8 @@ body.nogame #speed,body.nogame #logBtn{display:none}
 
 
 /* ---------- Seltenheit & Elite ---------- */
-.r-common{--r:#a99f8c} .r-rare{--r:#5aa8ff} .r-epic{--r:#c071ff} .r-legend{--r:#ffcf5a}
-span.r-common,b.r-common,span.r-rare,b.r-rare,span.r-epic,span.r-legend{color:var(--r);font-weight:800}
+.r-common{--r:#a99f8c} .r-rare{--r:#5aa8ff} .r-unique{--r:#c071ff} .r-mythic{--r:#ff7a3c} .r-legend{--r:#ffcf5a}
+span.r-common,b.r-common,span.r-rare,b.r-rare,span.r-unique,span.r-mythic,span.r-legend{color:var(--r);font-weight:800}
 .card.elite{border-color:#e9c46a;background:linear-gradient(160deg,#3a2a10,#16121a 55%) ,#16121a;box-shadow:inset 0 0 0 1px #ffe2a0aa,0 0 18px #ffcf5a55,0 10px 22px #000c}
 .card .nm.long{font-size:13px;padding-top:6px}
 .card.elite .nm{color:#ffe7a8;text-shadow:0 0 10px #ffb43a99,0 1px 2px #000}
@@ -245,7 +245,8 @@ button.forge.ready{background:#6a4410 var(--grain);border-color:#ffcf5a;color:#f
 .flip .front{transform:rotateY(180deg)}
 .flip .front .card{margin:0;transform:none}
 .pslot.open.r-rare .front .card{box-shadow:0 0 22px #5aa8ffaa,0 10px 22px #000c}
-.pslot.open.r-epic .front .card{box-shadow:0 0 30px #c071ffcc,0 10px 22px #000c}
+.pslot.open.r-unique .front .card{box-shadow:0 0 30px #c071ffcc,0 10px 22px #000c}
+.pslot.open.r-mythic .front .card{box-shadow:0 0 36px #ff7a3c,0 10px 22px #000c}
 .pslot.open.r-legend .front .card{box-shadow:0 0 40px #ffcf5a,0 10px 22px #000c}
 .rtag{position:absolute;bottom:-24px;left:0;right:0;text-align:center;font-size:12.5px;text-shadow:0 1px 2px #000}
 .newtag{position:absolute;top:-10px;right:-8px;z-index:3;padding:1px 8px;border-radius:10px;background:#ff7a2f;color:#1a0a04;font-weight:800;font-size:12px;box-shadow:0 0 10px #ff7a2f}
@@ -254,6 +255,39 @@ button.forge.ready{background:#6a4410 var(--grain);border-color:#ffcf5a;color:#f
 .bigwrap{display:flex;flex-direction:column;align-items:center;gap:18px;animation:dealin .5s cubic-bezier(.2,.8,.3,1.2)}
 .bigwrap .who{font-family:"Grenze Gotisch",serif;font-size:40px;color:#ffe7a8;text-shadow:0 0 20px #ffb43a}
 .bigwrap .card{margin:0;transform:scale(1.5);margin:40px 0}
+
+
+/* ---------- Sterne ---------- */
+.card .stars{position:absolute;top:calc(46% - 8px);left:0;right:0;text-align:center;font-size:13px;letter-spacing:-1px;line-height:1;color:var(--r);text-shadow:0 0 6px var(--r),0 1px 2px #000,0 0 2px #000;z-index:2;pointer-events:none}
+.card .stars.s1{opacity:.75}
+.card.starred{border-color:var(--r);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--r) 60%,transparent),0 0 14px color-mix(in srgb,var(--r) 45%,transparent),0 10px 22px #000c}
+.card.starred .art{background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--r) 70%,#fff 10%),color-mix(in srgb,var(--c) 70%,#000) 55%,#0b090d 85%)}
+.card.r-mythic,.card.r-legend{background:linear-gradient(160deg,color-mix(in srgb,var(--r) 30%,#16121a),#16121a 55%),#16121a}
+.card.r-legend .nm{color:#ffe7a8;text-shadow:0 0 10px #ffb43a99,0 1px 2px #000}
+.sock.r-rare,.sock.r-unique,.sock.r-mythic,.sock.r-legend{--c:var(--r);box-shadow:0 0 8px var(--r)}
+.tipstars{font-size:12px;letter-spacing:-1px;margin-right:6px}
+.tipstars.s2{color:#5aa8ff}.tipstars.s3{color:#c071ff}.tipstars.s4{color:#ff7a3c}.tipstars.s5{color:#ffcf5a}.tipstars.s1{color:#a99f8c}
+#deckInfo b.warn{color:#ffcf5a}
+#deckInfo em{font-style:normal;color:#ffcf5a}
+.curve{display:flex;gap:3px;align-items:flex-end;height:34px;margin-top:4px}
+.curve i{width:16px;height:calc(4px + var(--h)*26px);background:linear-gradient(#ffb066,#a0401a);border-radius:2px 2px 0 0;position:relative}
+.curve i span{position:absolute;bottom:-14px;left:0;right:0;text-align:center;font-size:10px;font-style:normal;color:var(--muted)}
+#deckInfo{margin-bottom:10px}
+
+/* ---------- Story ---------- */
+.choice.locked{opacity:.55;filter:grayscale(.6)}
+.chapters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chap{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 10px;font-weight:400;color:var(--ink);text-shadow:none;min-height:54px}
+.chap .cn{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--gold);font-family:"Grenze Gotisch",serif;font-weight:800;color:var(--gold-hi);background:#1a1418}
+.chap.done .cn{background:#2f4a22;border-color:#9be08a;color:#d9ffcf}
+.chap b{display:block;font-family:"Grenze Gotisch",serif;font-size:16px;color:var(--gold-hi);line-height:1.05}
+.chap small{font-size:12px;color:var(--muted)}
+.chap.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold),0 0 18px #ffb44a44}
+.chapintro{margin:12px 0 4px;padding:12px 16px;background:#110d13cc var(--grain);border:1px solid var(--edge);border-left:3px solid var(--gold);border-radius:6px;max-width:68ch}
+.chapintro h3{margin:0 0 6px;font-family:"Grenze Gotisch",serif;font-size:22px;color:var(--gold-hi)}
+.chapintro p{margin:4px 0;font-size:15px}
+.chapintro .prep{color:#ffcf5a}
+#skipStory{margin-top:6px;font-weight:500;font-size:13px}
 
 @media (max-width:820px){
   :root{--cw:84px;--ch:122px}
@@ -289,6 +323,8 @@ button.forge.ready{background:#6a4410 var(--grain);border-color:#ffcf5a;color:#f
   #log{width:auto;left:8px;right:62px;top:110px}
   .overlay.intro{background:#07060ad9;place-items:center}
   .cgrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:18px 8px}
+  .chapters{grid-template-columns:repeat(2,1fr)}
+  .card .stars{font-size:11px;top:calc(62% - 8px)}
   .ctl{gap:3px}.ctl button{width:28px;min-height:30px;font-size:17px}.ctl .cnt{min-width:38px}.ctl .cnt b{font-size:15px}
   #hand .card{transform:translateY(calc(var(--lift)*.35)) rotate(calc(var(--rot)*.5))}
   #hand .card.sel{transform:translateY(-22px) scale(1.06)}

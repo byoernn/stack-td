@@ -34,7 +34,7 @@
   <div id="toast" aria-live="polite"></div>
   <div id="tip" role="tooltip"></div>
   <div id="reveal" aria-live="polite"></div>
-  <div id="coach" role="dialog" aria-live="polite" hidden><p id="coachText"></p><div class="coachrow"><button id="coachNext" class="primary">Weiter</button><button id="coachSkip">Tutorial beenden</button></div></div>
+  <div id="coach" role="dialog" aria-live="polite" hidden><p id="coachText"></p><div class="coachrow"><button id="coachNext" class="primary">Weiter</button><button id="coachSkip">Hinweise ausblenden</button></div></div>
   <aside id="log" class="hud" aria-label="Chronik"></aside>
 
   <div id="menu" class="hud">
@@ -63,6 +63,12 @@
       <p class="lead">Errichte Türme auf den Runensockeln, lade deinen Stack mit Monstern und Zaubern und schick die Welle gegen die feindliche Burg. Sind alle sieben Plätze voll, schlägt sie mit voller Wucht zu.</p>
       <h2>Spielmodus</h2>
       <div class="choices modes" id="modeChoice"></div>
+      <div id="storyBox" hidden>
+        <h2>Kapitel</h2>
+        <div class="chapters" id="chapters"></div>
+        <div class="chapintro" id="chapIntro"></div>
+        <button id="skipStory" class="linkish">Story überspringen und alles freischalten</button>
+      </div>
       <div id="diffBox"><h2>Schwierigkeit</h2><div class="chips" id="diffChoice"></div></div>
       <h2>Schlachtfeld</h2>
       <div class="choices" id="mapChoice"></div>
@@ -79,12 +85,12 @@
       <ol class="rules">
         <li><b>Ziel:</b> Bring die feindliche Burg (30 Leben) zu Fall.</li>
         <li><b>Zug:</b> Du ziehst eine Karte und erhältst Glut (Energie): erst 3, dann jeden Zug eine mehr, höchstens 7. Du beginnst mit 5 Karten.</li>
-        <li><b>Türme</b> errichtest du auf den Sockeln deiner Feldhälfte. Legst du denselben Turm noch einmal auf denselben Sockel, steigt er eine Stufe (höchstens 5). Ein Elite-Turm steht sofort auf Stufe 5.</li>
+        <li><b>Türme</b> errichtest du auf den Sockeln deiner Feldhälfte. Legst du denselben Turm noch einmal auf denselben Sockel, steigt er eine Stufe (bis 5, im Story-Modus nach und nach freigeschaltet). Die Sterne des Turms richten sich nach der besten Karte im Stapel.</li>
         <li><b>Monster und Zauber</b> wandern in deinen Stack (höchstens 7 Karten). Zauber wirken beim Auslösen auf die ganze Welle.</li>
         <li><b>Auslösen:</b> Du kannst den Stack jederzeit losschicken; das beendet deinen Zug. Die Monster marschieren zur feindlichen Burg, seine Türme feuern auf sie.</li>
         <li><b>Voll geladen:</b> Beendest du den Zug mit 7 Karten, ist der Stack geladen. Der Gegner hat genau einen Zug, um sich zu wappnen. Zu Beginn deines nächsten Zuges stürmt die Welle mit +50 % Leben und Angriff.</li>
         <li><b>Stack als Schild:</b> Erreicht ein feindliches Monster deine Burg, kämpft es zuerst gegen die oberste Monsterkarte in deinem Stack. Fällt dabei eine Karte aus einem geladenen Stack, ist die Ladung gebrochen.</li>
-        <li><b>Sammlung:</b> Siege bringen Gold, Gold bringt Booster mit neuen Karten. Fünf gleiche Karten verschmilzt du in der Schmiede zu einer Elite-Karte, die so stark ist wie alle fünf zusammen.</li>
+        <li><b>Sterne:</b> Karten gibt es mit 1 bis 5 Sternen. Mehr Sterne = mehr Leben, Angriff und Turmschaden, aber etwas höhere Glut-Kosten. Fünf gleiche Karten verschmilzt du in der Schmiede zu einer Karte mit einem Stern mehr.</li>
         <li><b>Königskarte:</b> Liegt sie in einem voll geladenen Stack, entfesselt dein König seinen Spezialangriff. Beim vorzeitigen Auslösen verpufft sie.</li>
       </ol>
       <p class="keys">Leertaste: Zug beenden · R: Stack auslösen · Esc: Auswahl abbrechen · Ziehen dreht die Kamera, Mausrad zoomt.</p>
@@ -106,7 +112,7 @@
           <div class="chips filt" id="collFilter"></div>
           <button id="autoDeck" title="Stellt aus deiner Sammlung ein ausgewogenes Deck zusammen">Auto-Deck</button>
         </div>
-        <p class="hint">Mit + und − stellst du dein Deck aus 30 Karten zusammen (höchstens 4 gleiche, 2 gleiche Elite-Karten). Hast du 5 gleiche Karten, kannst du sie in der <b>Schmiede</b> zu einer Elite-Karte verschmelzen, die allein so stark ist wie alle 5.</p>
+        <p class="hint">Mit + und − stellst du dein Deck aus bis zu 30 Karten zusammen – so viele gleiche, wie du besitzt. Freie Plätze füllen schwache Rekruten. In der <b>Schmiede</b> verschmelzen 5 gleiche Karten zu 1 Karte mit einem Stern mehr: ★ Gewöhnlich → ★★ Selten → ★★★ Einzigartig → ★★★★ Mythisch → ★★★★★ Legendär.</p>
         <div id="collGrid" class="cgrid"></div>
       </div>
       <div id="tabPacks" hidden>
@@ -114,7 +120,7 @@
           <button class="pack" id="packArt" aria-label="Booster öffnen"><span class="seal">S&amp;S</span><span class="pname">Kriegsbeute</span><span class="pinfo">5 Karten</span></button>
           <div class="packtext">
             <h3>Kriegsbeute-Booster</h3>
-            <p>5 Karten, die letzte mindestens <b class="r-rare">selten</b>. Chancen pro Karte: <span class="r-common">Gewöhnlich 72 %</span> · <span class="r-rare">Selten 23 %</span> · <span class="r-epic">Episch 5 %</span>. Mit 2 % Glück steckt sogar eine fertige <span class="r-legend">Elite-Karte</span> im Pack.</p>
+            <p>5 Karten, die letzte mindestens <b class="r-rare">★★ Selten</b>. Chancen pro Karte: <span class="r-common">★ 73,6 %</span> · <span class="r-rare">★★ 20 %</span> · <span class="r-unique">★★★ 5 %</span> · <span class="r-mythic">★★★★ 1,2 %</span> · <span class="r-legend">★★★★★ 0,2 %</span>. Zauber gibt es nur mit einem Stern.</p>
             <p id="pityInfo"></p>
             <p class="hint">Gold gibt es für Siege im Feldzug (mehr auf höheren Stufen, Bonus beim ersten Sieg) und für jede gehaltene Welle in der Endlosen Belagerung.</p>
             <button id="openPack" class="primary big">Öffnen · 100 Gold</button>

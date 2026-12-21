@@ -1,5 +1,5 @@
 // Spiellogik ohne Grafik. Der Zustand G ist reines JSON (speicherbar).
-import { CARDS, KINGS, MAPS, DECK, RULES, DIFFS, HORDE, AI_ELITES, baseOf } from './data.js';
+import { CARDS, KINGS, MAPS, DECK, RULES, DIFFS, HORDE, AI_STARS, STARABLE, baseOf, starOf, starId, starMul } from './data.js';
 
 const other = pid => (pid === 'p' ? 'e' : 'p');
 const rnd = n => Math.floor(Math.random() * n);
@@ -27,9 +27,19 @@ export function lanePos(mapId, li, d, attacker) {
   return { x: a[0] + dx * t, z: a[1] + dz * t, dx: dx * dir, dz: dz * dir };
 }
 
-export function towerStats(kind, level) {
-  const c = CARDS[kind], l = level - 1;
-  return { ...c, dmg: Math.round(c.dmg * (1 + 0.7 * l) * 10) / 10, range: c.range + 0.15 * l, rate: c.rate * (1 + 0.15 * l) };
+// Turmwerte nach Stufe (gestapelt) und Sternen (Seltenheit der Karte)
+export function towerStats(kind, level, star = 1) {
+  const c = CARDS[baseOf(kind)], l = level - 1, m = starMul(star);
+  return { ...c, star, dmg: Math.round(c.dmg * (1 + 0.7 * l) * m * 10) / 10, range: c.range + 0.15 * l + 0.05 * (star - 1), rate: c.rate * (1 + 0.15 * l),
+    poison: c.poison ? c.poison * (1 + 0.7 * l) * m : 0 };
+}
+
+// Hebt n Monster/Türme eines Decks auf die angegebene Sternstufe (für KI-Decks)
+export function starUp(deck, n, star) {
+  const idx = deck.map((id, i) => [id, i]).filter(([id]) => STARABLE.includes(baseOf(id)) && starOf(id) < star).map(([, i]) => i);
+  shuffle(idx);
+  for (const i of idx.slice(0, n)) deck[i] = starId(baseOf(deck[i]), star);
+  return deck;
 }
 
 // ---------- Aufbau ----------
@@ -39,23 +49,29 @@ function mkPlayer(G, id, king, cards) {
   return { id, king, hp: RULES.kingHp, energy: 0, turns: 0, deck, hand: [], stack: [], discard: [], charged: false };
 }
 
-// opts: { mode: 'duel' | 'endless', diff: Schlüssel aus DIFFS, rig: { p: [...], e: [...] } (feste erste Karten, z. B. Tutorial) }
+// opts: { mode: 'duel' | 'endless', diff: Schlüssel aus DIFFS, deck: Spielerdeck, eDeck: KI-Deck,
+//         rig: { p: [...], e: [...] } (feste erste Karten), stackMax, maxLevel, eHp, pHp,
+//         waves (Endlos: nach so vielen Wellen gewonnen), story: Kapitelnummer }
 export function newGame(mapId, kingId, opts = {}) {
   const map = MAPS[mapId], mode = opts.mode || 'duel', diff = opts.diff || 'ritter';
   const others = Object.keys(KINGS).filter(k => k !== kingId);
-  const G = { mapId, mode, diff, nextUid: 1, turn: 'p', phase: 'play', round: 0, winner: null, speed: 2, log: [], fx: [], wave: null, slots: [], waveNo: 0, nextWave: null, tutorial: !!opts.tutorial };
+  const G = { mapId, mode, diff, nextUid: 1, turn: 'p', phase: 'play', round: 0, winner: null, speed: 2, log: [], fx: [], wave: null, slots: [], waveNo: 0, nextWave: null, tutorial: !!opts.tutorial, story: opts.story ?? null,
+    stackMax: opts.stackMax || RULES.stackMax, maxLevel: opts.maxLevel || RULES.maxLevel, waveLimit: opts.waves || 0, hordeStars: opts.hordeStars ?? true };
   const last = map.rows.length - 1;
   map.rows.forEach((n, r) => {
     if (r === 0 || r === last) return;
     // Im Endlosmodus gehört das ganze Feld dir
     for (let i = 0; i < n; i++) G.slots.push({ id: `s${r}_${i}`, r, x: i - (n - 1) / 2, z: r - 2.5, side: mode === 'endless' || r >= last / 2 ? 'p' : 'e', tower: null });
   });
-  // KI-Deck: je nach Stufe ersetzen Elite-Karten ihre Grundkarte
-  const eDeck = [...DECK];
-  if (mode === 'duel') for (const el of AI_ELITES[diff] || []) { const i = eDeck.indexOf(baseOf(el)); if (i >= 0) eDeck[i] = el; }
-  G.players = { p: mkPlayer(G, 'p', kingId, opts.tutorial ? null : opts.deck), e: mkPlayer(G, 'e', others[rnd(others.length)], eDeck) };
-  if (mode === 'duel') G.players.e.hp = DIFFS[diff].kingHp;
+  // KI-Deck: je nach Stufe mit höheren Sternen
+  let eDeck = opts.eDeck ? [...opts.eDeck] : [...DECK];
+  if (mode === 'duel' && !opts.eDeck) for (const [n, star] of AI_STARS[diff] || []) starUp(eDeck, n, star);
+  G.players = { p: mkPlayer(G, 'p', kingId, opts.deck), e: mkPlayer(G, 'e', opts.eKing || others[rnd(others.length)], eDeck) };
+  if (opts.noKing) for (const P of Object.values(G.players)) P.deck = P.deck.filter(id => id !== 'king');
+  if (mode === 'duel') G.players.e.hp = opts.eHp || DIFFS[diff].kingHp;
   if (mode === 'endless') G.players.p.hp = 30;
+  if (opts.pHp) G.players.p.hp = opts.pHp;
+  G.maxHp = { p: G.players.p.hp, e: G.players.e.hp };
   for (const pid of ['p', 'e']) if (opts.rig?.[pid]) { const P = G.players[pid]; for (const id of opts.rig[pid]) { const i = P.deck.indexOf(id); if (i >= 0) P.deck.splice(i, 1); } P.deck.unshift(...opts.rig[pid]); }
   for (const pid of ['p', 'e']) draw(G, pid, RULES.handStart);
   if (mode === 'endless') log(G, `Endlose Belagerung auf „${map.name}“. Halte so viele Wellen wie möglich!`);
@@ -101,7 +117,7 @@ export function startTurn(G, pid) {
     if (P.hp <= 0 && !G.winner) { G.winner = other(pid); G.phase = 'over'; log(G, pid === 'p' ? 'Niederlage. Deine Burg ist erschöpft.' : 'Sieg! Die gegnerische Burg ist erschöpft.', 'big'); return; }
   }
   if (P.charged) {
-    if (P.stack.length === RULES.stackMax) {
+    if (P.stack.length === G.stackMax) {
       log(G, `${who(pid)}: voll geladener Stack wird ausgelöst!`, 'big');
       releaseStack(G, pid, true);
     } else P.charged = false;
@@ -144,7 +160,7 @@ function spawnHorde(G) {
       fx(G, { t: 'royal', pid: 'p', king: P.king });
       if (P.king === 'aldric') m.towerDmg *= 1.5;
       if (P.king === 'mira') m.hpCut = 0.65;
-      if (P.king === 'vorn') for (let i = 0; i < 3 && P.stack.length < RULES.stackMax; i++) P.stack.push({ uid: G.nextUid++, id: 'skeleton', hp: 9, summoned: true });
+      if (P.king === 'vorn') for (let i = 0; i < 3 && P.stack.length < G.stackMax; i++) P.stack.push({ uid: G.nextUid++, id: 'skeleton', hp: 9, summoned: true });
     }
     P.discard.push(c.id);
   }
@@ -152,11 +168,21 @@ function spawnHorde(G) {
   if (used.length) log(G, `Verteidigungszauber: ${used.map(c => CARDS[c.id].name).join(', ')}.`);
   const nLanes = lanes(G.mapId).length, gap = Math.max(0.28, 0.62 - NW.n * 0.012);
   const units = [];
+  // Späte Wellen bringen Monster mit Sternen
+  const hordeStar = () => {
+    if (!G.hordeStars) return 1;
+    const n = NW.n, r = Math.random(), c = x => Math.max(0, Math.min(1, x));
+    if (r < c((n - 60) / 40) * 0.6) return 5;
+    if (r < c((n - 40) / 30) * 0.6) return 4;
+    if (r < c((n - 25) / 25) * 0.6) return 3;
+    if (r < c((n - 12) / 20) * 0.6) return 2;
+    return 1;
+  };
   const add = (kind, hpMul, boss) => {
-    const d = CARDS[kind];
-    const hp = Math.max(1, Math.round(d.hp * hpMul * m.hpCut) - m.burn);
+    const d = CARDS[kind], star = boss ? 1 : hordeStar(), sm = starMul(star);
+    const hp = Math.max(1, Math.round(d.hp * hpMul * sm * m.hpCut) - m.burn);
     units.push({ uid: G.nextUid++, kind, lane: units.length % nLanes, d: 0, state: 'wait', spawn: units.length * gap, hp, maxHp: Math.max(hp, 1),
-      atk: d.atk + Math.floor(NW.n / 6) + (boss ? 6 : 0), spd: d.spd * m.spd * (boss ? 0.8 : 1), armor: (d.armor || 0) + (NW.n >= 12 ? 1 : 0) + (boss ? 2 : 0), fly: !!d.fly, slow: 0, x: 0, z: 0, boss: !!boss,
+      star, atk: Math.round(d.atk * sm) + Math.floor(NW.n / 6) + (boss ? 6 : 0), spd: d.spd * m.spd * (boss ? 0.8 : 1), armor: (d.armor || 0) + (NW.n >= 12 ? 1 : 0) + (boss ? 2 : 0), fly: !!d.fly, slow: 0, x: 0, z: 0, boss: !!boss,
       heal: (d.heal || 0) * NW.hpMul, stun: m.stun || 0 });
   };
   for (const k of NW.kinds) for (let i = 0; i < (CARDS[k].count || 1); i++) add(k, NW.hpMul);
@@ -179,17 +205,17 @@ export function canPlay(G, pid, uid, slotId) {
     if (!s) return 'Wähle einen Turmplatz.';
     if (s.side !== pid) return 'Nur auf deiner Feldseite.';
     if (s.tower && s.tower.kind !== baseOf(card.id)) return 'Dort steht ein anderer Turm.';
-    if (s.tower && s.tower.level >= RULES.maxLevel) return 'Turm hat schon die Höchststufe.';
+    if (s.tower && s.tower.level >= G.maxLevel) return G.maxLevel === 1 ? 'Türme stapeln kannst du noch nicht.' : `Turm hat schon die Höchststufe (${G.maxLevel}).`;
     return '';
   }
   if (P.charged) return 'Stack ist voll geladen.';
-  if (P.stack.length >= RULES.stackMax) return 'Stack ist voll (7).';
+  if (P.stack.length >= G.stackMax) return `Stack ist voll (${G.stackMax}).`;
   return '';
 }
 
 export function validSlots(G, pid, kind) {
   const b = baseOf(kind);
-  return G.slots.filter(s => s.side === pid && (!s.tower || (s.tower.kind === b && s.tower.level < RULES.maxLevel))).map(s => s.id);
+  return G.slots.filter(s => s.side === pid && (!s.tower || (s.tower.kind === b && s.tower.level < G.maxLevel))).map(s => s.id);
 }
 
 export function playCard(G, pid, uid, slotId) {
@@ -202,17 +228,15 @@ export function playCard(G, pid, uid, slotId) {
   P.energy -= def.cost;
   if (def.type === 'tower') {
     const s = G.slots.find(s => s.id === slotId);
-    if (def.elite) {
-      // Elite-Turm: sofort Stufe 5 (auch auf einem vorhandenen Turm derselben Art)
-      s.tower = { kind: def.base, level: RULES.maxLevel, cd: 0, ax: 0, az: 0, elite: true };
-      log(G, `${who(pid)}: ${def.name} erhebt sich (Stufe ${RULES.maxLevel})!`, 'big');
-    } else if (s.tower) { s.tower.level++; log(G, `${who(pid)}: ${def.name} auf Stufe ${s.tower.level}.`, pid); }
-    else { s.tower = { kind: card.id, level: 1, cd: 0, ax: 0, az: 0 }; log(G, `${who(pid)}: ${def.name} gebaut.`, pid); }
+    const star = starOf(card.id);
+    // Gestapelt: Stufe +1; die Sterne des Turms richten sich nach der besten Karte im Stapel
+    if (s.tower) { s.tower.level++; s.tower.star = Math.max(s.tower.star || 1, star); log(G, `${who(pid)}: ${def.name} auf Stufe ${s.tower.level}.`, pid); }
+    else { s.tower = { kind: baseOf(card.id), level: 1, star, cd: 0, ax: 0, az: 0 }; log(G, `${who(pid)}: ${def.name}${star > 1 ? ' ' + '★'.repeat(star) : ''} gebaut.`, pid); }
     P.discard.push(card.id);
     fx(G, { t: 'build', x: s.x, z: s.z, level: s.tower.level, pid });
   } else {
     P.stack.push({ uid: card.uid, id: card.id, hp: def.type === 'monster' ? def.hp * (def.count || 1) : 0 });
-    log(G, `${who(pid)}: ${def.name} in den Stack (${P.stack.length}/${RULES.stackMax}).`, pid);
+    log(G, `${who(pid)}: ${def.name} in den Stack (${P.stack.length}/${G.stackMax}).`, pid);
     fx(G, { t: 'card', pid, type: def.type });
   }
   return '';
@@ -224,7 +248,7 @@ export function release(G, pid) {
   const P = G.players[pid];
   if (!P.stack.length) return 'Stack ist leer.';
   if (P.charged) return 'Stack ist schon voll geladen.';
-  if (P.stack.length === RULES.stackMax) return 'Voller Stack: beende den Zug, um ihn zu laden.';
+  if (P.stack.length === G.stackMax) return 'Voller Stack: beende den Zug, um ihn zu laden.';
   log(G, `${who(pid)}: Stack ausgelöst (${P.stack.length} Karten, ohne Bonus).`, pid);
   releaseStack(G, pid, false);
   G.wave.endsTurn = true;
@@ -235,7 +259,7 @@ export function endTurn(G, pid) {
   if (G.phase !== 'play' || G.turn !== pid) return 'Nicht dein Zug.';
   if (G.mode === 'endless') { spawnHorde(G); return ''; }
   const P = G.players[pid];
-  if (P.stack.length === RULES.stackMax && !P.charged) {
+  if (P.stack.length === G.stackMax && !P.charged) {
     P.charged = true;
     log(G, `${who(pid)}: Stack voll geladen! ${pid === 'p' ? 'Der Gegner hat' : 'Du hast'} einen Zug zur Verteidigung.`, 'big');
     fx(G, { t: 'charged', pid });
@@ -287,7 +311,7 @@ function releaseStack(G, pid, full) {
       uid: G.nextUid++, kind, lane: units.length % nLanes, d: 0, state: 'wait', spawn: units.length * RULES.spawnGap,
       hp: Math.max(1, Math.round(d.hp * m.hpMul * scale)), maxHp: Math.max(1, Math.round(d.hp * m.hpMul)),
       atk: Math.round((d.atk + m.atk) * m.atkMul), spd: d.spd * m.spd, armor: (d.armor || 0) + m.armor, fly: !!d.fly, slow: 0, x: 0, z: 0,
-      kind: baseOf(kind), elite: !!d.elite, heal: d.heal || 0,
+      kind: baseOf(kind), star: starOf(kind), heal: d.heal || 0,
     });
   };
   for (const c of cards) {
@@ -336,7 +360,7 @@ export function step(G, dt) {
   for (const s of G.slots) {
     const t = s.tower;
     if (!t || s.side !== W.defender || W.t < (W.stun || 0)) continue;
-    const st = towerStats(t.kind, t.level);
+    const st = towerStats(t.kind, t.level, t.star || 1);
     t.cd = Math.max(0, t.cd - dt * W.towerRate);
     if (t.cd > 0) continue;
     let best = null;
@@ -349,7 +373,7 @@ export function step(G, dt) {
     t.cd = 1 / st.rate;
     t.ax = best.x; t.az = best.z;
     fx(G, { t: 'shot', kind: t.kind, x: s.x, z: s.z });
-    W.shots.push({ id: G.nextUid++, kind: t.kind, x: s.x, z: s.z, y: 0.9, target: best.uid, tx: best.x, tz: best.z, dmg: st.dmg * (W.towerDmg || 1), splash: st.splash || 0, slow: st.slow || 0, pierce: !!st.pierce, poison: st.poison ? st.poison * (1 + 0.7 * (t.level - 1)) * (W.towerDmg || 1) : 0 });
+    W.shots.push({ id: G.nextUid++, kind: t.kind, x: s.x, z: s.z, y: 0.9, target: best.uid, tx: best.x, tz: best.z, dmg: st.dmg * (W.towerDmg || 1), splash: st.splash || 0, slow: st.slow || 0, pierce: !!st.pierce, poison: st.poison ? st.poison * (W.towerDmg || 1) : 0 });
   }
   for (const sh of W.shots) {
     const u = W.units.find(u => u.uid === sh.target);
@@ -420,6 +444,7 @@ function endWave(G) {
   if (G.winner) { G.phase = 'over'; return; }
   G.phase = 'play';
   if (W.horde) {
+    if (G.waveLimit && G.waveNo >= G.waveLimit) { G.winner = 'p'; G.phase = 'over'; log(G, `Alle ${G.waveLimit} Wellen gehalten!`, 'big'); return; }
     if (!W.leaks) { log(G, `Welle ${G.waveNo} ohne Verluste gehalten! Bonuskarte.`, 'big'); draw(G, 'p', 1); }
     else log(G, `Welle ${G.waveNo} überstanden.`, 'big');
     startTurn(G, 'p');
@@ -446,7 +471,7 @@ export function aiAction(G) {
   const D = DIFFS[G.diff] || DIFFS.ritter;
   if (D.lazy && Math.random() < D.lazy) return { type: 'end' };
   // Starke Gegner kontern einen geladenen Stack mit einem eigenen Angriff
-  if (D.smart && op.charged && monstersIn(me.stack) >= 2 && !me.charged && me.stack.length < RULES.stackMax) return { type: 'release' };
+  if (D.smart && op.charged && monstersIn(me.stack) >= 2 && !me.charged && me.stack.length < G.stackMax) return { type: 'release' };
   const mySlots = G.slots.filter(s => s.side === 'e').length;
   const towers = hand.filter(c => CARDS[c.id].type === 'tower').sort((a, b) => CARDS[b.id].cost - CARDS[a.id].cost);
   const placeTower = c => {
@@ -473,6 +498,6 @@ export function aiAction(G) {
   for (const c of towers) { const a = placeTower(c); if (a) return a; }
   // Früh auslösen, wenn der Spieler keine Türme hat
   const opTowers = G.slots.filter(s => s.side === 'p' && s.tower).length;
-  if (!me.charged && me.stack.length >= 3 && me.stack.length < 7 && monstersIn(me.stack) >= 2 && (opTowers === 0 || Math.random() < 0.1)) return { type: 'release' };
+  if (!me.charged && me.stack.length >= Math.min(3, G.stackMax - 1) && me.stack.length < G.stackMax && monstersIn(me.stack) >= 2 && (opTowers === 0 || Math.random() < 0.1)) return { type: 'release' };
   return { type: 'end' };
 }

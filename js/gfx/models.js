@@ -210,13 +210,17 @@ export function towerModel(kind, level, pid) {
   return g;
 }
 
-// Goldener Elite-Kranz um einen Turm oder ein Monster
-export function eliteHalo(r = 0.62, y = 0.05) {
+// Sternen-Kranz um einen Turm oder ein Monster: Farbe und Zahl der Steine nach Sternen
+const STAR_COL = [0, 0xa99f8c, 0x5aa8ff, 0xc071ff, 0xff7a3c, 0xffcf5a];
+const haloMats = {};
+export function eliteHalo(r = 0.62, y = 0.05, star = 5) {
   initMaterials();
+  const col = STAR_COL[star] || STAR_COL[5];
+  const mat = haloMats[star] ||= star >= 5 ? M.gold : new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3 });
   const g = new THREE.Group();
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 6, 40), M.gold); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring);
-  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, st = mesh(new THREE.OctahedronGeometry(0.06), M.gem, Math.cos(a) * r, y + 0.06, Math.sin(a) * r); g.add(st); }
-  g.userData.spin = 0.6;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, star >= 4 ? 0.035 : 0.022, 6, 40), mat); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring);
+  for (let i = 0; i < star; i++) { const a = i / star * Math.PI * 2, st = mesh(new THREE.OctahedronGeometry(0.06), star >= 5 ? M.gem : mat, Math.cos(a) * r, y + 0.06, Math.sin(a) * r); g.add(st); }
+  g.userData.spin = 0.3 + star * 0.1;
   return g;
 }
 
@@ -353,6 +357,21 @@ export function unitModel(kind, pid) {
     eyes(log, M.eyeR, 0.04, 0.6, 0.04, 0.015);
     for (const z of [-0.2, 0.2]) log.add(mesh(cyl(0.006, 0.006, 0.24, 3), M.iron, 0, 0.13, z));
     A.gait = 5; A.swing = 0; g.scale.setScalar(1.15);
+  } else if (kind === 'recruit') {
+    // Rekrut: Milizbauer mit Lederwams, Kappe und Speer
+    for (const s of [-1, 1]) A.legs.push(limb(cyl(0.04, 0.035, 0.24, 6), M.leather, 0.24, s * 0.07, 0.26));
+    const torso = new THREE.Group(); torso.position.y = 0.26; body.add(torso);
+    torso.add(mesh(lathe([[0, 0], [0.13, 0.0], [0.15, 0.12], [0.15, 0.26], [0.1, 0.32], [0, 0.32]], 9), M.leather));
+    torso.add(mesh(box(0.27, 0.05, 0.18), M.clothTeam[pid], 0, 0.12, 0));
+    const head = new THREE.Group(); head.position.y = 0.43; torso.add(head);
+    head.add(mesh(sphere(0.1, 12, 9), M.skin));
+    head.add(mesh(cyl(0.105, 0.11, 0.06, 9), M.clothTeam[pid], 0, 0.06, 0));
+    for (const s of [-1, 1]) A.arms.push(limb(cyl(0.035, 0.03, 0.24, 6), M.leather, 0.24, s * 0.19, 0.28));
+    A.arms.forEach(a => torso.add(a));
+    const spear = new THREE.Group(); spear.position.y = -0.24; A.arms[1].add(spear);
+    spear.add(mesh(cyl(0.012, 0.012, 0.8, 5), M.woodDark, 0, 0.18, 0.06));
+    spear.add(mesh(cone(0.03, 0.12, 4), M.iron, 0, 0.64, 0.06));
+    A.gait = 9; A.swing = 0.5; g.scale.setScalar(1.05);
   }
   A.legs.forEach(l => body.add(l));
   // Teamschimmer am Boden

@@ -1,64 +1,96 @@
-// Fortschritt außerhalb der Schlacht: Gold, Kartensammlung, Deck, Booster-Packs und Schmiede.
+// Fortschritt außerhalb der Schlacht: Gold, Kartensammlung, Deck, Booster, Schmiede und Story-Freischaltungen.
 // Alles liegt im localStorage des Browsers.
-import { CARDS, DECK, RARITY, ECON, FUSE, baseOf } from './data.js';
+import { CARDS, DECK, ECON, FUSE, MAX_STAR, STARABLE, RULES, baseOf, starOf, starId } from './data.js';
 
 const KEY = 'stacksiege-meta';
 const count = arr => arr.reduce((m, id) => ((m[id] = (m[id] || 0) + 1), m), {});
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const ORDER = { monster: 0, spell: 1, tower: 2 };
 
-// Alle sammelbaren Karten (ohne Königskarte), Grundkarten zuerst, dann Elite
-export const ALL_CARDS = Object.keys(CARDS).filter(id => id !== 'king').sort((a, b) => {
-  const ea = CARDS[a].elite ? 1 : 0, eb = CARDS[b].elite ? 1 : 0, order = { monster: 0, spell: 1, tower: 2 };
-  return ea - eb || order[CARDS[a].type] - order[CARDS[b].type] || CARDS[a].cost - CARDS[b].cost;
-});
-export const limitOf = id => (CARDS[id].elite ? ECON.maxElite : ECON.maxCopies);
+// Sammelbare Grundkarten (ohne Königskarte und Rekrut)
+export const BASES = Object.keys(CARDS).filter(id => !CARDS[id].base && id !== 'king' && id !== 'recruit')
+  .sort((a, b) => ORDER[CARDS[a].type] - ORDER[CARDS[b].type] || CARDS[a].cost - CARDS[b].cost);
+export const canStar = id => STARABLE.includes(baseOf(id));
 
 function fresh() {
   // Startsammlung: das Grunddeck plus ein paar Reservekarten
-  return { gold: ECON.startGold, coll: count([...DECK, 'goblin', 'bat', 'skeleton', 'archer', 'frosttower', 'haste']), deck: [...DECK], pity: 0, packs: 0, seen: Object.fromEntries(DECK.map(id => [id, 1])), cleared: [], tutorialPaid: false };
+  return {
+    gold: ECON.startGold, coll: count([...DECK, 'goblin', 'bat', 'skeleton', 'archer', 'frosttower', 'haste']), deck: [...DECK],
+    pity: 0, packs: 0, seen: Object.fromEntries(DECK.map(id => [id, 1])), cleared: [],
+    story: 0,          // Anzahl abgeschlossener Story-Kapitel
+    storyDone: false,  // alles freigeschaltet (durchgespielt oder übersprungen)
+  };
 }
 
 export const Meta = {
   s: null,
   load() {
-    try { this.s = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch { this.s = null; }
-    if (!this.s || !this.s.coll) this.s = fresh();
+    let raw = null;
+    try { raw = JSON.parse(localStorage.getItem(KEY)); } catch { raw = null; }
+    this.s = { ...fresh(), ...(raw || {}) };
+    if (!this.s.coll) this.s = fresh();
+    // Alte Elite-Karten (5 gleiche) entsprechen jetzt 2 Sternen
+    for (const k of ['coll', 'seen']) for (const id of Object.keys(this.s[k])) if (id.endsWith('_e')) { const n = id.slice(0, -2) + '_s2'; this.s[k][n] = (this.s[k][n] || 0) + this.s[k][id]; delete this.s[k][id]; }
+    this.s.deck = this.s.deck.map(id => (id.endsWith('_e') ? id.slice(0, -2) + '_s2' : id)).filter(id => CARDS[id]);
     return this;
   },
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* egal */ } },
 
+  // ---------- Freischaltungen durch den Story-Modus ----------
+  // Kapitel 1–3: keine Turmstapel, Kapitel 4: bis Stufe 3, ab Kapitel 8: bis Stufe 5
+  unlocks() {
+    if (this.s.storyDone) return { maxLevel: RULES.maxLevel, stackMax: RULES.stackMax, booster: true, forge: true, modes: true };
+    const n = this.s.story; // abgeschlossene Kapitel
+    return {
+      maxLevel: n >= 7 ? 5 : n >= 3 ? 3 : 1,
+      stackMax: n >= 4 ? 7 : n >= 2 ? 5 : 3,
+      booster: n >= 5, forge: n >= 6, modes: false,
+    };
+  },
+
   owned(id) { return this.s.coll[id] || 0; },
   inDeck(id) { return this.s.deck.filter(x => x === id).length; },
   deckCounts() { return count(this.s.deck); },
+  ownedIds() { return Object.keys(this.s.coll).filter(id => this.s.coll[id] > 0 && CARDS[id]); },
 
+  // Beliebig viele gleiche Karten – begrenzt nur durch die Sammlung und 30 Plätze
   canAdd(id) {
-    if (this.s.deck.length >= ECON.deckSize) return 'Das Deck ist voll (30).';
+    if (this.s.deck.length >= ECON.deckSize) return `Das Deck ist voll (${ECON.deckSize}).`;
     if (this.inDeck(id) >= this.owned(id)) return 'Keine weitere Karte in der Sammlung.';
-    if (this.inDeck(id) >= limitOf(id)) return `Höchstens ${limitOf(id)} Stück pro Karte.`;
     return '';
   },
   add(id) { const e = this.canAdd(id); if (!e) { this.s.deck.push(id); this.save(); } return e; },
   remove(id) { const i = this.s.deck.lastIndexOf(id); if (i < 0) return 'Nicht im Deck.'; this.s.deck.splice(i, 1); this.save(); return ''; },
-
+  recruits() { return Math.max(0, ECON.deckSize - this.s.deck.length); },
+  // Deck für die Schlacht: fehlende Plätze füllen Rekruten
+  playDeck() { return [...this.s.deck, ...Array(this.recruits()).fill('recruit')]; },
   deckError() {
-    if (this.s.deck.length !== ECON.deckSize) return `Dein Deck hat ${this.s.deck.length} von ${ECON.deckSize} Karten.`;
-    for (const [id, n] of Object.entries(this.deckCounts())) if (n > this.owned(id) || n > limitOf(id)) return `Zu viele ${CARDS[id].name} im Deck.`;
+    if (this.s.deck.length > ECON.deckSize) return `Dein Deck hat mehr als ${ECON.deckSize} Karten.`;
+    for (const [id, n] of Object.entries(this.deckCounts())) if (n > this.owned(id)) return `Zu viele ${CARDS[id].name} im Deck.`;
     return '';
   },
+  // Säubert das Deck nach Schmieden o. Ä.
+  fixDeck() { const c = {}; this.s.deck = this.s.deck.filter(id => (c[id] = (c[id] || 0) + 1) <= this.owned(id)); },
 
-  // Deck auffüllen: zuerst Elite, dann teure Monster und Türme, so dass Typen gemischt bleiben
+  // Deck automatisch: ausgewogene Mischung, stärkste Karten zuerst
   autoFill(reset = false) {
     if (reset) this.s.deck = [];
-    const c = this.deckCounts();
-    const pool = ALL_CARDS.filter(id => this.owned(id) > (c[id] || 0))
-      .sort((a, b) => (CARDS[b].elite ? 1 : 0) - (CARDS[a].elite ? 1 : 0) || (RANK[RARITY[b]] - RANK[RARITY[a]]) || CARDS[a].cost - CARDS[b].cost);
-    let added = true;
-    while (this.s.deck.length < ECON.deckSize && added) {
-      added = false;
-      for (const id of pool) {
-        if (this.s.deck.length >= ECON.deckSize) break;
-        const n = this.s.deck.filter(x => x === id).length;
-        if (n < this.owned(id) && n < limitOf(id)) { this.s.deck.push(id); added = true; }
+    const want = { monster: 14, spell: 7, tower: 9 };
+    const have = { monster: 0, spell: 0, tower: 0 };
+    for (const id of this.s.deck) have[CARDS[id].type]++;
+    const pool = this.ownedIds().filter(id => CARDS[id].type in want)
+      .sort((a, b) => starOf(b) - starOf(a) || CARDS[b].cost - CARDS[a].cost);
+    for (const pass of [0, 1]) {
+      let added = true;
+      while (added && this.s.deck.length < ECON.deckSize) {
+        added = false;
+        for (const id of pool) {
+          if (this.s.deck.length >= ECON.deckSize) break;
+          const t = CARDS[id].type;
+          if (pass === 0 && have[t] >= want[t]) continue;
+          // höchstens 4 gleiche pro Runde, damit es gemischt bleibt
+          if (this.inDeck(id) < this.owned(id) && (pass === 1 || this.inDeck(id) < 4 + Math.floor(have[t] / 8))) { this.s.deck.push(id); have[t]++; added = true; }
+        }
       }
     }
     this.save();
@@ -67,55 +99,55 @@ export const Meta = {
   earn(n) { this.s.gold += n; this.save(); return n; },
 
   // ---------- Booster ----------
-  rollRarity() {
-    const r = Math.random(), o = ECON.odds;
-    return r < o.epic ? 'epic' : r < o.epic + o.rare ? 'rare' : 'common';
+  rollStar() {
+    const o = ECON.starOdds, r = Math.random();
+    let acc = 0;
+    for (let s = MAX_STAR; s >= 2; s--) { acc += o[s - 1]; if (r < acc) return s; }
+    return 1;
   },
   openPack() {
     if (this.s.gold < ECON.packPrice) return { err: 'Nicht genug Gold.' };
     this.s.gold -= ECON.packPrice;
-    const rar = Array.from({ length: ECON.packSize }, () => this.rollRarity());
-    if (rar[4] === 'common') rar[4] = 'rare';                                  // letzte Karte mindestens selten
-    if (!rar.includes('epic') && this.s.pity >= ECON.pity - 1) rar[4] = 'epic'; // Pity: spätestens jedes 10. Pack episch
-    let elite = Math.random() < ECON.eliteDrop;
-    const cards = rar.map((r, i) => {
-      if (elite && i === 4) { r = 'legend'; }
-      const ids = Object.keys(RARITY).filter(id => RARITY[id] === r);
-      const id = pick(ids);
+    const stars = Array.from({ length: ECON.packSize }, () => this.rollStar());
+    const last = ECON.packSize - 1;
+    if (stars[last] < 2) stars[last] = 2;                                                  // letzte Karte mindestens ★2
+    if (Math.max(...stars) < 3 && this.s.pity >= ECON.pity - 1) stars[last] = 3;           // Pity: spätestens jedes 10. Pack ★3
+    const cards = stars.map(star => {
+      // Zauber gibt es nur mit 1 Stern
+      const base = star > 1 ? pick(STARABLE) : pick(BASES);
+      const id = starId(base, star);
       const isNew = !this.s.seen[id];
       this.s.seen[id] = 1;
       this.s.coll[id] = (this.s.coll[id] || 0) + 1;
-      return { id, rarity: r, isNew };
+      return { id, star, isNew };
     });
-    const hit = cards.some(c => c.rarity === 'epic' || c.rarity === 'legend');
-    this.s.pity = hit ? 0 : this.s.pity + 1;
+    this.s.pity = Math.max(...stars) >= 3 ? 0 : this.s.pity + 1;
     this.s.packs++;
     this.save();
     return { cards };
   },
   pityLeft() { return ECON.pity - this.s.pity; },
 
-  // ---------- Schmiede: 5 gleiche Karten → 1 Elite-Karte ----------
-  canForge(base) {
-    if (!CARDS[base + '_e']) return 'Diese Karte lässt sich nicht schmieden.';
-    if (this.owned(base) < FUSE) return `Du brauchst ${FUSE} Stück (hast ${this.owned(base)}).`;
+  // ---------- Schmiede: 5 gleiche Karten einer Stufe → 1 Karte der nächsten Stufe ----------
+  canForge(id) {
+    if (!canStar(id)) return 'Zauber lassen sich nicht schmieden.';
+    if (starOf(id) >= MAX_STAR) return 'Schon legendär.';
+    if (this.owned(id) < FUSE) return `Du brauchst ${FUSE} Stück (hast ${this.owned(id)}).`;
     return '';
   },
-  forge(base) {
-    const err = this.canForge(base);
+  forge(id) {
+    const err = this.canForge(id);
     if (err) return { err };
-    const el = base + '_e';
-    this.s.coll[base] -= FUSE;
-    this.s.coll[el] = (this.s.coll[el] || 0) + 1;
-    this.s.seen[el] = 1;
-    // Deck anpassen: überzählige Grundkarten raus, Elite-Karte rein, Lücken füllen
-    let removed = 0;
-    while (this.inDeck(base) > this.owned(base)) { this.s.deck.splice(this.s.deck.lastIndexOf(base), 1); removed++; }
-    if (removed && this.inDeck(el) < limitOf(el)) this.s.deck.push(el);
-    if (this.s.deck.length < ECON.deckSize) this.autoFill();
+    const up = starId(baseOf(id), starOf(id) + 1);
+    const wasInDeck = this.inDeck(id);
+    this.s.coll[id] -= FUSE;
+    this.s.coll[up] = (this.s.coll[up] || 0) + 1;
+    this.s.seen[up] = 1;
+    this.fixDeck();
+    // Lagen die verschmolzenen Karten im Deck, nimmt die neue Karte ihren Platz ein
+    if (wasInDeck > this.inDeck(id) && this.s.deck.length < ECON.deckSize) this.s.deck.push(up);
     this.save();
-    return { id: el };
+    return { id: up };
   },
 };
-const RANK = { common: 0, rare: 1, epic: 2, legend: 3 };
-export { baseOf };
+export { baseOf, starOf };

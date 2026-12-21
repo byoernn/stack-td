@@ -1,6 +1,7 @@
 // Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
-import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER, ECON, FUSE, RARITY, RARITY_NAME, baseOf } from './data.js';
-import { Meta, ALL_CARDS, limitOf } from './meta.js';
+import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER, ECON, FUSE, MAX_STAR, STAR_KEY, STAR_NAME, baseOf, starOf, starId } from './data.js';
+import { Meta, BASES, canStar } from './meta.js';
+import { CHAPTERS } from './story.js';
 import * as Game from './game.js';
 import { Scene3D, PORTRAIT_SPECS } from './scene.js';
 import { Sound } from './audio.js';
@@ -40,17 +41,37 @@ import { GLYPH, mapIcon } from './icons.js';
   };
   const progress = () => store.get('progress', -1);
   const records = () => store.get('records', {});
-  { const p = progress(); choice.diff = DIFF_ORDER[Math.min(DIFF_ORDER.length - 1, p + 1)]; if (!store.get('tutorialDone', false)) choice.mode = 'tutorial'; }
+  { const p = progress(); choice.diff = DIFF_ORDER[Math.min(DIFF_ORDER.length - 1, p + 1)]; }
 
   const MODES_UI = {
+    story: { name: 'Story', icon: '✦', desc: 'Die Grenzwacht: acht Kapitel, die dir Schritt für Schritt alles zeigen und freischalten.' },
     duel: { name: 'Feldzug', icon: '⚔', desc: 'Duell gegen den feindlichen König. Jeder Sieg schaltet die nächste Stufe frei.' },
     endless: { name: 'Endlose Belagerung', icon: '∞', desc: 'Welle für Welle stürmt die Horde. Baue das ganze Feld aus und halte durch.' },
-    tutorial: { name: 'Tutorial', icon: '?', desc: 'Eine geführte erste Schlacht, Schritt für Schritt erklärt.' },
   };
+  if (!Meta.s.storyDone) choice.mode = 'story';
+  const nextChapter = () => Math.min(Meta.s.story, CHAPTERS.length - 1);
+  let chapterSel = nextChapter();
   function renderChoices() {
-    $('modeChoice').innerHTML = Object.entries(MODES_UI).map(([id, m]) => `
-      <button class="choice ${choice.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${choice.mode === id}">
-        <div class="mi" aria-hidden="true">${m.icon}</div><div><b>${m.name}</b><span>${m.desc}</span></div></button>`).join('');
+    const U = Meta.unlocks();
+    if (!U.modes && choice.mode !== 'story') choice.mode = 'story';
+    $('modeChoice').innerHTML = Object.entries(MODES_UI).map(([id, m]) => {
+      const locked = id !== 'story' && !U.modes;
+      return `<button class="choice ${choice.mode === id ? 'on' : ''} ${locked ? 'locked' : ''}" data-mode="${id}" aria-pressed="${choice.mode === id}" ${locked ? 'aria-disabled="true"' : ''}>
+        <div class="mi" aria-hidden="true">${locked ? '🔒' : m.icon}</div><div><b>${m.name}</b><span>${locked ? 'Nach der Story freigeschaltet.' : m.desc}</span></div></button>`;
+    }).join('');
+    // Story-Kapitel
+    const story = choice.mode === 'story';
+    $('storyBox').hidden = !story;
+    if (story) {
+      $('chapters').innerHTML = CHAPTERS.map((c, i) => {
+        const done = i < Meta.s.story || Meta.s.storyDone, open = i <= Meta.s.story || Meta.s.storyDone;
+        return `<button class="chap ${chapterSel === i ? 'on' : ''} ${done ? 'done' : ''}" data-chap="${i}" ${open ? '' : 'disabled'} aria-pressed="${chapterSel === i}">
+          <span class="cn">${done ? '✓' : open ? i + 1 : '🔒'}</span><span><b>${c.title}</b><small>${c.sub}</small></span></button>`;
+      }).join('');
+      const c = CHAPTERS[chapterSel];
+      $('chapIntro').innerHTML = `<h3>Kapitel ${chapterSel + 1}: ${c.title}</h3><p>${c.intro}</p>${c.prep ? `<p class="prep">${c.prep === 'packs' ? 'Vorbereitung: Öffne in der <b>Kriegskammer</b> deine Booster und prüfe dein Deck.' : 'Vorbereitung: Schau in der <b>Kriegskammer</b> in die Schmiede und stell dein Deck zusammen.'}</p>` : ''}`;
+      $('skipStory').hidden = Meta.s.storyDone;
+    }
     const won = progress();
     $('diffChoice').innerHTML = DIFF_ORDER.map((id, i) => `
       <button class="chip ${choice.diff === id ? 'on' : ''}" data-diff="${id}" aria-pressed="${choice.diff === id}"><b>${DIFFS[id].name}</b>${i <= won ? '<span class="won">besiegt</span>' : ''}<small>${DIFFS[id].desc}</small></button>`).join('');
@@ -62,31 +83,59 @@ import { GLYPH, mapIcon } from './icons.js';
       <button class="choice ${choice.king === id ? 'on' : ''}" data-king="${id}" aria-pressed="${choice.king === id}">
         <div class="kp">${img('k_' + id)}</div><div><b>${k.name}</b><em>${k.special}</em><br><span>${choice.mode === 'endless' ? KING_DEF[id] : k.desc}</span></div></button>`).join('');
     $('diffBox').hidden = choice.mode !== 'duel';
-    $('mapChoice').previousElementSibling.hidden = $('mapChoice').hidden = $('kingBox').hidden = choice.mode === 'tutorial';
-    $('startBtn').textContent = choice.mode === 'tutorial' ? 'Tutorial starten' : choice.mode === 'endless' ? 'Belagerung beginnen' : 'In die Schlacht';
+    $('mapChoice').previousElementSibling.hidden = $('mapChoice').hidden = story;
+    $('kingBox').hidden = story && chapterSel < 4;
+    $('startBtn').textContent = story ? `Kapitel ${chapterSel + 1} spielen` : choice.mode === 'endless' ? 'Belagerung beginnen' : 'In die Schlacht';
     $('goldStart').textContent = Meta.s.gold;
+    $('collBtn').hidden = story && Meta.s.story < 5 && !Meta.s.storyDone;
+    $('packBtn').hidden = !U.booster;
   }
   const KING_DEF = { aldric: 'Im Endlosmodus: Türme machen eine Welle lang 50 % mehr Schaden.', mira: 'Im Endlosmodus: Die nächste Welle verliert 35 % Leben.', vorn: 'Im Endlosmodus: 3 Skelette verstärken deine Garnison.' };
-  $('modeChoice').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { choice.mode = b.dataset.mode; renderChoices(); } });
+  $('modeChoice').addEventListener('click', e => {
+    const b = e.target.closest('[data-mode]'); if (!b) return;
+    if (b.classList.contains('locked')) { toast('Spiel zuerst die Story durch – oder überspring sie.'); sound.play('deny'); return; }
+    choice.mode = b.dataset.mode; renderChoices();
+  });
+  $('chapters').addEventListener('click', e => { const b = e.target.closest('[data-chap]'); if (b && !b.disabled) { chapterSel = +b.dataset.chap; renderChoices(); } });
+  $('skipStory').onclick = () => {
+    if (!confirm('Story überspringen? Alle Funktionen werden sofort freigeschaltet.')) return;
+    Meta.s.storyDone = true; Meta.s.story = CHAPTERS.length; Meta.save(); choice.mode = 'duel'; renderChoices(); toast('Alles freigeschaltet.');
+  };
   $('diffChoice').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (b) { choice.diff = b.dataset.diff; renderChoices(); } });
   $('mapChoice').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (b) { choice.map = b.dataset.map; renderChoices(); scene.build({ mapId: choice.map, slots: [], fx: [] }); } });
   $('kingChoice').addEventListener('click', e => { const b = e.target.closest('[data-king]'); if (b) { choice.king = b.dataset.king; renderChoices(); } });
+  function storyGame(i) {
+    const o = CHAPTERS[i].opts(Meta);
+    return Game.newGame(o.map, i < 4 ? 'aldric' : choice.king, { ...o, story: i, eKing: 'vorn' });
+  }
   function newFromChoice() {
-    if (choice.mode === 'tutorial') return Game.newGame('kristall', 'aldric', { diff: 'knappe', tutorial: true, rig: { p: ['archer', 'goblin', 'orc', 'skeleton', 'rage', 'goblin', 'archer'], e: ['goblin', 'archer', 'goblin', 'bat', 'orc'] } });
-    return Game.newGame(choice.map, choice.king, { mode: choice.mode, diff: choice.diff, deck: Meta.s.deck });
+    if (choice.mode === 'story') return storyGame(chapterSel);
+    const U = Meta.unlocks();
+    return Game.newGame(choice.map, choice.king, { mode: choice.mode, diff: choice.diff, deck: Meta.playDeck(), maxLevel: U.maxLevel, stackMax: U.stackMax });
   }
   $('startBtn').onclick = () => {
-    const err = choice.mode !== 'tutorial' && Meta.deckError();
+    const err = (choice.mode !== 'story' || CHAPTERS[chapterSel].prep) && Meta.deckError();
     if (err) { toast(err + ' Stell es in der Sammlung fertig.'); sound.play('deny'); openColl('deck'); return; }
     start(newFromChoice());
   };
   $('againBtn').onclick = () => { $('over').classList.add('hidden'); $('start').classList.remove('hidden'); G = null; coachStop(); sound.setBattle(false); renderChoices(); };
-  $('retryBtn').onclick = () => start(Game.newGame(G.mapId, G.players.p.king, { mode: G.mode, diff: G.diff, deck: Meta.s.deck }));
+  $('retryBtn').onclick = () => {
+    if (G.story !== null) return start(storyGame(G.story));
+    const U = Meta.unlocks();
+    start(Game.newGame(G.mapId, G.players.p.king, { mode: G.mode, diff: G.diff, deck: Meta.playDeck(), maxLevel: U.maxLevel, stackMax: U.stackMax }));
+  };
   $('nextBtn').onclick = () => {
+    if (G.story !== null) {
+      const i = G.story + 1;
+      if (i >= CHAPTERS.length) return $('againBtn').click();
+      chapterSel = i;
+      if (CHAPTERS[i].prep) { $('againBtn').click(); return; }
+      return start(storyGame(i));
+    }
     const i = DIFF_ORDER.indexOf(G.diff) + 1, maps = Object.keys(MAPS);
     choice.diff = DIFF_ORDER[Math.min(i, DIFF_ORDER.length - 1)];
     choice.map = maps[(maps.indexOf(G.mapId) + 1) % maps.length];
-    start(Game.newGame(choice.map, G.players.p.king, { mode: 'duel', diff: choice.diff, deck: Meta.s.deck }));
+    start(Game.newGame(choice.map, G.players.p.king, { mode: 'duel', diff: choice.diff, deck: Meta.playDeck() }));
   };
   $('rulesBtn').onclick = $('helpBtn').onclick = () => $('rules').classList.remove('hidden');
   $('rulesClose').onclick = () => $('rules').classList.add('hidden');
@@ -101,12 +150,14 @@ import { GLYPH, mapIcon } from './icons.js';
     $('over').classList.add('hidden');
     dirty = true;
     sound.play('turn');
-    if (G.tutorial) coachStart(); else coachStop();
+    if (G.story !== null && CHAPTERS[G.story]) coachStart(CHAPTERS[G.story].coach); else coachStop();
   }
 
   // ---------- Karten ----------
   const typeName = { monster: 'Monster', spell: 'Zauber', tower: 'Turm', king: 'König' };
-  const tStats = id => Game.towerStats(baseOf(id), CARDS[id].level || 1);
+  const tStats = id => Game.towerStats(baseOf(id), 1, starOf(id));
+  const stackMax = () => (G ? G.stackMax : RULES.stackMax);
+  const starsHtml = id => { const n = starOf(id); return canStar(id) ? `<div class="stars s${n}" aria-label="${n} Sterne">${'★'.repeat(n)}</div>` : ''; };
   function badges(id) {
     const d = CARDS[id];
     if (d.type === 'monster') return `<span class="badge atk">${GLYPH.atk}${d.atk}${d.count ? '×' + d.count : ''}</span><span class="badge hp">${GLYPH.hp}${d.hp}</span>`;
@@ -121,26 +172,27 @@ import { GLYPH, mapIcon } from './icons.js';
   }
   function cardHtml(c, P, i, n) {
     const d = CARDS[c.id];
-    const off = d.cost > P.energy || (d.type !== 'tower' && (P.charged || P.stack.length >= RULES.stackMax));
+    const off = d.cost > P.energy || (d.type !== 'tower' && (P.charged || P.stack.length >= stackMax()));
     const mid = (n - 1) / 2, k = i - mid;
-    return `<div class="card ${d.type} ${d.elite ? 'elite' : ''} r-${RARITY[c.id] || 'common'} ${sel === c.uid ? 'sel' : ''} ${off ? 'off' : ''}" style="--rot:${k * 4}deg;--lift:${Math.abs(k) * Math.abs(k) * 2.5}px" data-uid="${c.uid}" tabindex="0" role="button" aria-label="${esc(d.name)}, Kosten ${d.cost}: ${esc(d.desc)}">
-      <div class="cost">${d.cost}</div><div class="art">${img(c.id)}</div>${d.elite ? '<div class="star" aria-hidden="true">★</div>' : ''}
+    const st = starOf(c.id);
+    return `<div class="card ${d.type} ${st > 1 ? 'starred' : ''} r-${STAR_KEY[st - 1]} ${sel === c.uid ? 'sel' : ''} ${off ? 'off' : ''}" style="--rot:${k * 4}deg;--lift:${Math.abs(k) * Math.abs(k) * 2.5}px" data-uid="${c.uid}" tabindex="0" role="button" aria-label="${esc(d.name)}${st > 1 ? `, ${st} Sterne` : ''}, Kosten ${d.cost}: ${esc(d.desc)}">
+      <div class="cost">${d.cost}</div><div class="art">${img(c.id)}</div>${starsHtml(c.id)}
       <div class="nm ${d.name.length > 13 ? 'long' : ''}">${esc(d.name)}</div><div class="tx">${cardText(c.id)}</div><div class="tp">${typeName[d.type]}</div>${badges(c.id)}</div>`;
   }
   function stackHtml(P) {
-    return Array.from({ length: RULES.stackMax }, (_, i) => {
+    return Array.from({ length: stackMax() }, (_, i) => {
       const c = P.stack[i];
       if (!c) return `<div class="sock"></div>`;
       const d = CARDS[c.id];
-      return `<div class="sock f ${d.type} ${d.elite ? 'elite' : ''}" title="${esc(d.name)}${d.type === 'monster' ? ' – Verteidigung ' + c.hp : ''}">${img(c.id)}${d.type === 'monster' ? `<span class="h">${c.hp}</span>` : ''}</div>`;
+      return `<div class="sock f ${d.type} r-${STAR_KEY[starOf(c.id) - 1]}" title="${esc(d.name)}${starOf(c.id) > 1 ? ' ' + '★'.repeat(starOf(c.id)) : ''}${d.type === 'monster' ? ' – Verteidigung ' + c.hp : ''}">${img(c.id)}${d.type === 'monster' ? `<span class="h">${c.hp}</span>` : ''}</div>`;
     }).join('');
   }
   function kingHtml(P, pid) {
     const k = KINGS[P.king];
     const en = Array.from({ length: G && G.mode === 'endless' ? 9 : RULES.energyCap }, (_, i) => `<i class="${i < P.energy ? 'on' : ''}"></i>`).join('');
     return `<div class="portrait">${img('k_' + P.king)}</div><div class="info">
-      <div class="name">${k.name}</div><div class="vial"><i style="width:${P.hp / RULES.kingHp * 100}%"></i></div>
-      <div class="meta"><span><b>${P.hp}</b> / ${RULES.kingHp}</span>${pid === 'p' ? `<span class="embers" title="Glut ${P.energy}">${en}</span>` : `<span>Hand <b>${P.hand.length}</b></span>`}<span>Deck <b>${P.deck.length}</b></span></div></div>`;
+      <div class="name">${k.name}</div><div class="vial"><i style="width:${Math.min(100, P.hp / (G.maxHp?.[pid] || RULES.kingHp) * 100)}%"></i></div>
+      <div class="meta"><span><b>${P.hp}</b> / ${G.maxHp?.[pid] || RULES.kingHp}</span>${pid === 'p' ? `<span class="embers" title="Glut ${P.energy}">${en}</span>` : `<span>Hand <b>${P.hand.length}</b></span>`}<span>Deck <b>${P.deck.length}</b></span></div></div>`;
   }
 
   function waveHtml() {
@@ -176,14 +228,14 @@ import { GLYPH, mapIcon } from './icons.js';
     $('pKing').innerHTML = kingHtml(p, 'p');
     $('eStack').innerHTML = endless ? nextWaveHtml() : stackHtml(e); $('eStack').classList.toggle('charged', e.charged);
     $('pStack').innerHTML = stackHtml(p); $('pStack').classList.toggle('charged', p.charged);
-    if (endless) $('pStackInfo').innerHTML = `· Garnison ${p.stack.length} / ${RULES.stackMax} · Zauber wirken beim Wellenstart`;
-    else $('pStackInfo').innerHTML = p.charged ? '<span class="charged">· geladen, stürmt nächsten Zug</span>' : `· ${p.stack.length} / ${RULES.stackMax}${p.stack.length === RULES.stackMax ? ' · Zug beenden lädt ihn' : ''}`;
+    if (endless) $('pStackInfo').innerHTML = `· Garnison ${p.stack.length} / ${stackMax()} · Zauber wirken beim Wellenstart`;
+    else $('pStackInfo').innerHTML = p.charged ? '<span class="charged">· geladen, stürmt nächsten Zug</span>' : `· ${p.stack.length} / ${stackMax()}${p.stack.length === stackMax() ? ' · Zug beenden lädt ihn' : ''}`;
     $('hand').innerHTML = p.hand.map((c, i) => cardHtml(c, p, i, p.hand.length)).join('');
     for (const el of $('hand').children) { const u = +el.dataset.uid; if (knownHand.size && !knownHand.has(u)) el.classList.add('new'); }
     knownHand = new Set(p.hand.map(c => c.uid));
     const mine = G.turn === 'p' && G.phase === 'play';
     $('end').disabled = !mine;
-    $('release').disabled = !mine || !p.stack.length || p.charged || p.stack.length === RULES.stackMax;
+    $('release').disabled = !mine || !p.stack.length || p.charged || p.stack.length === stackMax();
     $('speed').textContent = `${G.speed}×`;
     const b = $('banner');
     b.className = '';
@@ -229,7 +281,7 @@ import { GLYPH, mapIcon } from './icons.js';
     const err = Game.playCard(G, 'p', uid, slotId);
     if (!err && el) {
       if (slotId) fly(el, { ...scene.slotScreen(slotId), scale: 0.25 });
-      else { const sock = $('pStack').children[Math.min(idx, RULES.stackMax - 1)]; if (sock) fly(el, { ...center(sock), scale: 0.4 }); }
+      else { const sock = $('pStack').children[Math.min(idx, stackMax() - 1)]; if (sock) fly(el, { ...center(sock), scale: 0.4 }); }
     }
     return err;
   }
@@ -241,22 +293,11 @@ import { GLYPH, mapIcon } from './icons.js';
     sound.play('card', { type: d.type });
   }
 
-  // ---------- Tutorial ----------
+  // ---------- Coach (Hinweise im Story-Modus) ----------
   const towersOf = pid => G.slots.filter(s => s.side === pid && s.tower).length;
   const selId = () => G.players.p.hand.find(c => c.uid === sel)?.id;
-  const TUT = [
-    { text: 'Willkommen, Feldherr! Dein Ziel: Bring die feindliche Burg oben auf dem Feld zu Fall. Ich zeige dir die ersten Züge.', next: true },
-    { text: 'Unten liegt deine Hand. Jede Karte kostet Glut – das sind die orangen Steine neben deinem König. Wähle zuerst den <b>Bogenturm</b>.', target: '#hand', until: () => selId() === 'archer' || towersOf('p') > 0 },
-    { text: 'Jetzt leuchten deine freien Sockel. Klicke auf einen Sockel direkt am Weg – dort trifft der Turm am meisten.', until: () => towersOf('p') > 0, back: () => selId() !== 'archer' },
-    { text: 'Der Turm steht. Monster und Zauber legst du in deinen <b>Stack</b>. Spiele den <b>Goblin</b>.', target: '#hand', until: () => G.players.p.stack.length > 0 },
-    { text: 'Dein Stack ist Angriff <b>und</b> Verteidigung: Erreichen feindliche Monster deine Burg, kämpfen zuerst die Monster in deinem Stack. Beende jetzt deinen Zug.', target: '#end', until: () => G.turn === 'e' },
-    { text: 'Der Feind ist am Zug. Seine Karten werden oben kurz eingeblendet – so siehst du, was er plant.', until: () => G.turn === 'p' && G.phase === 'play' },
-    { text: 'Neuer Zug, mehr Glut. Lege den <b>Ork-Krieger</b> und die <b>Skelettschar</b> in deinen Stack.', target: '#hand', until: () => G.players.p.stack.length >= 3 || G.players.p.energy < 2 },
-    { text: '<b>Stack auslösen</b> schickt die Welle sofort los, aber ohne Bonus. Beendest du einen Zug mit 7 Karten, ist der Stack geladen und stürmt mit +50 % – der Gegner bekommt aber einen Zug Vorwarnung. Löse jetzt aus!', target: '#release', until: () => G.phase === 'wave' && G.wave.attacker === 'p' },
-    { text: 'Deine Monster marschieren! Feindliche Türme schießen auf sie, was durchkommt, trifft die Burg. Die Zahlen zeigen den Schaden.', until: () => G.phase !== 'wave' },
-    { text: 'Noch zwei Tipps: Fahr über einen Turm, um Reichweite und Schaden zu sehen. Und liegt deine <b>Königskarte</b> in einem voll geladenen Stack, entfesselt dein König seinen Spezialangriff. Jetzt gehört die Schlacht dir!', next: true },
-  ];
-  let coachI = -1, coachEl = null;
+  const H = { get G() { return G; }, selId: () => baseOf(selId()), towers: () => towersOf('p'), stack: () => G.players.p.stack.length };
+  let coachI = -1, coachEl = null, TUT = [];
   function coachShow() {
     if (coachEl) coachEl.classList.remove('coach-target');
     const st = TUT[coachI];
@@ -268,16 +309,16 @@ import { GLYPH, mapIcon } from './icons.js';
     coachEl = st.target ? document.querySelector(st.target) : null;
     if (coachEl) coachEl.classList.add('coach-target');
   }
-  function coachStart() { coachI = 0; coachShow(); }
+  function coachStart(steps) { TUT = steps || []; coachI = 0; coachShow(); }
   function coachStop() { coachI = -1; $('coach').hidden = true; if (coachEl) coachEl.classList.remove('coach-target'); coachEl = null; }
   function coachTick() {
     const st = TUT[coachI];
     if (!st || st.next || !G) return;
-    if (st.until()) { coachI++; coachShow(); sound.play('turn'); }
-    else if (st.back?.()) { coachI--; coachShow(); }
+    if (st.until(H)) { coachI++; coachShow(); sound.play('turn'); }
+    else if (st.back?.(H)) { coachI--; coachShow(); }
   }
-  $('coachNext').onclick = () => { coachI++; if (coachI >= TUT.length) { store.set('tutorialDone', true); coachStop(); } else coachShow(); };
-  $('coachSkip').onclick = () => { store.set('tutorialDone', true); coachStop(); };
+  $('coachNext').onclick = () => { coachI++; if (coachI >= TUT.length) coachStop(); else coachShow(); };
+  $('coachSkip').onclick = () => coachStop();
 
   // ---------- Eingaben ----------
   function deselect() { sel = null; scene.highlight([]); if (G) scene.showRange(G, null); dirty = true; }
@@ -312,9 +353,9 @@ import { GLYPH, mapIcon } from './icons.js';
     const id = G && G.phase !== 'over' ? scene.pick(e.clientX, e.clientY) : null;
     const s = id && G.slots.find(s => s.id === id);
     if (!s || !s.tower) { tip.style.display = 'none'; if (!sel && G) scene.showRange(G, null); return; }
-    const st = Game.towerStats(s.tower.kind, s.tower.level);
-    tip.innerHTML = `<b>${esc(s.tower.elite ? CARDS[s.tower.kind + '_e'].name : st.name)}</b><span class="lv">${s.tower.elite ? '★ Elite · ' : ''}Stufe ${s.tower.level} von ${RULES.maxLevel}</span> · ${s.side === 'p' ? 'deiner' : 'feindlich'}
-      <dl><dt>Schaden</dt><dd>${st.dmg}</dd><dt>Schuss/s</dt><dd>${st.rate.toFixed(2)}</dd><dt>Reichweite</dt><dd>${st.range.toFixed(2)}</dd><dt>Ziele</dt><dd>${st.air ? 'Boden + Luft' : 'nur Boden'}</dd>${st.poison ? `<dt>Gift</dt><dd>${(st.poison * (1 + 0.7 * (s.tower.level - 1))).toFixed(1)}/s</dd>` : ''}</dl>`;
+    const star = s.tower.star || 1, st = Game.towerStats(s.tower.kind, s.tower.level, star);
+    tip.innerHTML = `<b>${esc(CARDS[starId(s.tower.kind, star)].name)}</b> <span class="tipstars s${star}">${'★'.repeat(star)}</span><span class="lv">${STAR_NAME[star - 1]} · Stufe ${s.tower.level} von ${G.maxLevel}</span> · ${s.side === 'p' ? 'deiner' : 'feindlich'}
+      <dl><dt>Schaden</dt><dd>${st.dmg}</dd><dt>Schuss/s</dt><dd>${st.rate.toFixed(2)}</dd><dt>Reichweite</dt><dd>${st.range.toFixed(2)}</dd><dt>Ziele</dt><dd>${st.air ? 'Boden + Luft' : 'nur Boden'}</dd>${st.poison ? `<dt>Gift</dt><dd>${st.poison.toFixed(1)}/s</dd>` : ''}</dl>`;
     tip.style.display = 'block';
     tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 16) + 'px';
     tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + 'px';
@@ -338,11 +379,13 @@ import { GLYPH, mapIcon } from './icons.js';
   });
 
   // ---------- Sammlung, Deck, Booster, Schmiede ----------
-  const FILTERS = { all: 'Alle', monster: 'Monster', spell: 'Zauber', tower: 'Türme', elite: 'Elite', deck: 'Im Deck' };
+  const FILTERS = { all: 'Alle', monster: 'Monster', spell: 'Zauber', tower: 'Türme', starred: '★★ und mehr', deck: 'Im Deck' };
   let collFilter = 'all', collTab = 'deck';
   const stub = { energy: 99, stack: [], charged: false };
+  const SND_RAR = ['common', 'rare', 'epic', 'epic', 'legend'];
   function openColl(tab) {
-    collTab = tab || collTab;
+    const U = Meta.unlocks();
+    collTab = !U.booster ? 'deck' : tab || collTab;
     $('coll').classList.remove('hidden');
     renderColl();
   }
@@ -353,35 +396,48 @@ import { GLYPH, mapIcon } from './icons.js';
   $('collFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { collFilter = b.dataset.f; renderColl(); } });
   $('autoDeck').onclick = () => { Meta.autoFill(true); renderColl(); toast('Deck neu zusammengestellt.'); };
 
+  // Zellen: jede Grundkarte (★1, auch wenn nicht im Besitz) plus alle Sternstufen, die man hat oder schon gesehen hat
+  function collCells() {
+    const ids = [];
+    for (const b of BASES) {
+      ids.push(b);
+      if (canStar(b)) for (let st = 2; st <= MAX_STAR; st++) { const id = starId(b, st); if (Meta.owned(id) || Meta.s.seen[id] || Meta.owned(starId(b, st - 1)) >= FUSE) ids.push(id); }
+    }
+    return ids;
+  }
   function renderColl() {
+    const U = Meta.unlocks();
+    $('coll').querySelector('[data-tab=packs]').hidden = !U.booster;
     for (const b of $('coll').querySelectorAll('[data-tab]')) { const on = b.dataset.tab === collTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
     $('tabDeck').hidden = collTab !== 'deck'; $('tabPacks').hidden = collTab !== 'packs';
     $('goldN').textContent = Meta.s.gold;
     if (collTab === 'packs') return renderPacks();
-    const dc = Meta.deckCounts(), deck = Meta.s.deck;
-    const types = { monster: 0, spell: 0, tower: 0 };
-    for (const id of deck) types[CARDS[id].type]++;
-    const err = Meta.deckError();
-    $('deckInfo').innerHTML = `<b class="${err ? 'bad' : 'good'}">Deck ${deck.length} / ${ECON.deckSize}</b><span>${types.monster} Monster · ${types.spell} Zauber · ${types.tower} Türme</span>`;
+    const dc = Meta.deckCounts(), deck = Meta.s.deck, rec = Meta.recruits();
+    const types = { monster: 0, spell: 0, tower: 0 }, curve = Array(8).fill(0);
+    for (const id of deck) { types[CARDS[id].type]++; curve[Math.min(7, CARDS[id].cost)]++; }
+    const err = Meta.deckError(), top = Math.max(1, ...curve);
+    $('deckInfo').innerHTML = `<b class="${err ? 'bad' : rec ? 'warn' : 'good'}">Deck ${deck.length} / ${ECON.deckSize}</b>
+      <span>${types.monster} Monster · ${types.spell} Zauber · ${types.tower} Türme${rec ? ` · <em>+${rec} Rekruten füllen auf</em>` : ''}</span>
+      <div class="curve" aria-label="Glut-Kurve">${curve.slice(1).map((n, k) => `<i style="--h:${n / top}" title="${n} Karten mit Kosten ${k + 1}"><span>${k + 1}</span></i>`).join('')}</div>`;
     $('collFilter').innerHTML = Object.entries(FILTERS).map(([k, v]) => `<button class="chip ${collFilter === k ? 'on' : ''}" data-f="${k}" aria-pressed="${collFilter === k}">${v}</button>`).join('');
-    const list = ALL_CARDS.filter(id => {
+    const list = collCells().filter(id => {
       const d = CARDS[id];
-      if (collFilter === 'elite') return d.elite;
+      if (collFilter === 'starred') return starOf(id) > 1;
       if (collFilter === 'deck') return dc[id];
-      if (collFilter !== 'all') return d.type === collFilter && !d.elite;
+      if (collFilter !== 'all') return d.type === collFilter;
       return true;
     });
     $('collGrid').innerHTML = list.map(id => {
-      const d = CARDS[id], own = Meta.owned(id), n = dc[id] || 0, seen = Meta.s.seen[id];
-      const el = CARDS[id + '_e'];
-      const forge = el ? `<button class="forge ${own >= FUSE ? 'ready' : ''}" data-act="forge" data-id="${id}" ${own >= FUSE ? '' : 'disabled'} title="${FUSE} × ${esc(d.name)} → ${esc(el.name)}">⚒ ${Math.min(own, FUSE)}/${FUSE}</button>` : '';
-      const hint = d.elite && !own ? `<div class="lockhint">Schmiede aus ${FUSE} × ${esc(CARDS[d.base].name)}</div>` : !own ? `<div class="lockhint">${seen ? '' : 'Noch nicht gefunden · '}${RARITY_NAME[RARITY[id]]}</div>` : '';
+      const d = CARDS[id], own = Meta.owned(id), n = dc[id] || 0, st = starOf(id);
+      const up = st < MAX_STAR && canStar(id) ? starId(baseOf(id), st + 1) : null;
+      const forge = up && U.forge ? `<button class="forge ${own >= FUSE ? 'ready' : ''}" data-act="forge" data-id="${id}" ${own >= FUSE ? '' : 'disabled'} title="${FUSE} × ${'★'.repeat(st)} → 1 × ${'★'.repeat(st + 1)}">⚒ ${Math.min(own, FUSE)}/${FUSE} → ${'★'.repeat(st + 1)}</button>` : '';
+      const hint = !own ? `<div class="lockhint">${st > 1 ? `Schmiede aus ${FUSE} × ${'★'.repeat(st - 1)}` : Meta.s.seen[id] ? 'Nicht mehr im Besitz' : 'Noch nicht gefunden'}</div>` : '';
       return `<div class="cell ${own ? '' : 'locked'} ${n ? 'indeck' : ''}" data-id="${id}">
         ${cardHtml({ uid: 0, id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}
         ${hint}
         <div class="ctl">
           <button data-act="rem" data-id="${id}" ${n ? '' : 'disabled'} aria-label="${esc(d.name)} aus dem Deck">−</button>
-          <span class="cnt"><b>${n}</b> / ${Math.min(own, limitOf(id))}<small>Besitz ${own}</small></span>
+          <span class="cnt"><b>${n}</b> / ${own}<small>im Deck / Besitz</small></span>
           <button data-act="add" data-id="${id}" ${Meta.canAdd(id) ? 'disabled' : ''} aria-label="${esc(d.name)} ins Deck">+</button>
         </div>${forge}</div>`;
     }).join('');
@@ -394,7 +450,7 @@ import { GLYPH, mapIcon } from './icons.js';
     if (act === 'forge') {
       const r = Meta.forge(id);
       if (r.err) { toast(r.err); sound.play('deny'); }
-      else { sound.play('forge'); showBig($('forgeShow'), r.id, 'Geschmiedet!'); }
+      else { sound.play('forge'); showBig($('forgeShow'), r.id, `${STAR_NAME[starOf(r.id) - 1]}!`); }
     }
     renderColl();
   });
@@ -406,7 +462,7 @@ import { GLYPH, mapIcon } from './icons.js';
 
   function renderPacks() {
     const left = Meta.pityLeft();
-    $('pityInfo').innerHTML = `Spätestens in <b>${left}</b> ${left === 1 ? 'Pack' : 'Packs'} ist eine <span class="r-epic">epische</span> Karte garantiert. Geöffnet: ${Meta.s.packs}.`;
+    $('pityInfo').innerHTML = `Spätestens in <b>${left}</b> ${left === 1 ? 'Pack' : 'Packs'} ist eine Karte mit <span class="r-unique">★★★</span> garantiert. Geöffnet: ${Meta.s.packs}.`;
     $('openPack').disabled = Meta.s.gold < ECON.packPrice || opening;
     $('openPack').textContent = Meta.s.gold < ECON.packPrice ? `Zu wenig Gold (${Meta.s.gold}/${ECON.packPrice})` : `Öffnen · ${ECON.packPrice} Gold`;
   }
@@ -419,12 +475,12 @@ import { GLYPH, mapIcon } from './icons.js';
     sound.play('pack');
     $('packArt').classList.remove('burst'); void $('packArt').offsetWidth; $('packArt').classList.add('burst');
     const out = $('packOut');
-    out.innerHTML = r.cards.map((c, i) => `<div class="pslot" style="--i:${i}"><div class="flip"><div class="back r-${c.rarity}"><span>S&amp;S</span></div><div class="front">${cardHtml({ uid: 0, id: c.id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}${c.isNew ? '<span class="newtag">Neu</span>' : ''}<span class="rtag r-${c.rarity}">${RARITY_NAME[c.rarity]}</span></div></div></div>`).join('');
+    out.innerHTML = r.cards.map((c, i) => `<div class="pslot" style="--i:${i}"><div class="flip"><div class="back r-${STAR_KEY[c.star - 1]}"><span>S&amp;S</span></div><div class="front">${cardHtml({ uid: 0, id: c.id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}${c.isNew ? '<span class="newtag">Neu</span>' : ''}<span class="rtag r-${STAR_KEY[c.star - 1]}">${STAR_NAME[c.star - 1]}</span></div></div></div>`).join('');
     renderColl();
     const slots = [...out.children];
     slots.forEach((el, i) => setTimeout(() => {
-      el.classList.add('open', 'r-' + r.cards[i].rarity);
-      sound.play('reveal', { rarity: r.cards[i].rarity });
+      el.classList.add('open', 'r-' + STAR_KEY[r.cards[i].star - 1]);
+      sound.play('reveal', { rarity: SND_RAR[r.cards[i].star - 1] });
       if (i === slots.length - 1) { opening = false; renderPacks(); }
     }, 450 + i * (reduced ? 120 : 420)));
   }
@@ -488,40 +544,56 @@ import { GLYPH, mapIcon } from './icons.js';
         G.shownOver = true;
         const won = G.winner === 'p';
         const foe = KINGS[G.players.e.king].name;
-        let title, text, next = false;
-        if (G.mode === 'endless') {
+        let title, text, next = false, nextLabel = '', gold = 0, why = '';
+        const story = G.story !== null ? CHAPTERS[G.story] : null;
+        if (story) {
+          const first = won && G.story >= Meta.s.story && !Meta.s.storyDone;
+          if (won) {
+            title = `Kapitel ${G.story + 1} geschafft!`;
+            text = story.title + (first ? ' – ' + story.unlock : '.');
+            if (first) {
+              gold = story.reward; why = 'Story-Belohnung';
+              for (const id of story.gift || []) { Meta.s.coll[id] = (Meta.s.coll[id] || 0) + 1; Meta.s.seen[id] = 1; }
+              Meta.s.story = G.story + 1;
+              if (Meta.s.story >= CHAPTERS.length) { Meta.s.storyDone = true; choice.mode = 'duel'; }
+            }
+            next = true;
+            nextLabel = G.story + 1 >= CHAPTERS.length ? 'Zum Feldzug' : CHAPTERS[G.story + 1].prep ? 'Weiter zur Vorbereitung' : `Kapitel ${G.story + 2}: ${CHAPTERS[G.story + 1].title}`;
+            chapterSel = Math.min(G.story + 1, CHAPTERS.length - 1);
+          } else {
+            title = G.mode === 'endless' ? 'Die Grenze ist gefallen' : 'Gefallen';
+            text = 'Versuch es gleich noch einmal – du hast alles, was du brauchst.';
+          }
+        } else if (G.mode === 'endless') {
           const rec = records(), best = rec[G.mapId] || 0, survived = Math.max(0, G.waveNo - 1);
           if (survived > best) { rec[G.mapId] = survived; store.set('records', rec); }
           title = 'Die Burg ist gefallen';
           text = `Du hast ${survived} ${survived === 1 ? 'Welle' : 'Wellen'} gehalten. ${survived > best ? 'Neuer Rekord!' : `Rekord auf diesem Feld: ${best}.`}`;
+          const bosses = Math.floor(survived / 5); gold = survived * ECON.perWave + bosses * ECON.perBoss; why = `${survived} Wellen${bosses ? `, ${bosses} Boss` : ''}`;
         } else if (won) {
           const i = DIFF_ORDER.indexOf(G.diff);
-          if (!G.tutorial && i > progress()) store.set('progress', i);
-          if (G.tutorial) store.set('tutorialDone', true);
-          next = !G.tutorial && i < DIFF_ORDER.length - 1;
+          if (i > progress()) store.set('progress', i);
+          next = i < DIFF_ORDER.length - 1;
+          if (next) nextLabel = `Nächste Stufe: ${DIFFS[DIFF_ORDER[i + 1]].name}`;
           title = 'Sieg!';
-          text = G.tutorial ? 'Du hast deine erste Schlacht gewonnen. Jetzt wartet der Feldzug.' : `Die Burg von ${foe} liegt in Trümmern – nach ${G.round} Runden auf Stufe ${DIFFS[G.diff].name}.${next ? ` Als Nächstes: ${DIFFS[DIFF_ORDER[i + 1]].name}.` : ' Du hast den Feldzug gemeistert!'}`;
+          text = `Die Burg von ${foe} liegt in Trümmern – nach ${G.round} Runden auf Stufe ${DIFFS[G.diff].name}.${next ? ` Als Nächstes: ${DIFFS[DIFF_ORDER[i + 1]].name}.` : ' Du hast den Feldzug gemeistert!'}`;
+          gold = ECON.duelWin[i]; why = `Sieg auf ${DIFFS[G.diff].name}`;
+          if (!Meta.s.cleared.includes(G.diff)) { Meta.s.cleared.push(G.diff); gold += ECON.firstClear; why += ', erster Sieg'; }
         } else {
           title = 'Gefallen';
           text = `${foe} hat deine Burg erobert. Sammle dein Heer und versuch es erneut.`;
+          gold = ECON.duelLoss; why = 'Trostpreis';
         }
-        // Gold-Belohnung
-        let gold = 0, why = '';
-        if (G.mode === 'endless') { const sv = Math.max(0, G.waveNo - 1), bosses = Math.floor(sv / 5); gold = sv * ECON.perWave + bosses * ECON.perBoss; why = `${sv} Wellen${bosses ? `, ${bosses} Boss` : ''}`; }
-        else if (G.tutorial) { if (won && !Meta.s.tutorialPaid) { gold = ECON.tutorial; Meta.s.tutorialPaid = true; why = 'Tutorial geschafft'; } }
-        else if (won) {
-          const i = DIFF_ORDER.indexOf(G.diff); gold = ECON.duelWin[i]; why = `Sieg auf ${DIFFS[G.diff].name}`;
-          if (!Meta.s.cleared.includes(G.diff)) { Meta.s.cleared.push(G.diff); gold += ECON.firstClear; why += ', erster Sieg'; }
-        } else { gold = ECON.duelLoss; why = 'Trostpreis'; }
         if (gold) Meta.earn(gold); else Meta.save();
-        $('overGold').innerHTML = gold ? `<span class="goldchip big">+${gold}</span> ${why} · <button id="overPacks" class="linkish">Booster öffnen (${Meta.s.gold} Gold)</button>` : '';
+        const U = Meta.unlocks();
+        $('overGold').innerHTML = gold ? `<span class="goldchip big">+${gold}</span> ${why}${U.booster ? ` · <button id="overPacks" class="linkish">Booster öffnen (${Meta.s.gold} Gold)</button>` : ''}` : '';
         const op = $('overPacks'); if (op) op.onclick = () => openColl('packs');
         sound.play(won ? 'win' : 'lose');
         coachStop();
         $('overTitle').textContent = title; $('overText').textContent = text;
         $('nextBtn').hidden = !next;
-        if (next) $('nextBtn').textContent = `Nächste Stufe: ${DIFFS[DIFF_ORDER[DIFF_ORDER.indexOf(G.diff) + 1]].name}`;
-        $('retryBtn').hidden = !!G.tutorial;
+        if (next) $('nextBtn').textContent = nextLabel;
+        $('retryBtn').hidden = false;
         setTimeout(() => $('over').classList.remove('hidden'), 1400);
       }
       if (dirty) render();
