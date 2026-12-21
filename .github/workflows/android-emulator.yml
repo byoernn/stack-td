@@ -37,6 +37,8 @@ jobs:
           mkdir -p emu-results
           npm install --no-save --prefix android/test playwright-core@1.49.1
       - name: Emulator starten und testen
+        timeout-minutes: 30
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -52,7 +54,7 @@ jobs:
             adb logcat -c
             adb shell am start -n io.github.byoernn.stacksiege/.MainActivity
             sleep 15
-            node android/test/emu-test.mjs emu-results || true
+            timeout 900 node android/test/emu-test.mjs emu-results || true
             adb logcat -d > emu-results/logcat.txt || true
             adb logcat -d -s chromium:* > emu-results/logcat-webview.txt || true
       - name: Ergebnisse in Branch emulator-results ablegen

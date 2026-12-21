@@ -6,11 +6,12 @@ import { writeFileSync } from 'node:fs';
 
 const OUT = process.argv[2] || 'emu-results';
 const PKG = 'io.github.byoernn.stacksiege';
-const adb = cmd => execSync(`adb ${cmd}`, { encoding: 'utf8' }).trim();
-const shot = name => execSync(`adb exec-out screencap -p > ${OUT}/${name}.png`);
+const adb = cmd => execSync(`adb ${cmd}`, { encoding: 'utf8', timeout: 30000 }).trim();
+const within = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Zeitüberschreitung: ' + what)), ms))]);
+const shot = name => execSync(`adb exec-out screencap -p > ${OUT}/${name}.png`, { timeout: 30000 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const R = { steps: [], errors: [], console: [] };
-const step = (name, data = {}) => { R.steps.push({ name, ...data }); console.log(name, JSON.stringify(data)); };
+const step = (name, data = {}) => { R.steps.push({ name, ...data }); console.log(name, JSON.stringify(data)); try { writeFileSync(`${OUT}/results.json`, JSON.stringify(R, null, 2)); } catch { /* egal */ } };
 
 let device = null;
 async function connect() {
@@ -65,8 +66,8 @@ try {
     writeFileSync(`${OUT}/${name}.png`, Buffer.from(url.split(',')[1], 'base64'));
     return page.evaluate(() => { const sc = window.__stackSiege.scene, gl = sc.renderer.getContext(); sc.composer.render(); const px = new Uint8Array(4 * 64); gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, px); let sum = 0; for (const v of px) sum += v; return { avg: Math.round(sum / px.length), w: gl.drawingBufferWidth, h: gl.drawingBufferHeight, lost: gl.isContextLost(), canvas: [sc.renderer.domElement.clientWidth, sc.renderer.domElement.clientHeight] }; });
   };
-  step('Zeichenfläche', await canvasPng('4b-canvas-direkt'));
-  writeFileSync(`${OUT}/diagnose.txt`, await page.evaluate(() => window.__diag ? window.__diag.report() : 'kein __diag'));
+  try { step('Zeichenfläche', await within(canvasPng('4b-canvas-direkt'), 90000, 'Zeichenfläche')); } catch (e) { R.errors.push(e.message); }
+  try { writeFileSync(`${OUT}/diagnose.txt`, await within(page.evaluate(() => window.__diag ? window.__diag.report() : 'kein __diag'), 60000, 'Diagnose')); } catch (e) { R.errors.push(e.message); }
   const play = secs => page.evaluate(async secs => {
     const Game = await import(new URL('js/game.js', location.href).href); const S = window.__stackSiege, G = S.G;
     const t0 = performance.now(); let frames = 0;
@@ -81,14 +82,14 @@ try {
     }
     return { phase: G.phase, round: G.round, fps: Math.round(frames / ((performance.now() - t0) / 1000)), units: G.wave?.units.length || 0 };
   }, secs);
-  step('Duell gespielt', await play(45));
+  step('Duell gespielt', await within(play(45), 120000, 'Duell'));
   shot('5-duell-spaeter');
 
   // Querformat
-  adb('emu rotate'); await sleep(5000);
+  try { adb('emu rotate'); } catch (e) { R.errors.push('Drehen: ' + e.message); } await sleep(5000);
   step('quer', { size: await page.evaluate(() => [innerWidth, innerHeight]) });
   shot('6-quer-duell');
-  step('Duell quer', await play(20));
+  step('Duell quer', await within(play(20), 90000, 'Duell quer'));
   shot('7-quer-spaeter');
 
   // Zurück-Taste: öffnet im Spiel das Regelfenster mit „Partie verlassen“
@@ -99,7 +100,7 @@ try {
   step('Partie verlassen', { start: await page.evaluate(() => !document.getElementById('start').classList.contains('hidden')) });
 
   // Endlos auf Ödland im Hochformat
-  adb('emu rotate'); adb('emu rotate'); adb('emu rotate'); await sleep(5000);
+  try { adb('emu rotate'); adb('emu rotate'); adb('emu rotate'); } catch (e) { R.errors.push('Drehen: ' + e.message); } await sleep(5000);
   await page.click('[data-mode=endless]'); await page.click('[data-map=oedland]'); await page.click('#startBtn'); await sleep(2000);
   await page.evaluate(async () => { const Game = await import(new URL('js/game.js', location.href).href); const G = window.__stackSiege.G;
     for (const c of [...G.players.p.hand]) { const sl = Game.validSlots(G, 'p', c.id); Game.playCard(G, 'p', c.uid, sl[0]); } Game.endTurn(G, 'p'); });
