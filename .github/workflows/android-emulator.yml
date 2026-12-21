@@ -47,13 +47,15 @@ jobs:
           profile: pixel_7
           ram-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          cores: 4
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb shell settings put secure immersive_mode_confirmations confirmed
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             adb logcat -c
             adb shell am start -n io.github.byoernn.stacksiege/.MainActivity
-            sleep 15
+            sleep 45
+            adb exec-out screencap -p > emu-results/0-vor-dem-test.png || true
             timeout 900 node android/test/emu-test.mjs emu-results || true
             adb logcat -d > emu-results/logcat.txt || true
             adb logcat -d -s chromium:* > emu-results/logcat-webview.txt || true
