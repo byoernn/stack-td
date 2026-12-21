@@ -446,4 +446,5 @@ export default {
   'Zwei Wege kreuzen sich in der Mitte. Türme dort treffen beide.': 'Two roads cross in the middle. Towers there hit both.',
   'Ausweichen {n} %': 'Dodge {n}%',
   'Partie verlassen': 'Leave match',
+  'Grafik automatisch auf niedrig gestellt': 'Graphics switched to low automatically',
 };

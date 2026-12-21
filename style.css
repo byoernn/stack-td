@@ -136,6 +136,9 @@ body.nogame #speed,body.nogame #logBtn{display:none}
 .rules{padding-left:22px;margin:0;display:grid;gap:8px;font-size:16.5px;max-width:72ch}
 .rules b{color:var(--gold-hi)}
 .keys{color:var(--muted);font-size:14.5px;margin:16px 0}
+.chip.master{border-color:#7a2a22;background:#24141a var(--grain)}
+.chip.master b{color:#ff9a7a}
+.chip.master.on{border-color:#ff7a5a;box-shadow:0 0 14px #ff5a3a55}
 .rulehead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .rulehead h2{margin-right:auto}
 

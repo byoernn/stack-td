@@ -36,7 +36,18 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   try { quality = localStorage.getItem('stacksiege-quality') || (matchMedia('(pointer:coarse)').matches || innerWidth < 820 ? 'low' : 'high'); } catch { /* egal */ }
   const applyQuality = () => { scene.setQuality(quality); const b = $('qualBtn'); b.textContent = quality === 'high' ? 'HQ' : 'LQ'; b.title = b.ariaLabel = quality === 'high' ? t('Grafik: hoch') : t('Grafik: niedrig'); };
   applyQuality();
-  $('qualBtn').onclick = () => { quality = quality === 'high' ? 'low' : 'high'; try { localStorage.setItem('stacksiege-quality', quality); } catch { /* egal */ } applyQuality(); toast(quality === 'high' ? t('Grafik: hoch') : t('Grafik: niedrig')); };
+  $('qualBtn').onclick = () => { autoQ.on = false; quality = quality === 'high' ? 'low' : 'high'; try { localStorage.setItem('stacksiege-quality', quality); } catch { /* egal */ } applyQuality(); toast(quality === 'high' ? t('Grafik: hoch') : t('Grafik: niedrig')); };
+  // Automatisch: ruckelt es auf „hoch“ einige Sekunden lang (unter 25 fps), auf „niedrig“ wechseln.
+  // Gilt nur, solange niemand die Stufe selbst gewählt hat.
+  const autoQ = { on: true, n: 0, sum: 0 };
+  try { autoQ.on = !localStorage.getItem('stacksiege-quality'); } catch { /* egal */ }
+  function autoQuality(dtMs) {
+    if (!autoQ.on || quality !== 'high' || document.hidden || dtMs > 500) return;
+    autoQ.sum += dtMs; autoQ.n++;
+    if (autoQ.sum < 5000) return;
+    const avg = autoQ.sum / autoQ.n; autoQ.sum = autoQ.n = 0;
+    if (avg > 40) { quality = 'low'; autoQ.on = false; try { localStorage.setItem('stacksiege-quality', 'low'); } catch { /* egal */ } applyQuality(); toast(t('Grafik automatisch auf niedrig gestellt')); }
+  }
   $('logBtn').innerHTML = GLYPH.log;
   // Sprachwahl: wird gespeichert und lädt die Seite neu
   $('langSel').innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${v}</option>`).join('');
@@ -85,7 +96,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     const won = progress();
     // Meisterstufen erscheinen erst, wenn die vorige Stufe besiegt ist
     $('diffChoice').innerHTML = DIFF_ORDER.filter((id, i) => !DIFFS[id].master || i <= won + 1).map((id, i) => `
-      <button class="chip ${choice.diff === id ? 'on' : ''}" data-diff="${id}" aria-pressed="${choice.diff === id}"><b>${DIFFS[id].name}</b>${i <= won ? `<span class="won">${t('besiegt')}</span>` : ''}<small>${DIFFS[id].desc}</small></button>`).join('');
+      <button class="chip ${choice.diff === id ? 'on' : ''}${DIFFS[id].master ? ' master' : ''}" data-diff="${id}" aria-pressed="${choice.diff === id}"><b>${DIFFS[id].name}</b>${i <= won ? `<span class="won">${t('besiegt')}</span>` : ''}<small>${DIFFS[id].desc}</small></button>`).join('');
     const rec = records();
     $('mapChoice').innerHTML = Object.entries(MAPS).map(([id, m]) => `
       <button class="choice ${choice.map === id ? 'on' : ''}" data-map="${id}" aria-pressed="${choice.map === id}">
@@ -563,6 +574,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   // ---------- Hauptschleife ----------
   let prev = performance.now(), wasPhase = '', wasTurn = '';
   function frame(now) {
+    autoQuality(now - prev);
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     if (G) {
       if (G.phase === 'wave') {
@@ -645,7 +657,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   requestAnimationFrame(frame);
 
   // ---------- Als App installierbar und offline spielbar ----------
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) {
+  // In der Android-App liegen alle Dateien schon lokal, dort braucht es keinen Service Worker
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window && location.hostname !== 'appassets.androidplatform.net') {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline-Modus nicht verfügbar', err)));
   }
   let installEvt = null;
