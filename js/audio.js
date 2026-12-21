@@ -173,6 +173,28 @@ export class Sound {
       case 'mage': if (!A.ok('mage', 0.1)) break;
         A.tone({ type: 'sawtooth', f: 1100, f2: 180, dur: 0.28, gain: 0.06, filter: { type: 'bandpass', f: 900 }, q: 3, rev: 0.6 });
         A.tone({ type: 'sine', f: 1320, f2: 1980, dur: 0.2, gain: 0.025, rev: 0.6 }); break;
+      case 'poison': if (!A.ok('poison', 0.1)) break;
+        for (let i = 0; i < 3; i++) A.tone({ type: 'sine', f: 220 + Math.random() * 200, f2: 500 + Math.random() * 300, dur: 0.08, gain: 0.04, at: i * 0.05 }); break;
+      case 'zap': if (!A.ok('zap', 0.15)) break;
+        A.noise({ dur: 0.5, gain: 0.25, type: 'bandpass', f: 2400, f2: 600, q: 1.5, rev: 0.6 });
+        A.tone({ type: 'sawtooth', f: 1800, f2: 90, dur: 0.35, gain: 0.06, filter: { f: 3000 }, rev: 0.6 }); break;
+      case 'heal': if (!A.ok('heal', 0.4)) break;
+        [81, 86, 88].forEach((n, i) => A.tone({ type: 'sine', f: NOTE(n), dur: 0.4, gain: 0.02, at: i * 0.06, rev: 1 })); break;
+      case 'coin': [88, 93].forEach((n, i) => A.tone({ type: 'triangle', f: NOTE(n), dur: 0.25, gain: 0.06, at: i * 0.07, rev: 0.5 })); break;
+      case 'pack':
+        A.noise({ dur: 0.5, gain: 0.25, type: 'highpass', f: 1200, f2: 4000 });
+        A.tone({ type: 'sine', f: 120, f2: 60, dur: 0.4, gain: 0.3 }); break;
+      case 'reveal': {
+        const r = o.rarity || 'common', base = { common: 69, rare: 74, epic: 78, legend: 81 }[r];
+        A.noise({ dur: 0.12, gain: 0.12, type: 'highpass', f: 2500 });
+        A.tone({ type: 'triangle', f: NOTE(base), dur: 0.5, gain: 0.06, rev: 0.8 });
+        if (r !== 'common') [base + 4, base + 7, base + 12].forEach((n, i) => A.tone({ type: 'sine', f: NOTE(n), dur: 0.9, gain: r === 'rare' ? 0.03 : 0.05, at: 0.08 + i * 0.08, rev: 1.2 }));
+        if (r === 'epic' || r === 'legend') A.horn([base - 24, base - 12], 1.6, 0.08, 0.1);
+        break;
+      }
+      case 'forge':
+        for (let i = 0; i < 4; i++) { A.tone({ type: 'sine', f: 1300 + i * 90, dur: 0.4, gain: 0.05, at: i * 0.18, rev: 0.6 }); A.noise({ dur: 0.08, gain: 0.2, type: 'bandpass', f: 3000, q: 3, at: i * 0.18 }); }
+        A.horn([50, 57, 62], 2, 0.1, 0.75); break;
       case 'hit': if (!A.ok('hit', 0.04)) break;
         A.noise({ dur: 0.06, gain: 0.08, type: 'lowpass', f: 1400 }); break;
       case 'die': if (!A.ok('die', 0.05)) break;
@@ -221,7 +243,7 @@ export class Sound {
       if (e.t === 'shot') this.play(e.kind);
       else if (e.t === 'hit') this.play('hit');
       else if (e.t === 'boom') this.play(e.big ? 'kinghit' : 'hit');
-      else if (['build', 'card', 'die', 'clash', 'kinghit', 'release', 'charged', 'royal'].includes(e.t)) this.play(e.t, e);
+      else if (['build', 'card', 'die', 'clash', 'kinghit', 'release', 'charged', 'royal', 'zap', 'heal'].includes(e.t)) this.play(e.t, e);
     }
   }
 }

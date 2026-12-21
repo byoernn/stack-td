@@ -2,13 +2,21 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Stack &amp; Siege</title>
 <meta name="claude:search" content="Stack &amp; Siege ist ein Dark-Fantasy-Tower-Defense-Kartenspiel im Browser mit 3D-Diorama in der Dämmerung. Man baut Türme auf steinernen Runensockeln, lädt Monster und Zauber in einen Stack aus bis zu 7 Karten und schickt sie als Welle gegen die feindliche Burg, begleitet von Fackellicht, Glut, Trommeln und Hörnern. Eisen-, Gold- und Pergament-Optik mit gotischer Schrift, ähnlich einem Deckbuilder gemischt mit Tower Defense.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;700;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14121a">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stack&amp;Siege">
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -60,7 +68,7 @@
       <div class="choices" id="mapChoice"></div>
       <div id="kingBox"><h2>Dein König</h2>
       <div class="choices" id="kingChoice"></div></div>
-      <div class="startrow"><button id="startBtn" class="primary big">In die Schlacht</button><button id="rulesBtn">Regeln</button></div>
+      <div class="startrow"><button id="startBtn" class="primary big">In die Schlacht</button><button id="collBtn">Sammlung &amp; Deck</button><button id="packBtn">Booster <span class="goldchip" id="goldStart"></span></button><button id="rulesBtn">Regeln</button><button id="installBtn" hidden title="Als App auf dem Gerät installieren, auch offline spielbar">App installieren</button></div>
       <p class="loading" id="loading">Schmiede Kartenbilder …</p>
     </div>
   </section>
@@ -71,11 +79,12 @@
       <ol class="rules">
         <li><b>Ziel:</b> Bring die feindliche Burg (30 Leben) zu Fall.</li>
         <li><b>Zug:</b> Du ziehst eine Karte und erhältst Glut (Energie): erst 3, dann jeden Zug eine mehr, höchstens 7. Du beginnst mit 5 Karten.</li>
-        <li><b>Türme</b> errichtest du auf den Sockeln deiner Feldhälfte. Legst du denselben Turm noch einmal auf denselben Sockel, steigt er eine Stufe (höchstens 3).</li>
+        <li><b>Türme</b> errichtest du auf den Sockeln deiner Feldhälfte. Legst du denselben Turm noch einmal auf denselben Sockel, steigt er eine Stufe (höchstens 5). Ein Elite-Turm steht sofort auf Stufe 5.</li>
         <li><b>Monster und Zauber</b> wandern in deinen Stack (höchstens 7 Karten). Zauber wirken beim Auslösen auf die ganze Welle.</li>
         <li><b>Auslösen:</b> Du kannst den Stack jederzeit losschicken; das beendet deinen Zug. Die Monster marschieren zur feindlichen Burg, seine Türme feuern auf sie.</li>
         <li><b>Voll geladen:</b> Beendest du den Zug mit 7 Karten, ist der Stack geladen. Der Gegner hat genau einen Zug, um sich zu wappnen. Zu Beginn deines nächsten Zuges stürmt die Welle mit +50 % Leben und Angriff.</li>
         <li><b>Stack als Schild:</b> Erreicht ein feindliches Monster deine Burg, kämpft es zuerst gegen die oberste Monsterkarte in deinem Stack. Fällt dabei eine Karte aus einem geladenen Stack, ist die Ladung gebrochen.</li>
+        <li><b>Sammlung:</b> Siege bringen Gold, Gold bringt Booster mit neuen Karten. Fünf gleiche Karten verschmilzt du in der Schmiede zu einer Elite-Karte, die so stark ist wie alle fünf zusammen.</li>
         <li><b>Königskarte:</b> Liegt sie in einem voll geladenen Stack, entfesselt dein König seinen Spezialangriff. Beim vorzeitigen Auslösen verpufft sie.</li>
       </ol>
       <p class="keys">Leertaste: Zug beenden · R: Stack auslösen · Esc: Auswahl abbrechen · Ziehen dreht die Kamera, Mausrad zoomt.</p>
@@ -83,10 +92,45 @@
     </div>
   </section>
 
+  <section id="coll" class="overlay hidden" aria-label="Sammlung">
+    <div class="panel wide">
+      <div class="collhead">
+        <h2>Kriegskammer</h2>
+        <div class="tabs" role="tablist"><button data-tab="deck" class="on" role="tab">Deck &amp; Sammlung</button><button data-tab="packs" role="tab">Booster</button></div>
+        <span class="goldchip big" id="goldN"></span>
+        <button id="collClose" class="icon" aria-label="Schließen">✕</button>
+      </div>
+      <div id="tabDeck">
+        <div class="deckbar">
+          <div id="deckInfo"></div>
+          <div class="chips filt" id="collFilter"></div>
+          <button id="autoDeck" title="Stellt aus deiner Sammlung ein ausgewogenes Deck zusammen">Auto-Deck</button>
+        </div>
+        <p class="hint">Mit + und − stellst du dein Deck aus 30 Karten zusammen (höchstens 4 gleiche, 2 gleiche Elite-Karten). Hast du 5 gleiche Karten, kannst du sie in der <b>Schmiede</b> zu einer Elite-Karte verschmelzen, die allein so stark ist wie alle 5.</p>
+        <div id="collGrid" class="cgrid"></div>
+      </div>
+      <div id="tabPacks" hidden>
+        <div class="packrow">
+          <button class="pack" id="packArt" aria-label="Booster öffnen"><span class="seal">S&amp;S</span><span class="pname">Kriegsbeute</span><span class="pinfo">5 Karten</span></button>
+          <div class="packtext">
+            <h3>Kriegsbeute-Booster</h3>
+            <p>5 Karten, die letzte mindestens <b class="r-rare">selten</b>. Chancen pro Karte: <span class="r-common">Gewöhnlich 72 %</span> · <span class="r-rare">Selten 23 %</span> · <span class="r-epic">Episch 5 %</span>. Mit 2 % Glück steckt sogar eine fertige <span class="r-legend">Elite-Karte</span> im Pack.</p>
+            <p id="pityInfo"></p>
+            <p class="hint">Gold gibt es für Siege im Feldzug (mehr auf höheren Stufen, Bonus beim ersten Sieg) und für jede gehaltene Welle in der Endlosen Belagerung.</p>
+            <button id="openPack" class="primary big">Öffnen · 100 Gold</button>
+          </div>
+        </div>
+        <div id="packOut" class="packout" aria-live="polite"></div>
+      </div>
+      <div id="forgeShow" aria-live="polite"></div>
+    </div>
+  </section>
+
   <section id="over" class="overlay hidden">
     <div class="panel center">
       <h1 id="overTitle"></h1>
       <p id="overText" class="lead"></p>
+      <p id="overGold" class="reward"></p>
       <div class="startrow"><button id="nextBtn" class="primary big" hidden>Nächste Stufe</button><button id="againBtn" class="primary big">Neue Schlacht</button><button id="retryBtn">Nochmal</button></div>
     </div>
   </section>

@@ -1,5 +1,6 @@
 // Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
-import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER } from './data.js';
+import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER, ECON, FUSE, RARITY, RARITY_NAME, baseOf } from './data.js';
+import { Meta, ALL_CARDS, limitOf } from './meta.js';
 import * as Game from './game.js';
 import { Scene3D, PORTRAIT_SPECS } from './scene.js';
 import { Sound } from './audio.js';
@@ -12,7 +13,8 @@ import { GLYPH, mapIcon } from './icons.js';
   const sound = new Sound();
   let G = null, sel = null, choice = { map: 'kristall', king: 'aldric', mode: 'duel', diff: 'knappe' }, aiTimer = 0, lastLog = 0, dirty = true, toastT = 0, lastKey = '';
   let PORT = {};
-  const img = id => (PORT[id] ? `<img src="${PORT[id]}" alt="">` : '');
+  const img = id => { const k = baseOf(id); return PORT[k] ? `<img src="${PORT[k]}" alt="">` : ''; };
+  Meta.load();
 
   // Ton startet mit der ersten Eingabe (Browser-Regel)
   const unlock = () => { sound.start(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
@@ -62,6 +64,7 @@ import { GLYPH, mapIcon } from './icons.js';
     $('diffBox').hidden = choice.mode !== 'duel';
     $('mapChoice').previousElementSibling.hidden = $('mapChoice').hidden = $('kingBox').hidden = choice.mode === 'tutorial';
     $('startBtn').textContent = choice.mode === 'tutorial' ? 'Tutorial starten' : choice.mode === 'endless' ? 'Belagerung beginnen' : 'In die Schlacht';
+    $('goldStart').textContent = Meta.s.gold;
   }
   const KING_DEF = { aldric: 'Im Endlosmodus: Türme machen eine Welle lang 50 % mehr Schaden.', mira: 'Im Endlosmodus: Die nächste Welle verliert 35 % Leben.', vorn: 'Im Endlosmodus: 3 Skelette verstärken deine Garnison.' };
   $('modeChoice').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { choice.mode = b.dataset.mode; renderChoices(); } });
@@ -70,16 +73,20 @@ import { GLYPH, mapIcon } from './icons.js';
   $('kingChoice').addEventListener('click', e => { const b = e.target.closest('[data-king]'); if (b) { choice.king = b.dataset.king; renderChoices(); } });
   function newFromChoice() {
     if (choice.mode === 'tutorial') return Game.newGame('kristall', 'aldric', { diff: 'knappe', tutorial: true, rig: { p: ['archer', 'goblin', 'orc', 'skeleton', 'rage', 'goblin', 'archer'], e: ['goblin', 'archer', 'goblin', 'bat', 'orc'] } });
-    return Game.newGame(choice.map, choice.king, { mode: choice.mode, diff: choice.diff });
+    return Game.newGame(choice.map, choice.king, { mode: choice.mode, diff: choice.diff, deck: Meta.s.deck });
   }
-  $('startBtn').onclick = () => start(newFromChoice());
+  $('startBtn').onclick = () => {
+    const err = choice.mode !== 'tutorial' && Meta.deckError();
+    if (err) { toast(err + ' Stell es in der Sammlung fertig.'); sound.play('deny'); openColl('deck'); return; }
+    start(newFromChoice());
+  };
   $('againBtn').onclick = () => { $('over').classList.add('hidden'); $('start').classList.remove('hidden'); G = null; coachStop(); sound.setBattle(false); renderChoices(); };
-  $('retryBtn').onclick = () => start(Game.newGame(G.mapId, G.players.p.king, { mode: G.mode, diff: G.diff }));
+  $('retryBtn').onclick = () => start(Game.newGame(G.mapId, G.players.p.king, { mode: G.mode, diff: G.diff, deck: Meta.s.deck }));
   $('nextBtn').onclick = () => {
     const i = DIFF_ORDER.indexOf(G.diff) + 1, maps = Object.keys(MAPS);
     choice.diff = DIFF_ORDER[Math.min(i, DIFF_ORDER.length - 1)];
     choice.map = maps[(maps.indexOf(G.mapId) + 1) % maps.length];
-    start(Game.newGame(choice.map, G.players.p.king, { mode: 'duel', diff: choice.diff }));
+    start(Game.newGame(choice.map, G.players.p.king, { mode: 'duel', diff: choice.diff, deck: Meta.s.deck }));
   };
   $('rulesBtn').onclick = $('helpBtn').onclick = () => $('rules').classList.remove('hidden');
   $('rulesClose').onclick = () => $('rules').classList.add('hidden');
@@ -99,32 +106,33 @@ import { GLYPH, mapIcon } from './icons.js';
 
   // ---------- Karten ----------
   const typeName = { monster: 'Monster', spell: 'Zauber', tower: 'Turm', king: 'König' };
+  const tStats = id => Game.towerStats(baseOf(id), CARDS[id].level || 1);
   function badges(id) {
     const d = CARDS[id];
     if (d.type === 'monster') return `<span class="badge atk">${GLYPH.atk}${d.atk}${d.count ? '×' + d.count : ''}</span><span class="badge hp">${GLYPH.hp}${d.hp}</span>`;
-    if (d.type === 'tower') return `<span class="badge atk">${GLYPH.atk}${d.dmg}</span><span class="badge rng">${GLYPH.rng}${d.range}</span>`;
+    if (d.type === 'tower') { const t = tStats(id); return `<span class="badge atk">${GLYPH.atk}${t.dmg}</span><span class="badge rng">${GLYPH.rng}${t.range.toFixed(2).replace(/0$/, '')}</span>`; }
     return '';
   }
   function cardText(id) {
     const d = CARDS[id], extra = [];
-    if (d.type === 'monster') { if (d.armor) extra.push(`Rüstung ${d.armor}`); if (d.fly) extra.push('Fliegend'); }
-    if (d.type === 'tower') extra.push(`${d.rate} Schuss/s`);
+    if (d.type === 'monster') { if (d.armor) extra.push(`Rüstung ${d.armor}`); if (d.fly) extra.push('Fliegend'); if (d.heal) extra.push(`Heilt ${d.heal}/s`); }
+    if (d.type === 'tower') extra.push(`${+tStats(id).rate.toFixed(2)} Schuss/s`);
     return `${extra.length ? `<b>${extra.join(' · ')}</b><br>` : ''}${esc(d.desc)}`;
   }
   function cardHtml(c, P, i, n) {
     const d = CARDS[c.id];
     const off = d.cost > P.energy || (d.type !== 'tower' && (P.charged || P.stack.length >= RULES.stackMax));
     const mid = (n - 1) / 2, k = i - mid;
-    return `<div class="card ${d.type} ${sel === c.uid ? 'sel' : ''} ${off ? 'off' : ''}" style="--rot:${k * 4}deg;--lift:${Math.abs(k) * Math.abs(k) * 2.5}px" data-uid="${c.uid}" tabindex="0" role="button" aria-label="${esc(d.name)}, Kosten ${d.cost}: ${esc(d.desc)}">
-      <div class="cost">${d.cost}</div><div class="art">${img(c.id)}</div>
-      <div class="nm">${esc(d.name)}</div><div class="tx">${cardText(c.id)}</div><div class="tp">${typeName[d.type]}</div>${badges(c.id)}</div>`;
+    return `<div class="card ${d.type} ${d.elite ? 'elite' : ''} r-${RARITY[c.id] || 'common'} ${sel === c.uid ? 'sel' : ''} ${off ? 'off' : ''}" style="--rot:${k * 4}deg;--lift:${Math.abs(k) * Math.abs(k) * 2.5}px" data-uid="${c.uid}" tabindex="0" role="button" aria-label="${esc(d.name)}, Kosten ${d.cost}: ${esc(d.desc)}">
+      <div class="cost">${d.cost}</div><div class="art">${img(c.id)}</div>${d.elite ? '<div class="star" aria-hidden="true">★</div>' : ''}
+      <div class="nm ${d.name.length > 13 ? 'long' : ''}">${esc(d.name)}</div><div class="tx">${cardText(c.id)}</div><div class="tp">${typeName[d.type]}</div>${badges(c.id)}</div>`;
   }
   function stackHtml(P) {
     return Array.from({ length: RULES.stackMax }, (_, i) => {
       const c = P.stack[i];
       if (!c) return `<div class="sock"></div>`;
       const d = CARDS[c.id];
-      return `<div class="sock f ${d.type}" title="${esc(d.name)}${d.type === 'monster' ? ' – Verteidigung ' + c.hp : ''}">${img(c.id)}${d.type === 'monster' ? `<span class="h">${c.hp}</span>` : ''}</div>`;
+      return `<div class="sock f ${d.type} ${d.elite ? 'elite' : ''}" title="${esc(d.name)}${d.type === 'monster' ? ' – Verteidigung ' + c.hp : ''}">${img(c.id)}${d.type === 'monster' ? `<span class="h">${c.hp}</span>` : ''}</div>`;
     }).join('');
   }
   function kingHtml(P, pid) {
@@ -305,8 +313,8 @@ import { GLYPH, mapIcon } from './icons.js';
     const s = id && G.slots.find(s => s.id === id);
     if (!s || !s.tower) { tip.style.display = 'none'; if (!sel && G) scene.showRange(G, null); return; }
     const st = Game.towerStats(s.tower.kind, s.tower.level);
-    tip.innerHTML = `<b>${esc(st.name)}</b><span class="lv">Stufe ${s.tower.level} von ${RULES.maxLevel}</span> · ${s.side === 'p' ? 'deiner' : 'feindlich'}
-      <dl><dt>Schaden</dt><dd>${st.dmg}</dd><dt>Schuss/s</dt><dd>${st.rate.toFixed(2)}</dd><dt>Reichweite</dt><dd>${st.range.toFixed(2)}</dd><dt>Ziele</dt><dd>${st.air ? 'Boden + Luft' : 'nur Boden'}</dd></dl>`;
+    tip.innerHTML = `<b>${esc(s.tower.elite ? CARDS[s.tower.kind + '_e'].name : st.name)}</b><span class="lv">${s.tower.elite ? '★ Elite · ' : ''}Stufe ${s.tower.level} von ${RULES.maxLevel}</span> · ${s.side === 'p' ? 'deiner' : 'feindlich'}
+      <dl><dt>Schaden</dt><dd>${st.dmg}</dd><dt>Schuss/s</dt><dd>${st.rate.toFixed(2)}</dd><dt>Reichweite</dt><dd>${st.range.toFixed(2)}</dd><dt>Ziele</dt><dd>${st.air ? 'Boden + Luft' : 'nur Boden'}</dd>${st.poison ? `<dt>Gift</dt><dd>${(st.poison * (1 + 0.7 * (s.tower.level - 1))).toFixed(1)}/s</dd>` : ''}</dl>`;
     tip.style.display = 'block';
     tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 16) + 'px';
     tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + 'px';
@@ -328,6 +336,101 @@ import { GLYPH, mapIcon } from './icons.js';
     if (e.key === ' ' && !e.target.closest('button,.card')) { e.preventDefault(); $('end').click(); }
     if (e.key === 'r' || e.key === 'R') $('release').click();
   });
+
+  // ---------- Sammlung, Deck, Booster, Schmiede ----------
+  const FILTERS = { all: 'Alle', monster: 'Monster', spell: 'Zauber', tower: 'Türme', elite: 'Elite', deck: 'Im Deck' };
+  let collFilter = 'all', collTab = 'deck';
+  const stub = { energy: 99, stack: [], charged: false };
+  function openColl(tab) {
+    collTab = tab || collTab;
+    $('coll').classList.remove('hidden');
+    renderColl();
+  }
+  $('collBtn').onclick = () => openColl('deck');
+  $('packBtn').onclick = () => openColl('packs');
+  $('collClose').onclick = () => { $('coll').classList.add('hidden'); renderChoices(); };
+  $('coll').querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { collTab = b.dataset.tab; renderColl(); } });
+  $('collFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { collFilter = b.dataset.f; renderColl(); } });
+  $('autoDeck').onclick = () => { Meta.autoFill(true); renderColl(); toast('Deck neu zusammengestellt.'); };
+
+  function renderColl() {
+    for (const b of $('coll').querySelectorAll('[data-tab]')) { const on = b.dataset.tab === collTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
+    $('tabDeck').hidden = collTab !== 'deck'; $('tabPacks').hidden = collTab !== 'packs';
+    $('goldN').textContent = Meta.s.gold;
+    if (collTab === 'packs') return renderPacks();
+    const dc = Meta.deckCounts(), deck = Meta.s.deck;
+    const types = { monster: 0, spell: 0, tower: 0 };
+    for (const id of deck) types[CARDS[id].type]++;
+    const err = Meta.deckError();
+    $('deckInfo').innerHTML = `<b class="${err ? 'bad' : 'good'}">Deck ${deck.length} / ${ECON.deckSize}</b><span>${types.monster} Monster · ${types.spell} Zauber · ${types.tower} Türme</span>`;
+    $('collFilter').innerHTML = Object.entries(FILTERS).map(([k, v]) => `<button class="chip ${collFilter === k ? 'on' : ''}" data-f="${k}" aria-pressed="${collFilter === k}">${v}</button>`).join('');
+    const list = ALL_CARDS.filter(id => {
+      const d = CARDS[id];
+      if (collFilter === 'elite') return d.elite;
+      if (collFilter === 'deck') return dc[id];
+      if (collFilter !== 'all') return d.type === collFilter && !d.elite;
+      return true;
+    });
+    $('collGrid').innerHTML = list.map(id => {
+      const d = CARDS[id], own = Meta.owned(id), n = dc[id] || 0, seen = Meta.s.seen[id];
+      const el = CARDS[id + '_e'];
+      const forge = el ? `<button class="forge ${own >= FUSE ? 'ready' : ''}" data-act="forge" data-id="${id}" ${own >= FUSE ? '' : 'disabled'} title="${FUSE} × ${esc(d.name)} → ${esc(el.name)}">⚒ ${Math.min(own, FUSE)}/${FUSE}</button>` : '';
+      const hint = d.elite && !own ? `<div class="lockhint">Schmiede aus ${FUSE} × ${esc(CARDS[d.base].name)}</div>` : !own ? `<div class="lockhint">${seen ? '' : 'Noch nicht gefunden · '}${RARITY_NAME[RARITY[id]]}</div>` : '';
+      return `<div class="cell ${own ? '' : 'locked'} ${n ? 'indeck' : ''}" data-id="${id}">
+        ${cardHtml({ uid: 0, id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}
+        ${hint}
+        <div class="ctl">
+          <button data-act="rem" data-id="${id}" ${n ? '' : 'disabled'} aria-label="${esc(d.name)} aus dem Deck">−</button>
+          <span class="cnt"><b>${n}</b> / ${Math.min(own, limitOf(id))}<small>Besitz ${own}</small></span>
+          <button data-act="add" data-id="${id}" ${Meta.canAdd(id) ? 'disabled' : ''} aria-label="${esc(d.name)} ins Deck">+</button>
+        </div>${forge}</div>`;
+    }).join('');
+  }
+  $('collGrid').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const id = b.dataset.id, act = b.dataset.act;
+    if (act === 'add') { const err = Meta.add(id); if (err) toast(err); }
+    if (act === 'rem') Meta.remove(id);
+    if (act === 'forge') {
+      const r = Meta.forge(id);
+      if (r.err) { toast(r.err); sound.play('deny'); }
+      else { sound.play('forge'); showBig($('forgeShow'), r.id, 'Geschmiedet!'); }
+    }
+    renderColl();
+  });
+  function showBig(box, id, title) {
+    box.innerHTML = `<div class="bigwrap"><span class="who">${title}</span>${cardHtml({ uid: 0, id }, stub, 0, 1).replace('class="card', 'class="card big')}<button class="primary">Weiter</button></div>`;
+    box.classList.add('on');
+    box.querySelector('button').onclick = () => box.classList.remove('on');
+  }
+
+  function renderPacks() {
+    const left = Meta.pityLeft();
+    $('pityInfo').innerHTML = `Spätestens in <b>${left}</b> ${left === 1 ? 'Pack' : 'Packs'} ist eine <span class="r-epic">epische</span> Karte garantiert. Geöffnet: ${Meta.s.packs}.`;
+    $('openPack').disabled = Meta.s.gold < ECON.packPrice || opening;
+    $('openPack').textContent = Meta.s.gold < ECON.packPrice ? `Zu wenig Gold (${Meta.s.gold}/${ECON.packPrice})` : `Öffnen · ${ECON.packPrice} Gold`;
+  }
+  let opening = false;
+  function openPack() {
+    if (opening) return;
+    const r = Meta.openPack();
+    if (r.err) { toast(r.err); sound.play('deny'); return; }
+    opening = true;
+    sound.play('pack');
+    $('packArt').classList.remove('burst'); void $('packArt').offsetWidth; $('packArt').classList.add('burst');
+    const out = $('packOut');
+    out.innerHTML = r.cards.map((c, i) => `<div class="pslot" style="--i:${i}"><div class="flip"><div class="back r-${c.rarity}"><span>S&amp;S</span></div><div class="front">${cardHtml({ uid: 0, id: c.id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}${c.isNew ? '<span class="newtag">Neu</span>' : ''}<span class="rtag r-${c.rarity}">${RARITY_NAME[c.rarity]}</span></div></div></div>`).join('');
+    renderColl();
+    const slots = [...out.children];
+    slots.forEach((el, i) => setTimeout(() => {
+      el.classList.add('open', 'r-' + r.cards[i].rarity);
+      sound.play('reveal', { rarity: r.cards[i].rarity });
+      if (i === slots.length - 1) { opening = false; renderPacks(); }
+    }, 450 + i * (reduced ? 120 : 420)));
+  }
+  $('openPack').onclick = openPack;
+  $('packArt').onclick = openPack;
+  $('packOut').addEventListener('click', e => { const el = e.target.closest('.pslot'); if (el && !el.classList.contains('open')) el.classList.add('open'); });
 
   // ---------- Gegner-KI ----------
   function aiTick(dt) {
@@ -402,6 +505,17 @@ import { GLYPH, mapIcon } from './icons.js';
           title = 'Gefallen';
           text = `${foe} hat deine Burg erobert. Sammle dein Heer und versuch es erneut.`;
         }
+        // Gold-Belohnung
+        let gold = 0, why = '';
+        if (G.mode === 'endless') { const sv = Math.max(0, G.waveNo - 1), bosses = Math.floor(sv / 5); gold = sv * ECON.perWave + bosses * ECON.perBoss; why = `${sv} Wellen${bosses ? `, ${bosses} Boss` : ''}`; }
+        else if (G.tutorial) { if (won && !Meta.s.tutorialPaid) { gold = ECON.tutorial; Meta.s.tutorialPaid = true; why = 'Tutorial geschafft'; } }
+        else if (won) {
+          const i = DIFF_ORDER.indexOf(G.diff); gold = ECON.duelWin[i]; why = `Sieg auf ${DIFFS[G.diff].name}`;
+          if (!Meta.s.cleared.includes(G.diff)) { Meta.s.cleared.push(G.diff); gold += ECON.firstClear; why += ', erster Sieg'; }
+        } else { gold = ECON.duelLoss; why = 'Trostpreis'; }
+        if (gold) Meta.earn(gold); else Meta.save();
+        $('overGold').innerHTML = gold ? `<span class="goldchip big">+${gold}</span> ${why} · <button id="overPacks" class="linkish">Booster öffnen (${Meta.s.gold} Gold)</button>` : '';
+        const op = $('overPacks'); if (op) op.onclick = () => openColl('packs');
         sound.play(won ? 'win' : 'lose');
         coachStop();
         $('overTitle').textContent = title; $('overText').textContent = text;
@@ -418,4 +532,13 @@ import { GLYPH, mapIcon } from './icons.js';
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // ---------- Als App installierbar und offline spielbar ----------
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline-Modus nicht verfügbar', err)));
+  }
+  let installEvt = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
+  $('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').hidden = true; };
+  addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('Stack & Siege ist installiert.'); });
 }

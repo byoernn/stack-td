@@ -45,6 +45,10 @@ export function initMaterials() {
     clothTeam: { p: std({ color: 0x2f4f7e, roughness: 1, side: THREE.DoubleSide }), e: std({ color: 0x7a1e1a, roughness: 1, side: THREE.DoubleSide }) },
     robeMira: std({ color: 0x2c2448, roughness: 0.9 }), hair: std({ color: 0x6b4a2a, roughness: 1 }), beard: std({ color: 0x8a6a48, roughness: 1 }),
     black: std({ color: 0x0c0c0e, roughness: 1 }),
+    robeShaman: std({ color: 0x2e3a26, roughness: 1, side: THREE.DoubleSide }),
+    venom: new THREE.MeshStandardMaterial({ color: 0x6cff4a, emissive: 0x3cdc2a, emissiveIntensity: 1.6, roughness: 0.2 }),
+    venomGlow: glow(0.9, 3.6, 0.5), bolt: glow(1.6, 2.6, 5), healGlow: glow(1.2, 3.4, 1.2),
+    mossStone: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 3, color: 0x7a8a6a }),
   };
   return M;
 }
@@ -182,7 +186,37 @@ export function towerModel(kind, level, pid) {
     head.userData.spin = -1.5; head.userData.bob = head.position.y; g.add(head);
     teamRing(g, pid, 0.46, 0.13);
     gems(g, L, 0.5, 0.06);
+  } else if (kind === 'poison') {
+    const h = 0.9 + 0.22 * (L - 1);
+    g.add(mesh(roughen(lathe([[0.6, 0], [0.6, 0.08], [0.5, 0.16], [0.42, h * 0.5], [0.46, h], [0.52, h + 0.06], [0, h + 0.06]], 9), 0.03, 4), M.mossStone));
+    // Rohre mit grünem Schimmer
+    for (let i = 0; i < 3; i++) {
+      const a = i / 3 * Math.PI * 2 + 0.4, pipe = mesh(cyl(0.035, 0.035, h * 0.8, 6), M.bronze, Math.cos(a) * 0.47, h * 0.45, Math.sin(a) * 0.47);
+      g.add(pipe);
+      g.add(mesh(sphere(0.045, 6, 4), M.venomGlow, Math.cos(a) * 0.47, 0.1, Math.sin(a) * 0.47));
+    }
+    // Kessel auf Krallenfüßen
+    head.position.y = h + 0.08;
+    head.add(mesh(lathe([[0.0, 0], [0.28, 0.02], [0.36, 0.14], [0.36, 0.26], [0.3, 0.34], [0.32, 0.36], [0.28, 0.36], [0.27, 0.32]], 14), M.iron));
+    const brew = mesh(cyl(0.29, 0.29, 0.02, 14), M.venom, 0, 0.32); head.add(brew);
+    for (let i = 0; i < 2 + L; i++) { const a = i * 2.4, b = mesh(sphere(0.04 + (i % 3) * 0.015, 8, 6), M.venom, Math.cos(a) * 0.15, 0.35 + (i % 2) * 0.04, Math.sin(a) * 0.15); head.add(b); }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2, c = mesh(cone(0.04, 0.2, 5), M.bone, Math.cos(a) * 0.34, 0.42, Math.sin(a) * 0.34); c.rotation.set(Math.sin(a) * -0.5, 0, Math.cos(a) * 0.5); head.add(c); }
+    head.userData.spin = 0.4; g.add(head);
+    const pole = mesh(cyl(0.012, 0.012, 0.6, 4), M.woodDark, 0.5, h + 0.3, -0.2); g.add(pole);
+    const f = flag(pid, 0.3, 0.18); f.position.set(0.5, h + 0.5, -0.2); g.add(f); g.userData.cloths.push(f);
+    teamRing(g, pid, 0.56, 0.12);
+    gems(g, L, 0.6, 0.08);
   }
+  return g;
+}
+
+// Goldener Elite-Kranz um einen Turm oder ein Monster
+export function eliteHalo(r = 0.62, y = 0.05) {
+  initMaterials();
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.03, 6, 40), M.gold); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, st = mesh(new THREE.OctahedronGeometry(0.06), M.gem, Math.cos(a) * r, y + 0.06, Math.sin(a) * r); g.add(st); }
+  g.userData.spin = 0.6;
   return g;
 }
 
@@ -278,6 +312,47 @@ export function unitModel(kind, pid) {
     const club = mesh(roughen(lathe([[0.03, 0], [0.04, 0.3], [0.1, 0.5], [0.08, 0.6], [0, 0.62]], 8), 0.015, 2), M.woodDark, 0, -0.85, 0.05);
     club.rotation.x = Math.PI; A.arms[1].add(club);
     A.gait = 6; A.swing = 0.4; g.scale.setScalar(1.25);
+  } else if (kind === 'healer') {
+    for (const s of [-1, 1]) A.legs.push(limb(cyl(0.03, 0.028, 0.2, 5), M.leather, 0.2, s * 0.05, 0.2));
+    const torso = new THREE.Group(); torso.position.y = 0.16; body.add(torso);
+    torso.add(mesh(lathe([[0.17, 0], [0.15, 0.1], [0.11, 0.3], [0.08, 0.42], [0, 0.44]], 10), M.robeShaman));
+    torso.add(mesh(cyl(0.12, 0.12, 0.03, 10), M.bone, 0, 0.22, 0));
+    const head = new THREE.Group(); head.position.y = 0.5; torso.add(head);
+    head.add(mesh(sphere(0.09), M.skinGob));
+    const hood = mesh(sphere(0.12, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), M.robeShaman, 0, 0.01, -0.01); head.add(hood);
+    const mask = mesh(box(0.11, 0.13, 0.02), M.bone, 0, -0.01, 0.09); head.add(mask);
+    eyes(head, M.eyeG, 0.02, 0.1, 0.03, 0.016);
+    for (const s of [-1, 1]) { const h = mesh(cone(0.02, 0.16, 4), M.bone, s * 0.08, 0.14, -0.02); h.rotation.z = -s * 0.5; head.add(h); }
+    for (const s of [-1, 1]) A.arms.push(limb(cyl(0.025, 0.02, 0.22, 5), M.robeShaman, 0.22, s * 0.12, 0.38));
+    A.arms.forEach(a => torso.add(a));
+    const staff = new THREE.Group(); staff.position.set(0, -0.2, 0.06); A.arms[1].add(staff);
+    staff.add(mesh(cyl(0.012, 0.014, 0.7, 5), M.woodDark, 0, 0.15, 0));
+    staff.add(mesh(sphere(0.05, 10, 8), M.healGlow, 0, 0.52, 0));
+    for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2, c = mesh(cone(0.012, 0.09, 4), M.bone, Math.cos(a) * 0.05, 0.46, Math.sin(a) * 0.05); c.rotation.set(Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6); staff.add(c); }
+    A.gait = 9; A.swing = 0.4; g.scale.setScalar(1.1);
+  } else if (kind === 'ram') {
+    A.wheels = [];
+    const frame = new THREE.Group(); frame.position.y = 0.16; body.add(frame);
+    for (const s of [-1, 1]) frame.add(mesh(box(0.05, 0.05, 0.8), M.woodDark, s * 0.2, 0.05, 0));
+    for (const z of [-0.3, 0.3]) frame.add(mesh(box(0.45, 0.05, 0.05), M.woodDark, 0, 0.05, z));
+    for (const s of [-1, 1]) for (const z of [-0.28, 0.28]) {
+      const w = new THREE.Group(); w.position.set(s * 0.25, 0.0, z);
+      const wh = mesh(cyl(0.13, 0.13, 0.05, 12), M.wood); wh.rotation.z = Math.PI / 2; w.add(wh);
+      const hub = mesh(cyl(0.04, 0.04, 0.07, 8), M.iron); hub.rotation.z = Math.PI / 2; w.add(hub);
+      frame.add(w); A.wheels.push(w);
+    }
+    // Dach aus Planken
+    for (const s of [-1, 1]) { const p = mesh(box(0.04, 0.42, 0.04), M.woodDark, s * 0.2, 0.26, 0); frame.add(p); }
+    for (const s of [-1, 1]) { const r = mesh(box(0.32, 0.03, 0.86), M.wood, s * 0.13, 0.5, 0); r.rotation.z = s * -0.55; frame.add(r); }
+    frame.add(mesh(box(0.04, 0.04, 0.86), M.iron, 0, 0.58, 0));
+    // Rammbalken mit Eisenkopf, an Ketten
+    const log = new THREE.Group(); log.position.y = 0.26; frame.add(log); A.log = log;
+    const trunk = mesh(roughen(cyl(0.07, 0.08, 0.95, 8), 0.01, 7), M.woodDark); trunk.rotation.x = Math.PI / 2; log.add(trunk);
+    const tip = mesh(lathe([[0.0, 0], [0.1, 0], [0.11, 0.06], [0.08, 0.16], [0, 0.22]], 8), M.darkSteel, 0, 0, 0.48); tip.rotation.x = Math.PI / 2; log.add(tip);
+    for (const s of [-1, 1]) { const horn = mesh(cone(0.03, 0.14, 5), M.bone, s * 0.08, 0.06, 0.55); horn.rotation.set(0.6, 0, -s * 0.9); log.add(horn); }
+    eyes(log, M.eyeR, 0.04, 0.6, 0.04, 0.015);
+    for (const z of [-0.2, 0.2]) log.add(mesh(cyl(0.006, 0.006, 0.24, 3), M.iron, 0, 0.13, z));
+    A.gait = 5; A.swing = 0; g.scale.setScalar(1.15);
   }
   A.legs.forEach(l => body.add(l));
   // Teamschimmer am Boden
@@ -306,6 +381,7 @@ export function animateUnit(g, t, moving, slow) {
   if (A.legs[0]) { A.legs[0].rotation.x = s; A.legs[1].rotation.x = -s; }
   if (A.arms[0]) { A.arms[0].rotation.x = -s * 0.8; A.arms[1].rotation.x = s * 0.8 - 0.3; }
   A.body.position.y = moving ? Math.abs(Math.cos(ph)) * 0.03 : 0;
+  if (A.wheels) { for (const w of A.wheels) w.rotation.x = -ph; A.body.position.y = 0; A.log.position.z = Math.max(0, Math.sin(ph * 0.4)) * 0.1; }
   if (A.cape) A.cape.rotation.x = 0.25 + Math.sin(ph * 0.5) * 0.08;
 }
 
@@ -408,6 +484,11 @@ export function spellModel(id) {
   } else if (id === 'haste') {
     const s = new THREE.Shape(); s.moveTo(0.05, 0.6); s.lineTo(-0.28, 0.0); s.lineTo(-0.02, 0.02); s.lineTo(-0.12, -0.6); s.lineTo(0.3, 0.1); s.lineTo(0.04, 0.08); s.lineTo(0.2, 0.6);
     g.add(mesh(new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 }), glow(4, 3.2, 0.6)));
+  } else if (id === 'lightning') {
+    const s = new THREE.Shape(); s.moveTo(0.12, 0.65); s.lineTo(-0.2, 0.12); s.lineTo(0.02, 0.1); s.lineTo(-0.22, -0.32); s.lineTo(-0.02, -0.3); s.lineTo(-0.16, -0.7); s.lineTo(0.3, -0.12); s.lineTo(0.08, -0.12); s.lineTo(0.3, 0.3); s.lineTo(0.1, 0.3); s.lineTo(0.3, 0.65);
+    g.add(mesh(new THREE.ExtrudeGeometry(s, { depth: 0.06, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }), M.bolt));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.add(mesh(sphere(0.035, 6, 4), M.bolt, Math.cos(a) * 0.5, Math.sin(a) * 0.5, -0.1)); }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.012, 4, 40), M.bolt); ring.position.z = -0.1; g.add(ring);
   } else if (id === 'king') {
     g.add(mesh(cyl(0.42, 0.38, 0.22, 24, 1, true), M.gold));
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.add(mesh(cone(0.07, 0.3, 4), M.gold, Math.cos(a) * 0.4, 0.25, Math.sin(a) * 0.4)); g.add(mesh(sphere(0.04, 6, 4), M.gold, Math.cos(a) * 0.4, 0.42, Math.sin(a) * 0.4)); }

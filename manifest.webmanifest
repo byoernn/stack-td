@@ -1,0 +1,18 @@
+{
+  "name": "Stack & Siege",
+  "short_name": "Stack&Siege",
+  "description": "Dark-Fantasy-Tower-Defense-Kartenspiel: Türme bauen, Stack laden, Welle schicken.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0d0a10",
+  "theme_color": "#14121a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
