@@ -1,10 +1,22 @@
 # Stack & Siege
 
-Dark-Fantasy-Tower-Defense-Kartenspiel im Browser mit 3D-Diorama (Three.js). Kein Build-Schritt: reine HTML/CSS/JS-Module, läuft direkt auf GitHub Pages.
+**[▶ Jetzt im Browser spielen](https://byoernn.github.io/stack-td/)**: kostenlos, ohne Installation, auf Desktop und Handy.
 
-**Stil:** Miniatur-Diorama in der Dämmerung – prozedurale Stein-, Holz- und Ziegeltexturen, Fackellicht, Bloom, Nebel und Glut. Kartenbilder werden beim Start aus den 3D-Modellen gerendert. Sound (Atmosphäre, Kampftrommeln, Effekte) wird live mit Web Audio erzeugt – es gibt keine Bild- oder Audiodateien.
+[![Stack & Siege – Spielszene](docs/screenshot.jpg)](https://byoernn.github.io/stack-td/)
 
-## Regeln (Kurzfassung)
+Dark-Fantasy-Tower-Defense trifft Kartenspiel: Baue Türme auf Runensockeln, lade deinen Stack mit Monstern und Zaubern und schick die Welle gegen die feindliche Burg. Oder halte in der endlosen Belagerung so viele Wellen wie möglich.
+
+### Spielmodi
+
+- **Tutorial:** eine geführte erste Schlacht
+- **Feldzug:** Duell gegen die KI in vier Stufen (Knappe, Ritter, Kriegsherr, Albtraum); jeder Sieg schaltet die nächste frei
+- **Endlose Belagerung:** klassisches Tower Defense; Welle für Welle wird die Horde stärker, alle fünf Wellen kommt ein Kriegsherr
+
+### Technik
+
+3D-Diorama mit Three.js, kein Build-Schritt: reine HTML/CSS/JS-Module, läuft direkt auf GitHub Pages. Miniatur-Look in der Dämmerung mit prozeduralen Stein-, Holz- und Ziegeltexturen, Fackellicht, Bloom, Nebel und Glut. Kartenbilder werden beim Start aus den 3D-Modellen gerendert. Musik und Effekte entstehen live mit Web Audio; das Projekt enthält keine Bild- oder Audiodateien (außer den Screenshots hier).
+
+## Regeln des Feldzugs (Kurzfassung)
 
 - **Ziel:** Die gegnerische Burg (30 Leben) auf 0 bringen.
 - **Hand:** Start mit 5 Karten, pro Zug 1 Karte ziehen. Energie: 3, dann +1 pro Zug (max. 7).
@@ -15,6 +27,13 @@ Dark-Fantasy-Tower-Defense-Kartenspiel im Browser mit 3D-Diorama (Three.js). Kei
 - **Stack = Angriff und Verteidigung:** Feindliche Monster, die deine Burg erreichen, kämpfen zuerst gegen die oberste Monsterkarte deines Stacks. Verliert ein geladener Stack eine Karte, ist die Ladung gebrochen.
 - **Königskarte:** Liegt sie in einem voll geladenen Stack, feuert der Spezialangriff deines Königs (Aldric: Angriff ×2, Mira: alle Gegnertürme −1 Stufe, Vorn: +6 Skelette).
 - Ab Runde 25 verlieren beide Burgen jede Runde Leben (gegen endlose Partien).
+
+## Endlose Belagerung
+
+- Das ganze Feld gehört dir; die Horde marschiert von der oberen Festung zu deiner Burg (30 Leben).
+- Jede Runde: 2 Karten ziehen, Glut auffüllen (bis 9), bauen, dann **Welle rufen**. Oben siehst du, was als Nächstes kommt.
+- Monster im Stack bilden deine **Garnison** und blocken Feinde an der Burg. Zauber und die Königskarte wirken zu Beginn der Welle als Verteidigung (z. B. Eissturm verlangsamt die Horde, Kriegsschrei stärkt die Türme) und werden verbraucht.
+- Welle ohne Verluste gehalten = Bonuskarte. Rekorde werden je Feld im Browser gespeichert.
 
 ## Felder
 

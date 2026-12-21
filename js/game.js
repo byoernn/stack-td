@@ -1,5 +1,5 @@
 // Spiellogik ohne Grafik. Der Zustand G ist reines JSON (speicherbar).
-import { CARDS, KINGS, MAPS, DECK, RULES } from './data.js';
+import { CARDS, KINGS, MAPS, DECK, RULES, DIFFS, HORDE } from './data.js';
 
 const other = pid => (pid === 'p' ? 'e' : 'p');
 const rnd = n => Math.floor(Math.random() * n);
@@ -39,18 +39,24 @@ function mkPlayer(G, id, king) {
   return { id, king, hp: RULES.kingHp, energy: 0, turns: 0, deck, hand: [], stack: [], discard: [], charged: false };
 }
 
-export function newGame(mapId, kingId) {
-  const map = MAPS[mapId];
+// opts: { mode: 'duel' | 'endless', diff: Schlüssel aus DIFFS, rig: { p: [...], e: [...] } (feste erste Karten, z. B. Tutorial) }
+export function newGame(mapId, kingId, opts = {}) {
+  const map = MAPS[mapId], mode = opts.mode || 'duel', diff = opts.diff || 'ritter';
   const others = Object.keys(KINGS).filter(k => k !== kingId);
-  const G = { mapId, nextUid: 1, turn: 'p', phase: 'play', round: 1, winner: null, speed: 2, log: [], fx: [], wave: null, slots: [] };
+  const G = { mapId, mode, diff, nextUid: 1, turn: 'p', phase: 'play', round: 0, winner: null, speed: 2, log: [], fx: [], wave: null, slots: [], waveNo: 0, nextWave: null, tutorial: !!opts.tutorial };
   const last = map.rows.length - 1;
   map.rows.forEach((n, r) => {
     if (r === 0 || r === last) return;
-    for (let i = 0; i < n; i++) G.slots.push({ id: `s${r}_${i}`, r, x: i - (n - 1) / 2, z: r - 2.5, side: r < last / 2 ? 'e' : 'p', tower: null });
+    // Im Endlosmodus gehört das ganze Feld dir
+    for (let i = 0; i < n; i++) G.slots.push({ id: `s${r}_${i}`, r, x: i - (n - 1) / 2, z: r - 2.5, side: mode === 'endless' || r >= last / 2 ? 'p' : 'e', tower: null });
   });
   G.players = { p: mkPlayer(G, 'p', kingId), e: mkPlayer(G, 'e', others[rnd(others.length)]) };
+  if (mode === 'duel') G.players.e.hp = DIFFS[diff].kingHp;
+  if (mode === 'endless') G.players.p.hp = 30;
+  for (const pid of ['p', 'e']) if (opts.rig?.[pid]) { const P = G.players[pid]; for (const id of opts.rig[pid]) { const i = P.deck.indexOf(id); if (i >= 0) P.deck.splice(i, 1); } P.deck.unshift(...opts.rig[pid]); }
   for (const pid of ['p', 'e']) draw(G, pid, RULES.handStart);
-  log(G, `Kampf auf „${map.name}“: ${KINGS[kingId].name} gegen ${KINGS[G.players.e.king].name}.`);
+  if (mode === 'endless') log(G, `Endlose Belagerung auf „${map.name}“. Halte so viele Wellen wie möglich!`);
+  else log(G, `Kampf auf „${map.name}“: ${KINGS[kingId].name} gegen ${KINGS[G.players.e.king].name} (${DIFFS[diff].name}).`);
   startTurn(G, 'p');
   return G;
 }
@@ -71,12 +77,19 @@ function draw(G, pid, n = 1) {
 
 // ---------- Züge ----------
 export function startTurn(G, pid) {
-  const P = G.players[pid];
+  const P = G.players[pid], D = DIFFS[G.diff] || DIFFS.ritter;
   G.turn = pid;
   if (pid === 'p') G.round++;
   P.turns++;
-  P.energy = Math.min(RULES.energyBase + P.turns, RULES.energyCap);
-  draw(G, pid, 1);
+  if (G.mode === 'endless') {
+    P.energy = Math.min(RULES.energyBase + P.turns, 9);
+    draw(G, pid, P.turns === 1 ? 0 : 2);
+    G.nextWave = composeWave(G.waveNo + 1, MAPS[G.mapId].horde);
+    return;
+  }
+  const bonus = pid === 'e' ? D.energy : 0;
+  P.energy = Math.max(1, Math.min(RULES.energyBase + P.turns + bonus, RULES.energyCap + Math.max(0, bonus)));
+  draw(G, pid, pid === 'e' ? Math.floor(D.draw) + (Math.random() < D.draw % 1 ? 1 : 0) : 1);
   if (G.round > 24) {
     const dmg = Math.min(5, G.round - 24);
     P.hp = Math.max(0, P.hp - dmg);
@@ -90,6 +103,62 @@ export function startTurn(G, pid) {
       releaseStack(G, pid, true);
     } else P.charged = false;
   }
+}
+
+// ---------- Endlosmodus ----------
+export function composeWave(n, factor = 1) {
+  let budget = (2 + n * 1.5 + Math.max(0, n - 10) * 0.6) * factor;
+  const pool = HORDE.filter(h => h[1] <= n), kinds = [];
+  while (budget >= 1) {
+    const ok = pool.filter(h => h[2] <= budget);
+    if (!ok.length) break;
+    // spätere Wellen bevorzugen teurere Monster
+    const w = ok.map(h => 1 + h[2] * Math.min(1, n / 10));
+    let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0;
+    while (r > w[i]) r -= w[i++];
+    kinds.push(ok[i][0]); budget -= ok[i][2];
+  }
+  return { n, kinds, boss: n % 5 === 0, hpMul: 1 + 0.06 * (n - 1) + 0.003 * (n - 1) ** 2 };
+}
+
+function spawnHorde(G) {
+  const P = G.players.p, NW = G.nextWave || composeWave(G.waveNo + 1, MAPS[G.mapId].horde);
+  G.waveNo = NW.n;
+  const m = { hpMul: NW.hpMul, spd: 1, towerRate: 1, towerDmg: 1, burn: 0, hpCut: 1 };
+  // Zauber und Königskarte im Stack wirken jetzt als Verteidigung und werden verbraucht
+  const used = P.stack.filter(c => CARDS[c.id].type !== 'monster');
+  P.stack = P.stack.filter(c => CARDS[c.id].type === 'monster');
+  for (const c of used) {
+    if (c.id === 'rage') m.towerDmg *= 1.4;
+    if (c.id === 'haste') m.towerRate *= 1.35;
+    if (c.id === 'frost') m.spd *= 0.7;
+    if (c.id === 'fireball') m.burn += 5;
+    if (c.id === 'shield') { P.hp += 4; log(G, 'Schutzrune: Burg +4 Leben.'); }
+    if (c.id === 'king') {
+      const k = KINGS[P.king];
+      log(G, `${k.name}: ${k.special} zur Verteidigung!`, 'big');
+      fx(G, { t: 'royal', pid: 'p', king: P.king });
+      if (P.king === 'aldric') m.towerDmg *= 1.5;
+      if (P.king === 'mira') m.hpCut = 0.65;
+      if (P.king === 'vorn') for (let i = 0; i < 3 && P.stack.length < RULES.stackMax; i++) P.stack.push({ uid: G.nextUid++, id: 'skeleton', hp: 9, summoned: true });
+    }
+    P.discard.push(c.id);
+  }
+  if (used.length) log(G, `Verteidigungszauber: ${used.map(c => CARDS[c.id].name).join(', ')}.`);
+  const nLanes = lanes(G.mapId).length, gap = Math.max(0.28, 0.62 - NW.n * 0.012);
+  const units = [];
+  const add = (kind, hpMul, boss) => {
+    const d = CARDS[kind];
+    const hp = Math.max(1, Math.round(d.hp * hpMul * m.hpCut) - m.burn);
+    units.push({ uid: G.nextUid++, kind, lane: units.length % nLanes, d: 0, state: 'wait', spawn: units.length * gap, hp, maxHp: Math.max(hp, 1),
+      atk: d.atk + Math.floor(NW.n / 6) + (boss ? 6 : 0), spd: d.spd * m.spd * (boss ? 0.8 : 1), armor: (d.armor || 0) + (NW.n >= 12 ? 1 : 0) + (boss ? 2 : 0), fly: !!d.fly, slow: 0, x: 0, z: 0, boss: !!boss });
+  };
+  for (const k of NW.kinds) for (let i = 0; i < (CARDS[k].count || 1); i++) add(k, NW.hpMul);
+  if (NW.boss) add('troll', NW.hpMul * 3.2, true);
+  G.wave = { attacker: 'e', defender: 'p', units, t: 0, shots: [], towerRate: m.towerRate, towerDmg: m.towerDmg, full: NW.boss, royal: false, endsTurn: false, leaks: 0, horde: true };
+  G.phase = 'wave';
+  log(G, `Welle ${NW.n}${NW.boss ? ' – Kriegsherr der Horde!' : ''}: ${units.length} Monster.`, NW.boss ? 'big' : '');
+  fx(G, { t: 'release', pid: 'e', full: NW.boss });
 }
 
 export function canPlay(G, pid, uid, slotId) {
@@ -140,6 +209,7 @@ export function playCard(G, pid, uid, slotId) {
 
 export function release(G, pid) {
   if (G.phase !== 'play' || G.turn !== pid) return 'Nicht dein Zug.';
+  if (G.mode === 'endless') return 'Im Endlosmodus verteidigt dein Stack die Burg.';
   const P = G.players[pid];
   if (!P.stack.length) return 'Stack ist leer.';
   if (P.charged) return 'Stack ist schon voll geladen.';
@@ -152,6 +222,7 @@ export function release(G, pid) {
 
 export function endTurn(G, pid) {
   if (G.phase !== 'play' || G.turn !== pid) return 'Nicht dein Zug.';
+  if (G.mode === 'endless') { spawnHorde(G); return ''; }
   const P = G.players[pid];
   if (P.stack.length === RULES.stackMax && !P.charged) {
     P.charged = true;
@@ -249,7 +320,7 @@ export function step(G, dt) {
     t.cd = 1 / st.rate;
     t.ax = best.x; t.az = best.z;
     fx(G, { t: 'shot', kind: t.kind, x: s.x, z: s.z });
-    W.shots.push({ id: G.nextUid++, kind: t.kind, x: s.x, z: s.z, y: 0.9, target: best.uid, tx: best.x, tz: best.z, dmg: st.dmg, splash: st.splash || 0, slow: st.slow || 0, pierce: !!st.pierce });
+    W.shots.push({ id: G.nextUid++, kind: t.kind, x: s.x, z: s.z, y: 0.9, target: best.uid, tx: best.x, tz: best.z, dmg: st.dmg * (W.towerDmg || 1), splash: st.splash || 0, slow: st.slow || 0, pierce: !!st.pierce });
   }
   for (const sh of W.shots) {
     const u = W.units.find(u => u.uid === sh.target);
@@ -297,12 +368,13 @@ function arrive(G, u) {
     if (rD < rU) hp -= datk * rD, c.hp = 0;
     else { c.hp -= u.atk * rU; hp = 0; }
     if (c.hp <= 0) {
-      O.stack.splice(i, 1); O.discard.push(c.id);
+      O.stack.splice(i, 1); if (!c.summoned) O.discard.push(c.id);
       log(G, `${d.name} im Stack von ${O.id === 'p' ? 'dir' : 'Gegner'} fällt bei der Verteidigung.`);
       if (O.charged) { O.charged = false; log(G, `Ladung von ${O.id === 'p' ? 'dir' : 'Gegner'} gebrochen!`, 'big'); }
     }
   }
   if (hp > 0) {
+    W.leaks = (W.leaks || 0) + 1;
     O.hp = Math.max(0, O.hp - u.atk);
     fx(G, { t: 'kinghit', pid: O.id, dmg: u.atk });
     if (O.hp <= 0 && !G.winner) { G.winner = W.attacker; log(G, W.attacker === 'p' ? 'Sieg! Der gegnerische König ist gefallen.' : 'Niederlage. Dein König ist gefallen.', 'big'); }
@@ -317,6 +389,12 @@ function endWave(G) {
   for (const s of G.slots) if (s.tower) s.tower.cd = 0;
   if (G.winner) { G.phase = 'over'; return; }
   G.phase = 'play';
+  if (W.horde) {
+    if (!W.leaks) { log(G, `Welle ${G.waveNo} ohne Verluste gehalten! Bonuskarte.`, 'big'); draw(G, 'p', 1); }
+    else log(G, `Welle ${G.waveNo} überstanden.`, 'big');
+    startTurn(G, 'p');
+    return;
+  }
   if (W.endsTurn) endTurn(G, W.attacker);
 }
 
@@ -335,6 +413,10 @@ export function aiAction(G) {
   const monstersIn = st => st.filter(c => CARDS[c.id].type === 'monster').length;
   const threat = monstersIn(op.stack) >= 3 || op.charged;
   const myTowers = G.slots.filter(s => s.side === 'e' && s.tower).length;
+  const D = DIFFS[G.diff] || DIFFS.ritter;
+  if (D.lazy && Math.random() < D.lazy) return { type: 'end' };
+  // Starke Gegner kontern einen geladenen Stack mit einem eigenen Angriff
+  if (D.smart && op.charged && monstersIn(me.stack) >= 2 && !me.charged && me.stack.length < RULES.stackMax) return { type: 'release' };
   const mySlots = G.slots.filter(s => s.side === 'e').length;
   const towers = hand.filter(c => CARDS[c.id].type === 'tower').sort((a, b) => CARDS[b.id].cost - CARDS[a.id].cost);
   const placeTower = c => {

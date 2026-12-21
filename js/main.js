@@ -1,5 +1,5 @@
 // Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
-import { CARDS, KINGS, MAPS, RULES } from './data.js';
+import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER } from './data.js';
 import * as Game from './game.js';
 import { Scene3D, PORTRAIT_SPECS } from './scene.js';
 import { Sound } from './audio.js';
@@ -10,7 +10,7 @@ import { GLYPH, mapIcon } from './icons.js';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const scene = new Scene3D($('c'));
   const sound = new Sound();
-  let G = null, sel = null, choice = { map: 'kristall', king: 'aldric' }, aiTimer = 0, lastLog = 0, dirty = true, toastT = 0, lastKey = '';
+  let G = null, sel = null, choice = { map: 'kristall', king: 'aldric', mode: 'duel', diff: 'knappe' }, aiTimer = 0, lastLog = 0, dirty = true, toastT = 0, lastKey = '';
   let PORT = {};
   const img = id => (PORT[id] ? `<img src="${PORT[id]}" alt="">` : '');
 
@@ -31,18 +31,56 @@ import { GLYPH, mapIcon } from './icons.js';
   document.addEventListener('click', e => { if (e.target.closest('button')) sound.play('click'); });
 
   // ---------- Startbildschirm ----------
+  // Gespeicherter Fortschritt: höchste besiegte Stufe und Endlos-Rekorde je Feld
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem('stacksiege-' + k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('stacksiege-' + k, JSON.stringify(v)); } catch { /* egal */ } },
+  };
+  const progress = () => store.get('progress', -1);
+  const records = () => store.get('records', {});
+  { const p = progress(); choice.diff = DIFF_ORDER[Math.min(DIFF_ORDER.length - 1, p + 1)]; if (!store.get('tutorialDone', false)) choice.mode = 'tutorial'; }
+
+  const MODES_UI = {
+    duel: { name: 'Feldzug', icon: '⚔', desc: 'Duell gegen den feindlichen König. Jeder Sieg schaltet die nächste Stufe frei.' },
+    endless: { name: 'Endlose Belagerung', icon: '∞', desc: 'Welle für Welle stürmt die Horde. Baue das ganze Feld aus und halte durch.' },
+    tutorial: { name: 'Tutorial', icon: '?', desc: 'Eine geführte erste Schlacht, Schritt für Schritt erklärt.' },
+  };
   function renderChoices() {
+    $('modeChoice').innerHTML = Object.entries(MODES_UI).map(([id, m]) => `
+      <button class="choice ${choice.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${choice.mode === id}">
+        <div class="mi" aria-hidden="true">${m.icon}</div><div><b>${m.name}</b><span>${m.desc}</span></div></button>`).join('');
+    const won = progress();
+    $('diffChoice').innerHTML = DIFF_ORDER.map((id, i) => `
+      <button class="chip ${choice.diff === id ? 'on' : ''}" data-diff="${id}" aria-pressed="${choice.diff === id}"><b>${DIFFS[id].name}</b>${i <= won ? '<span class="won">besiegt</span>' : ''}<small>${DIFFS[id].desc}</small></button>`).join('');
+    const rec = records();
     $('mapChoice').innerHTML = Object.entries(MAPS).map(([id, m]) => `
       <button class="choice ${choice.map === id ? 'on' : ''}" data-map="${id}" aria-pressed="${choice.map === id}">
-        ${mapIcon(m.rows, m.lanes)}<div><b>${m.name}</b><em>${m.rows.join(' · ')}</em><br><span>${m.desc}</span></div></button>`).join('');
+        ${mapIcon(m.rows, m.lanes)}<div><b>${m.name}</b><em>${m.rows.join(' · ')}</em><br><span>${m.desc}${choice.mode === 'endless' ? ` Rekord: ${rec[id] ? 'Welle ' + rec[id] : '–'}` : ''}</span></div></button>`).join('');
     $('kingChoice').innerHTML = Object.entries(KINGS).map(([id, k]) => `
       <button class="choice ${choice.king === id ? 'on' : ''}" data-king="${id}" aria-pressed="${choice.king === id}">
-        <div class="kp">${img('k_' + id)}</div><div><b>${k.name}</b><em>${k.special}</em><br><span>${k.desc}</span></div></button>`).join('');
+        <div class="kp">${img('k_' + id)}</div><div><b>${k.name}</b><em>${k.special}</em><br><span>${choice.mode === 'endless' ? KING_DEF[id] : k.desc}</span></div></button>`).join('');
+    $('diffBox').hidden = choice.mode !== 'duel';
+    $('mapChoice').previousElementSibling.hidden = $('mapChoice').hidden = $('kingBox').hidden = choice.mode === 'tutorial';
+    $('startBtn').textContent = choice.mode === 'tutorial' ? 'Tutorial starten' : choice.mode === 'endless' ? 'Belagerung beginnen' : 'In die Schlacht';
   }
+  const KING_DEF = { aldric: 'Im Endlosmodus: Türme machen eine Welle lang 50 % mehr Schaden.', mira: 'Im Endlosmodus: Die nächste Welle verliert 35 % Leben.', vorn: 'Im Endlosmodus: 3 Skelette verstärken deine Garnison.' };
+  $('modeChoice').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { choice.mode = b.dataset.mode; renderChoices(); } });
+  $('diffChoice').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (b) { choice.diff = b.dataset.diff; renderChoices(); } });
   $('mapChoice').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (b) { choice.map = b.dataset.map; renderChoices(); scene.build({ mapId: choice.map, slots: [], fx: [] }); } });
   $('kingChoice').addEventListener('click', e => { const b = e.target.closest('[data-king]'); if (b) { choice.king = b.dataset.king; renderChoices(); } });
-  $('startBtn').onclick = () => start(Game.newGame(choice.map, choice.king));
-  $('againBtn').onclick = () => { $('over').classList.add('hidden'); $('start').classList.remove('hidden'); G = null; sound.setBattle(false); };
+  function newFromChoice() {
+    if (choice.mode === 'tutorial') return Game.newGame('kristall', 'aldric', { diff: 'knappe', tutorial: true, rig: { p: ['archer', 'goblin', 'orc', 'skeleton', 'rage', 'goblin', 'archer'], e: ['goblin', 'archer', 'goblin', 'bat', 'orc'] } });
+    return Game.newGame(choice.map, choice.king, { mode: choice.mode, diff: choice.diff });
+  }
+  $('startBtn').onclick = () => start(newFromChoice());
+  $('againBtn').onclick = () => { $('over').classList.add('hidden'); $('start').classList.remove('hidden'); G = null; coachStop(); sound.setBattle(false); renderChoices(); };
+  $('retryBtn').onclick = () => start(Game.newGame(G.mapId, G.players.p.king, { mode: G.mode, diff: G.diff }));
+  $('nextBtn').onclick = () => {
+    const i = DIFF_ORDER.indexOf(G.diff) + 1, maps = Object.keys(MAPS);
+    choice.diff = DIFF_ORDER[Math.min(i, DIFF_ORDER.length - 1)];
+    choice.map = maps[(maps.indexOf(G.mapId) + 1) % maps.length];
+    start(Game.newGame(choice.map, G.players.p.king, { mode: 'duel', diff: choice.diff }));
+  };
   $('rulesBtn').onclick = $('helpBtn').onclick = () => $('rules').classList.remove('hidden');
   $('rulesClose').onclick = () => $('rules').classList.add('hidden');
   $('logBtn').onclick = () => $('log').classList.toggle('on');
@@ -56,6 +94,7 @@ import { GLYPH, mapIcon } from './icons.js';
     $('over').classList.add('hidden');
     dirty = true;
     sound.play('turn');
+    if (G.tutorial) coachStart(); else coachStop();
   }
 
   // ---------- Karten ----------
@@ -90,25 +129,47 @@ import { GLYPH, mapIcon } from './icons.js';
   }
   function kingHtml(P, pid) {
     const k = KINGS[P.king];
-    const en = Array.from({ length: RULES.energyCap }, (_, i) => `<i class="${i < P.energy ? 'on' : ''}"></i>`).join('');
+    const en = Array.from({ length: G && G.mode === 'endless' ? 9 : RULES.energyCap }, (_, i) => `<i class="${i < P.energy ? 'on' : ''}"></i>`).join('');
     return `<div class="portrait">${img('k_' + P.king)}</div><div class="info">
       <div class="name">${k.name}</div><div class="vial"><i style="width:${P.hp / RULES.kingHp * 100}%"></i></div>
       <div class="meta"><span><b>${P.hp}</b> / ${RULES.kingHp}</span>${pid === 'p' ? `<span class="embers" title="Glut ${P.energy}">${en}</span>` : `<span>Hand <b>${P.hand.length}</b></span>`}<span>Deck <b>${P.deck.length}</b></span></div></div>`;
   }
 
+  function waveHtml() {
+    const NW = G.nextWave, n = G.phase === 'wave' ? G.waveNo : G.waveNo + 1;
+    const cnt = NW ? NW.kinds.reduce((a, k) => a + (CARDS[k].count || 1), 0) + (NW.boss ? 1 : 0) : 0;
+    const rec = records()[G.mapId];
+    return `<div class="num">${n}</div><div><div class="lbl">${G.phase === 'wave' ? 'Welle läuft' : 'Nächste Welle'}</div>
+      <div class="meta"><span><b>${cnt}</b> Monster</span><span>Leben <b>×${NW ? NW.hpMul.toFixed(2) : '1'}</b></span>${rec ? `<span>Rekord <b>${rec}</b></span>` : ''}</div></div>`;
+  }
+  function nextWaveHtml() {
+    const NW = G.nextWave; if (!NW) return '';
+    const groups = {};
+    for (const k of NW.kinds) groups[k] = (groups[k] || 0) + (CARDS[k].count || 1);
+    const items = Object.entries(groups).map(([k, n]) => `<div class="sock f monster" title="${esc(CARDS[k].name)}">${img(k)}<span class="cnt">${n}</span></div>`);
+    if (NW.boss) items.push(`<div class="sock f monster boss" title="Kriegsherr der Horde">${img('troll')}<span class="cnt">Boss</span></div>`);
+    return items.join('');
+  }
+
   function render() {
     if (!G) return;
     const p = G.players.p, e = G.players.e;
-    const key = JSON.stringify([G.turn, G.phase, G.round, G.speed, sel, G.log.length, Object.keys(PORT).length, G.wave && [G.wave.attacker, G.wave.full],
+    const key = JSON.stringify([G.turn, G.phase, G.round, G.waveNo, G.speed, sel, G.log.length, Object.keys(PORT).length, G.wave && [G.wave.attacker, G.wave.full],
       [p, e].map(P => [P.hp, P.energy, P.charged, P.deck.length, P.hand.map(c => c.uid), P.stack.map(c => c.id + c.hp)])]);
     dirty = false;
     if (key === lastKey) return;
     lastKey = key;
-    $('eKing').innerHTML = kingHtml(e, 'e');
+    const endless = G.mode === 'endless';
+    $('eKing').className = endless ? 'wavebox' : 'kingbox e';
+    $('eKing').innerHTML = endless ? waveHtml() : kingHtml(e, 'e');
+    document.querySelector('#top .stacklabel').textContent = endless ? 'Nächste Welle' : 'Feindlicher Stack';
+    $('release').hidden = endless;
+    $('end').textContent = endless ? 'Welle rufen' : 'Zug beenden';
     $('pKing').innerHTML = kingHtml(p, 'p');
-    $('eStack').innerHTML = stackHtml(e); $('eStack').classList.toggle('charged', e.charged);
+    $('eStack').innerHTML = endless ? nextWaveHtml() : stackHtml(e); $('eStack').classList.toggle('charged', e.charged);
     $('pStack').innerHTML = stackHtml(p); $('pStack').classList.toggle('charged', p.charged);
-    $('pStackInfo').innerHTML = p.charged ? '<span class="charged">· geladen, stürmt nächsten Zug</span>' : `· ${p.stack.length} / ${RULES.stackMax}${p.stack.length === RULES.stackMax ? ' · Zug beenden lädt ihn' : ''}`;
+    if (endless) $('pStackInfo').innerHTML = `· Garnison ${p.stack.length} / ${RULES.stackMax} · Zauber wirken beim Wellenstart`;
+    else $('pStackInfo').innerHTML = p.charged ? '<span class="charged">· geladen, stürmt nächsten Zug</span>' : `· ${p.stack.length} / ${RULES.stackMax}${p.stack.length === RULES.stackMax ? ' · Zug beenden lädt ihn' : ''}`;
     $('hand').innerHTML = p.hand.map((c, i) => cardHtml(c, p, i, p.hand.length)).join('');
     for (const el of $('hand').children) { const u = +el.dataset.uid; if (knownHand.size && !knownHand.has(u)) el.classList.add('new'); }
     knownHand = new Set(p.hand.map(c => c.uid));
@@ -118,7 +179,8 @@ import { GLYPH, mapIcon } from './icons.js';
     $('speed').textContent = `${G.speed}×`;
     const b = $('banner');
     b.className = '';
-    if (G.phase === 'wave') b.textContent = G.wave.attacker === 'p' ? (G.wave.full ? 'Deine volle Welle stürmt!' : 'Deine Welle marschiert') : (G.wave.full ? 'Volle Feindwelle!' : 'Feindwelle!');
+    if (endless) b.textContent = G.phase === 'wave' ? `Welle ${G.waveNo}${G.wave.full ? ' · Kriegsherr!' : ''}` : G.phase === 'over' ? '' : sel ? 'Wähle einen leuchtenden Sockel' : `Bauphase · Welle ${G.waveNo + 1} naht`;
+    else if (G.phase === 'wave') b.textContent = G.wave.attacker === 'p' ? (G.wave.full ? 'Deine volle Welle stürmt!' : 'Deine Welle marschiert') : (G.wave.full ? 'Volle Feindwelle!' : 'Feindwelle!');
     else if (G.phase === 'over') b.textContent = '';
     else if (G.turn === 'e') b.textContent = 'Der Feind plant …';
     else if (e.charged) { b.textContent = 'Feindlicher Stack geladen – wappne dich!'; b.className = 'warn'; }
@@ -170,6 +232,44 @@ import { GLYPH, mapIcon } from './icons.js';
     clearTimeout(revealT); revealT = setTimeout(() => { el.innerHTML = ''; }, 1700);
     sound.play('card', { type: d.type });
   }
+
+  // ---------- Tutorial ----------
+  const towersOf = pid => G.slots.filter(s => s.side === pid && s.tower).length;
+  const selId = () => G.players.p.hand.find(c => c.uid === sel)?.id;
+  const TUT = [
+    { text: 'Willkommen, Feldherr! Dein Ziel: Bring die feindliche Burg oben auf dem Feld zu Fall. Ich zeige dir die ersten Züge.', next: true },
+    { text: 'Unten liegt deine Hand. Jede Karte kostet Glut – das sind die orangen Steine neben deinem König. Wähle zuerst den <b>Bogenturm</b>.', target: '#hand', until: () => selId() === 'archer' || towersOf('p') > 0 },
+    { text: 'Jetzt leuchten deine freien Sockel. Klicke auf einen Sockel direkt am Weg – dort trifft der Turm am meisten.', until: () => towersOf('p') > 0, back: () => selId() !== 'archer' },
+    { text: 'Der Turm steht. Monster und Zauber legst du in deinen <b>Stack</b>. Spiele den <b>Goblin</b>.', target: '#hand', until: () => G.players.p.stack.length > 0 },
+    { text: 'Dein Stack ist Angriff <b>und</b> Verteidigung: Erreichen feindliche Monster deine Burg, kämpfen zuerst die Monster in deinem Stack. Beende jetzt deinen Zug.', target: '#end', until: () => G.turn === 'e' },
+    { text: 'Der Feind ist am Zug. Seine Karten werden oben kurz eingeblendet – so siehst du, was er plant.', until: () => G.turn === 'p' && G.phase === 'play' },
+    { text: 'Neuer Zug, mehr Glut. Lege den <b>Ork-Krieger</b> und die <b>Skelettschar</b> in deinen Stack.', target: '#hand', until: () => G.players.p.stack.length >= 3 || G.players.p.energy < 2 },
+    { text: '<b>Stack auslösen</b> schickt die Welle sofort los, aber ohne Bonus. Beendest du einen Zug mit 7 Karten, ist der Stack geladen und stürmt mit +50 % – der Gegner bekommt aber einen Zug Vorwarnung. Löse jetzt aus!', target: '#release', until: () => G.phase === 'wave' && G.wave.attacker === 'p' },
+    { text: 'Deine Monster marschieren! Feindliche Türme schießen auf sie, was durchkommt, trifft die Burg. Die Zahlen zeigen den Schaden.', until: () => G.phase !== 'wave' },
+    { text: 'Noch zwei Tipps: Fahr über einen Turm, um Reichweite und Schaden zu sehen. Und liegt deine <b>Königskarte</b> in einem voll geladenen Stack, entfesselt dein König seinen Spezialangriff. Jetzt gehört die Schlacht dir!', next: true },
+  ];
+  let coachI = -1, coachEl = null;
+  function coachShow() {
+    if (coachEl) coachEl.classList.remove('coach-target');
+    const st = TUT[coachI];
+    if (!st) return coachStop();
+    $('coach').hidden = false;
+    $('coachText').innerHTML = st.text;
+    $('coachNext').hidden = !st.next;
+    $('coachNext').textContent = coachI === TUT.length - 1 ? 'Los geht’s' : 'Weiter';
+    coachEl = st.target ? document.querySelector(st.target) : null;
+    if (coachEl) coachEl.classList.add('coach-target');
+  }
+  function coachStart() { coachI = 0; coachShow(); }
+  function coachStop() { coachI = -1; $('coach').hidden = true; if (coachEl) coachEl.classList.remove('coach-target'); coachEl = null; }
+  function coachTick() {
+    const st = TUT[coachI];
+    if (!st || st.next || !G) return;
+    if (st.until()) { coachI++; coachShow(); sound.play('turn'); }
+    else if (st.back?.()) { coachI--; coachShow(); }
+  }
+  $('coachNext').onclick = () => { coachI++; if (coachI >= TUT.length) { store.set('tutorialDone', true); coachStop(); } else coachShow(); };
+  $('coachSkip').onclick = () => { store.set('tutorialDone', true); coachStop(); };
 
   // ---------- Eingaben ----------
   function deselect() { sel = null; scene.highlight([]); if (G) scene.showRange(G, null); dirty = true; }
@@ -247,6 +347,7 @@ import { GLYPH, mapIcon } from './icons.js';
   }
 
   // ---------- Zustand über Neuladen hinweg ----------
+  window.__stackSiege = { scene, get G() { return G; } };
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => (G ? { G: { ...G, fx: [] } } : {}));
   function boot(data) {
@@ -279,12 +380,34 @@ import { GLYPH, mapIcon } from './icons.js';
         wasPhase = G.phase; wasTurn = G.turn; dirty = true;
       }
       checkLogToasts();
+      if (coachI >= 0) coachTick();
       if (G.phase === 'over' && !G.shownOver) {
         G.shownOver = true;
         const won = G.winner === 'p';
+        const foe = KINGS[G.players.e.king].name;
+        let title, text, next = false;
+        if (G.mode === 'endless') {
+          const rec = records(), best = rec[G.mapId] || 0, survived = Math.max(0, G.waveNo - 1);
+          if (survived > best) { rec[G.mapId] = survived; store.set('records', rec); }
+          title = 'Die Burg ist gefallen';
+          text = `Du hast ${survived} ${survived === 1 ? 'Welle' : 'Wellen'} gehalten. ${survived > best ? 'Neuer Rekord!' : `Rekord auf diesem Feld: ${best}.`}`;
+        } else if (won) {
+          const i = DIFF_ORDER.indexOf(G.diff);
+          if (!G.tutorial && i > progress()) store.set('progress', i);
+          if (G.tutorial) store.set('tutorialDone', true);
+          next = !G.tutorial && i < DIFF_ORDER.length - 1;
+          title = 'Sieg!';
+          text = G.tutorial ? 'Du hast deine erste Schlacht gewonnen. Jetzt wartet der Feldzug.' : `Die Burg von ${foe} liegt in Trümmern – nach ${G.round} Runden auf Stufe ${DIFFS[G.diff].name}.${next ? ` Als Nächstes: ${DIFFS[DIFF_ORDER[i + 1]].name}.` : ' Du hast den Feldzug gemeistert!'}`;
+        } else {
+          title = 'Gefallen';
+          text = `${foe} hat deine Burg erobert. Sammle dein Heer und versuch es erneut.`;
+        }
         sound.play(won ? 'win' : 'lose');
-        $('overTitle').textContent = won ? 'Sieg!' : 'Gefallen';
-        $('overText').textContent = won ? `Die Burg von ${KINGS[G.players.e.king].name} liegt in Trümmern – nach ${G.round} Runden.` : `${KINGS[G.players.e.king].name} hat deine Burg erobert. Sammle dein Heer und versuch es erneut.`;
+        coachStop();
+        $('overTitle').textContent = title; $('overText').textContent = text;
+        $('nextBtn').hidden = !next;
+        if (next) $('nextBtn').textContent = `Nächste Stufe: ${DIFFS[DIFF_ORDER[DIFF_ORDER.indexOf(G.diff) + 1]].name}`;
+        $('retryBtn').hidden = !!G.tutorial;
         setTimeout(() => $('over').classList.remove('hidden'), 1400);
       }
       if (dirty) render();

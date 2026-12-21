@@ -26,6 +26,7 @@
   <div id="toast" aria-live="polite"></div>
   <div id="tip" role="tooltip"></div>
   <div id="reveal" aria-live="polite"></div>
+  <div id="coach" role="dialog" aria-live="polite" hidden><p id="coachText"></p><div class="coachrow"><button id="coachNext" class="primary">Weiter</button><button id="coachSkip">Tutorial beenden</button></div></div>
   <aside id="log" class="hud" aria-label="Chronik"></aside>
 
   <div id="menu" class="hud">
@@ -52,10 +53,13 @@
     <div class="panel">
       <h1>Stack &amp; Siege</h1>
       <p class="lead">Errichte Türme auf den Runensockeln, lade deinen Stack mit Monstern und Zaubern und schick die Welle gegen die feindliche Burg. Sind alle sieben Plätze voll, schlägt sie mit voller Wucht zu.</p>
+      <h2>Spielmodus</h2>
+      <div class="choices modes" id="modeChoice"></div>
+      <div id="diffBox"><h2>Schwierigkeit</h2><div class="chips" id="diffChoice"></div></div>
       <h2>Schlachtfeld</h2>
       <div class="choices" id="mapChoice"></div>
-      <h2>Dein König</h2>
-      <div class="choices" id="kingChoice"></div>
+      <div id="kingBox"><h2>Dein König</h2>
+      <div class="choices" id="kingChoice"></div></div>
       <div class="startrow"><button id="startBtn" class="primary big">In die Schlacht</button><button id="rulesBtn">Regeln</button></div>
       <p class="loading" id="loading">Schmiede Kartenbilder …</p>
     </div>
@@ -83,7 +87,7 @@
     <div class="panel center">
       <h1 id="overTitle"></h1>
       <p id="overText" class="lead"></p>
-      <div class="startrow"><button id="againBtn" class="primary big">Neue Schlacht</button></div>
+      <div class="startrow"><button id="nextBtn" class="primary big" hidden>Nächste Stufe</button><button id="againBtn" class="primary big">Neue Schlacht</button><button id="retryBtn">Nochmal</button></div>
     </div>
   </section>
 </div>

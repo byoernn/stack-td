@@ -57,17 +57,29 @@ const twinL = [[0, -2.5], [-0.6, -2.1], [-1.25, -1.5], [-1.25, 1.5], [-0.6, 2.1]
 export const MAPS = {
   kristall: {
     name: 'Kristall', rows: [1, 3, 5, 5, 3, 1],
-    desc: 'Ein langer Schlangenpfad. Gut für Verteidiger.',
+    desc: 'Ein langer Schlangenpfad. Gut für Verteidiger.', horde: 1,
     lanes: [[[0, -2.5], [0, -2], [1.5, -2], [1.5, -1], [-1.5, -1], [-1.5, 0], [1.5, 0], [1.5, 1], [-1.5, 1], [-1.5, 2], [0, 2], [0, 2.5]]],
   },
   zwilling: {
     name: 'Zwillingspfad', rows: [1, 2, 1, 1, 2, 1],
-    desc: 'Schmales Feld, zwei Wege. Nur 3 Turmplätze je Seite.',
+    desc: 'Schmales Feld, zwei Wege. Nur 3 Turmplätze je Seite.', horde: 0.55,
     lanes: [twinL, mirror(twinL)],
   },
   flanke: {
     name: 'Doppelflanke', rows: [1, 3, 5, 5, 3, 1],
-    desc: 'Zwei kurze Außenwege. Angreifer sind schnell am König.',
+    desc: 'Zwei kurze Außenwege. Angreifer sind schnell am König.', horde: 0.6,
     lanes: [flankL, mirror(flankL)],
   },
 };
+
+// Schwierigkeitsgrade der KI (Feldzug: in dieser Reihenfolge)
+export const DIFFS = {
+  knappe:     { name: 'Knappe',     desc: 'Der Feind zögert und hat weniger Glut.', energy: -1, kingHp: 24, draw: 1, lazy: 0.35, smart: false },
+  ritter:     { name: 'Ritter',     desc: 'Ein ebenbürtiger Gegner.',               energy: 0,  kingHp: 30, draw: 1, lazy: 0.08, smart: false },
+  kriegsherr: { name: 'Kriegsherr', desc: '+1 Glut, stärkere Burg, kontert.',        energy: 1,  kingHp: 36, draw: 1.25, lazy: 0,    smart: true },
+  albtraum:   { name: 'Albtraum',   desc: '+2 Glut, Burg mit 44 Leben, kontert.',     energy: 2,  kingHp: 44, draw: 1.6, lazy: 0,    smart: true },
+};
+export const DIFF_ORDER = ['knappe', 'ritter', 'kriegsherr', 'albtraum'];
+
+// Endlosmodus: Monster, ab welcher Welle sie kommen, und ihr Wellenpreis
+export const HORDE = [['goblin', 1, 1], ['orc', 2, 2], ['bat', 3, 1], ['skeleton', 4, 2], ['knight', 6, 3], ['troll', 8, 4]];
