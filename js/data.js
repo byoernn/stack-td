@@ -1,6 +1,8 @@
 // Spieldaten: Karten, Könige, Karten-Layouts (Maps) und Regeln.
 // Koordinaten der Maps sind in Rastereinheiten: Reihe r liegt bei z = r - 2.5,
 // Reihe 0 = gegnerischer König (oben), Reihe 5 = eigener König (unten).
+// Texte stehen auf Deutsch in t(); die Übersetzungen liegen in js/lang/.
+import { t } from './i18n.js';
 
 export const RULES = {
   stackMax: 7,
@@ -16,29 +18,29 @@ export const RULES = {
 
 export const CARDS = {
   // Monster – gehen in den Stack, greifen an und verteidigen
-  goblin:   { name: 'Goblin',          type: 'monster', cost: 1, hp: 6,  atk: 2, spd: 1.5, desc: 'Schnell und billig.' },
-  bat:      { name: 'Fledermaus',      type: 'monster', cost: 1, hp: 4,  atk: 2, spd: 1.8, fly: true, desc: 'Fliegt: Kanonen treffen sie nicht.' },
-  skeleton: { name: 'Skelettschar',    type: 'monster', cost: 2, hp: 3,  atk: 1, spd: 1.3, count: 3, desc: 'Drei Skelette auf einmal.' },
-  orc:      { name: 'Ork-Krieger',     type: 'monster', cost: 2, hp: 13, atk: 3, spd: 1.1, desc: 'Solider Kämpfer.' },
-  knight:   { name: 'Schwarzer Ritter',type: 'monster', cost: 3, hp: 14, atk: 3, spd: 1.0, armor: 1, desc: 'Rüstung: −1 Schaden pro Treffer.' },
-  troll:    { name: 'Höhlentroll',     type: 'monster', cost: 4, hp: 28, atk: 5, spd: 0.8, desc: 'Langsam, aber zäh.' },
-  healer:   { name: 'Schamanin',       type: 'monster', cost: 2, hp: 8,  atk: 1, spd: 1.1, heal: 1.6, desc: 'Heilt Monster in der Nähe.' },
-  ram:      { name: 'Rammbock',        type: 'monster', cost: 3, hp: 18, atk: 8, spd: 0.6, armor: 2, desc: 'Langsam, gepanzert, schwerer Schlag gegen die Burg.' },
+  goblin:   { name: t('Goblin'),          type: 'monster', cost: 1, hp: 6,  atk: 2, spd: 1.5, desc: t('Schnell und billig.') },
+  bat:      { name: t('Fledermaus'),      type: 'monster', cost: 1, hp: 4,  atk: 2, spd: 1.8, fly: true, desc: t('Fliegt: Kanonen treffen sie nicht.') },
+  skeleton: { name: t('Skelettschar'),    type: 'monster', cost: 2, hp: 3,  atk: 1, spd: 1.3, count: 3, desc: t('Drei Skelette auf einmal.') },
+  orc:      { name: t('Ork-Krieger'),     type: 'monster', cost: 2, hp: 13, atk: 3, spd: 1.1, desc: t('Solider Kämpfer.') },
+  knight:   { name: t('Schwarzer Ritter'),type: 'monster', cost: 3, hp: 14, atk: 3, spd: 1.0, armor: 1, desc: t('Rüstung: −1 Schaden pro Treffer.') },
+  troll:    { name: t('Höhlentroll'),     type: 'monster', cost: 4, hp: 28, atk: 5, spd: 0.8, desc: t('Langsam, aber zäh.') },
+  healer:   { name: t('Schamanin'),       type: 'monster', cost: 2, hp: 8,  atk: 1, spd: 1.1, heal: 1.6, desc: t('Heilt Monster in der Nähe.') },
+  ram:      { name: t('Rammbock'),        type: 'monster', cost: 3, hp: 18, atk: 8, spd: 0.6, armor: 2, desc: t('Langsam, gepanzert, schwerer Schlag gegen die Burg.') },
   // Zauber – gehen in den Stack und wirken beim Auslösen auf die Welle
-  fireball: { name: 'Feuerball',   type: 'spell', cost: 2, desc: 'Stärkster Gegnerturm verliert 1 Stufe.' },
-  frost:    { name: 'Eissturm',    type: 'spell', cost: 2, desc: 'Gegnertürme feuern halb so schnell.' },
-  rage:     { name: 'Kriegsschrei',type: 'spell', cost: 1, desc: 'Alle Monster der Welle: +2 Angriff.' },
-  shield:   { name: 'Schutzrune',  type: 'spell', cost: 2, desc: 'Alle Monster der Welle: +40 % Leben, +1 Rüstung.' },
-  haste:    { name: 'Eile',        type: 'spell', cost: 1, desc: 'Die Welle läuft 35 % schneller.' },
-  lightning:{ name: 'Kettenblitz', type: 'spell', cost: 2, desc: 'Gegnertürme sind zu Wellenbeginn 3,5 s gelähmt.' },
+  fireball: { name: t('Feuerball'),   type: 'spell', cost: 2, desc: t('Stärkster Gegnerturm verliert 1 Stufe.') },
+  frost:    { name: t('Eissturm'),    type: 'spell', cost: 2, desc: t('Gegnertürme feuern halb so schnell.') },
+  rage:     { name: t('Kriegsschrei'),type: 'spell', cost: 1, desc: t('Alle Monster der Welle: +2 Angriff.') },
+  shield:   { name: t('Schutzrune'),  type: 'spell', cost: 2, desc: t('Alle Monster der Welle: +40 % Leben, +1 Rüstung.') },
+  haste:    { name: t('Eile'),        type: 'spell', cost: 1, desc: t('Die Welle läuft 35 % schneller.') },
+  lightning:{ name: t('Kettenblitz'), type: 'spell', cost: 2, desc: t('Gegnertürme sind zu Wellenbeginn 3,5 s gelähmt.') },
   // Türme – kommen aufs Feld; gleicher Turm auf gleichen Platz = Stufe +1
-  archer:     { name: 'Bogenturm',   type: 'tower', cost: 2, dmg: 2, rate: 1.25, range: 1.6,  air: true,  desc: 'Trifft Boden und Luft.' },
-  cannon:     { name: 'Kanonenturm', type: 'tower', cost: 3, dmg: 4, rate: 0.55, range: 1.45, air: false, splash: 0.6, desc: 'Flächenschaden, nur Bodenziele.' },
-  frosttower: { name: 'Frostturm',   type: 'tower', cost: 2, dmg: 1, rate: 1.0,  range: 1.35, air: true,  slow: 1.5, desc: 'Verlangsamt Ziele um 45 %.' },
-  mage:       { name: 'Magierturm',  type: 'tower', cost: 3, dmg: 4, rate: 0.7,  range: 1.5,  air: true,  pierce: true, desc: 'Ignoriert Rüstung.' },
-  poison:     { name: 'Giftturm',    type: 'tower', cost: 2, dmg: 1, rate: 0.9,  range: 1.4,  air: true,  poison: 1.2, desc: 'Vergiftet: Schaden über 3 s, ignoriert Rüstung.' },
+  archer:     { name: t('Bogenturm'),   type: 'tower', cost: 2, dmg: 2, rate: 1.25, range: 1.6,  air: true,  desc: t('Trifft Boden und Luft.') },
+  cannon:     { name: t('Kanonenturm'), type: 'tower', cost: 3, dmg: 4, rate: 0.55, range: 1.45, air: false, splash: 0.6, desc: t('Flächenschaden, nur Bodenziele.') },
+  frosttower: { name: t('Frostturm'),   type: 'tower', cost: 2, dmg: 1, rate: 1.0,  range: 1.35, air: true,  slow: 1.5, desc: t('Verlangsamt Ziele um 45 %.') },
+  mage:       { name: t('Magierturm'),  type: 'tower', cost: 3, dmg: 4, rate: 0.7,  range: 1.5,  air: true,  pierce: true, desc: t('Ignoriert Rüstung.') },
+  poison:     { name: t('Giftturm'),    type: 'tower', cost: 2, dmg: 1, rate: 0.9,  range: 1.4,  air: true,  poison: 1.2, desc: t('Vergiftet: Schaden über 3 s, ignoriert Rüstung.') },
   // Königskarte – nötig für den Spezialangriff
-  king: { name: 'Königskarte', type: 'king', cost: 3, desc: 'Im vollen Stack: Spezialangriff deines Königs.' },
+  king: { name: t('Königskarte'), type: 'king', cost: 3, desc: t('Im vollen Stack: Spezialangriff deines Königs.') },
 };
 
 // ---------- Sterne (Seltenheit) ----------
@@ -50,12 +52,12 @@ export let STAR_CURVE = [1, 1.8, 3, 6.5, 15];
 export const MAX_STAR = 5, FUSE = 5;
 export const STAR_COST = [0, 1, 1, 2, 3];          // Glut-Aufschlag je Stern
 export const STAR_KEY = ['common', 'rare', 'unique', 'mythic', 'legend'];
-export const STAR_NAME = ['Gewöhnlich', 'Selten', 'Einzigartig', 'Mythisch', 'Legendär'];
+export const STAR_NAME = [t('Gewöhnlich'), t('Selten'), t('Einzigartig'), t('Mythisch'), t('Legendär')];
 // Legendäre Karten tragen einen eigenen Namen
 const LEGEND_NAMES = {
-  goblin: 'Goblin-Häuptling', bat: 'Vampirfürst', skeleton: 'Knochenlegion', orc: 'Ork-Kriegsherr', knight: 'Todesritter',
-  troll: 'Bergtroll', healer: 'Hohepriesterin', ram: 'Belagerungsturm',
-  archer: 'Adlerhorst', cannon: 'Donnerbastion', frosttower: 'Eiszitadelle', mage: 'Arkanspitze', poison: 'Pestschlund',
+  goblin: t('Goblin-Häuptling'), bat: t('Vampirfürst'), skeleton: t('Knochenlegion'), orc: t('Ork-Kriegsherr'), knight: t('Todesritter'),
+  troll: t('Bergtroll'), healer: t('Hohepriesterin'), ram: t('Belagerungsturm'),
+  archer: t('Adlerhorst'), cannon: t('Donnerbastion'), frosttower: t('Eiszitadelle'), mage: t('Arkanspitze'), poison: t('Pestschlund'),
 };
 export const STARABLE = Object.keys(LEGEND_NAMES);
 export const starId = (base, star) => (star > 1 ? `${base}_s${star}` : base);
@@ -79,7 +81,7 @@ export function setStarCurve(curve) {
 setStarCurve(STAR_CURVE);
 
 // Reserve: fehlen Karten im Deck, füllen Rekruten auf (unbegrenzt, nicht im Booster)
-CARDS.recruit = { name: 'Rekrut', type: 'monster', cost: 1, hp: 5, atk: 1, spd: 1.2, desc: 'Reserve: füllt dein Deck auf, wenn Karten fehlen.' };
+CARDS.recruit = { name: t('Rekrut'), type: 'monster', cost: 1, hp: 5, atk: 1, spd: 1.2, desc: t('Reserve: füllt dein Deck auf, wenn Karten fehlen.') };
 
 // Wirtschaft: Gold, Booster, Belohnungen
 export const ECON = {
@@ -90,9 +92,9 @@ export const ECON = {
 };
 
 export const KINGS = {
-  aldric: { name: 'König Aldric',    special: 'Schlachtruf', desc: 'Angriff aller Monster der Welle ×2.' },
-  mira:   { name: 'Königin Mira',    special: 'Sternenfall', desc: 'Alle gegnerischen Türme verlieren 1 Stufe.' },
-  vorn:   { name: 'Nekrokönig Vorn', special: 'Totenheer',   desc: '6 zusätzliche Skelette marschieren mit.' },
+  aldric: { name: t('König Aldric'),    special: t('Schlachtruf'), desc: t('Angriff aller Monster der Welle ×2.') },
+  mira:   { name: t('Königin Mira'),    special: t('Sternenfall'), desc: t('Alle gegnerischen Türme verlieren 1 Stufe.') },
+  vorn:   { name: t('Nekrokönig Vorn'), special: t('Totenheer'),   desc: t('6 zusätzliche Skelette marschieren mit.') },
 };
 
 export const DECK = [
@@ -108,28 +110,28 @@ const twinL = [[0, -2.5], [-0.6, -2.1], [-1.25, -1.5], [-1.25, 1.5], [-0.6, 2.1]
 
 export const MAPS = {
   kristall: {
-    name: 'Kristall', rows: [1, 3, 5, 5, 3, 1],
-    desc: 'Ein langer Schlangenpfad. Gut für Verteidiger.', horde: 1,
+    name: t('Kristall'), rows: [1, 3, 5, 5, 3, 1],
+    desc: t('Ein langer Schlangenpfad. Gut für Verteidiger.'), horde: 1,
     lanes: [[[0, -2.5], [0, -2], [1.5, -2], [1.5, -1], [-1.5, -1], [-1.5, 0], [1.5, 0], [1.5, 1], [-1.5, 1], [-1.5, 2], [0, 2], [0, 2.5]]],
   },
   zwilling: {
-    name: 'Zwillingspfad', rows: [1, 2, 1, 1, 2, 1],
-    desc: 'Schmales Feld, zwei Wege. Nur 3 Turmplätze je Seite.', horde: 0.55,
+    name: t('Zwillingspfad'), rows: [1, 2, 1, 1, 2, 1],
+    desc: t('Schmales Feld, zwei Wege. Nur 3 Turmplätze je Seite.'), horde: 0.55,
     lanes: [twinL, mirror(twinL)],
   },
   flanke: {
-    name: 'Doppelflanke', rows: [1, 3, 5, 5, 3, 1],
-    desc: 'Zwei kurze Außenwege. Angreifer sind schnell am König.', horde: 0.6,
+    name: t('Doppelflanke'), rows: [1, 3, 5, 5, 3, 1],
+    desc: t('Zwei kurze Außenwege. Angreifer sind schnell am König.'), horde: 0.6,
     lanes: [flankL, mirror(flankL)],
   },
 };
 
 // Schwierigkeitsgrade der KI (Feldzug: in dieser Reihenfolge)
 export const DIFFS = {
-  knappe:     { name: 'Knappe',     desc: 'Der Feind zögert und hat weniger Glut.', energy: -1, kingHp: 24, draw: 1, lazy: 0.35, smart: false },
-  ritter:     { name: 'Ritter',     desc: 'Ein ebenbürtiger Gegner.',               energy: 0,  kingHp: 30, draw: 1, lazy: 0.08, smart: false },
-  kriegsherr: { name: 'Kriegsherr', desc: '+1 Glut, stärkere Burg, kontert.',        energy: 1,  kingHp: 36, draw: 1.25, lazy: 0,    smart: true },
-  albtraum:   { name: 'Albtraum',   desc: '+2 Glut, Burg mit 44 Leben, kontert.',     energy: 2,  kingHp: 44, draw: 1.6, lazy: 0,    smart: true },
+  knappe:     { name: t('Knappe'),     desc: t('Der Feind zögert und hat weniger Glut.'), energy: -1, kingHp: 24, draw: 1, lazy: 0.35, smart: false },
+  ritter:     { name: t('Ritter'),     desc: t('Ein ebenbürtiger Gegner.'),               energy: 0,  kingHp: 30, draw: 1, lazy: 0.08, smart: false },
+  kriegsherr: { name: t('Kriegsherr'), desc: t('+1 Glut, stärkere Burg, kontert.'),        energy: 1,  kingHp: 36, draw: 1.25, lazy: 0,    smart: true },
+  albtraum:   { name: t('Albtraum'),   desc: t('+2 Glut, Burg mit 44 Leben, kontert.'),     energy: 2,  kingHp: 44, draw: 1.6, lazy: 0,    smart: true },
 };
 export const DIFF_ORDER = ['knappe', 'ritter', 'kriegsherr', 'albtraum'];
 

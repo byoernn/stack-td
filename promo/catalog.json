@@ -1,0 +1,20 @@
+{
+  "id": "stack-td",
+  "url": "https://byoernn.github.io/stack-td/",
+  "title": { "de": "Stack & Siege", "en": "Stack & Siege" },
+  "description": {
+    "de": "Dark-Fantasy-Tower-Defense mit Karten: Baue Türme, lade Monster und Zauber in deinen Stack und schick die Welle gegen die feindliche Burg. Story mit 8 Kapiteln, Feldzug gegen die KI in vier Stufen, Endlose Belagerung, Booster für erspieltes Gold und eine Schmiede für Karten mit bis zu fünf Sternen.",
+    "en": "Dark fantasy tower defense with cards: build towers, load monsters and spells into your stack and send the wave against the enemy castle. 8-chapter story, a campaign against the AI on four levels, an endless siege, boosters for earned gold and a forge for cards with up to five stars."
+  },
+  "tags": {
+    "de": ["Tower Defense", "Kartenspiel", "Strategie", "Fantasy", "Offline"],
+    "en": ["Tower defense", "Card game", "Strategy", "Fantasy", "Offline"]
+  },
+  "languages": ["de", "en"],
+  "orientation": "any",
+  "offline": true,
+  "ads": false,
+  "purchases": false,
+  "tracking": false,
+  "progressFile": "truegames.progress"
+}

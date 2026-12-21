@@ -1,21 +1,35 @@
 // Service Worker: macht Stack & Siege offline spielbar.
 // Online wird immer die neueste Fassung geladen; VERSION nur erhöhen, wenn Dateien wegfallen.
-const VERSION = 'stacksiege-v2';
+const VERSION = 'stacksiege-v4';
 const CORE = [
   "./",
   "index.html",
   "style.css",
+  "fonts/alegreya-sans-latin-1.woff2",
+  "fonts/alegreya-sans-latin-3.woff2",
+  "fonts/alegreya-sans-latin-5.woff2",
+  "fonts/alegreya-sans-latin-7.woff2",
+  "fonts/alegreya-sans-latin-ext-0.woff2",
+  "fonts/alegreya-sans-latin-ext-2.woff2",
+  "fonts/alegreya-sans-latin-ext-4.woff2",
+  "fonts/alegreya-sans-latin-ext-6.woff2",
+  "fonts/fonts.css",
+  "fonts/grenze-gotisch-latin-9.woff2",
+  "fonts/grenze-gotisch-latin-ext-8.woff2",
   "manifest.webmanifest",
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
   "icons/maskable-512.png",
+  "js/achievements.js",
   "js/audio.js",
   "js/data.js",
   "js/game.js",
   "js/gfx/models.js",
   "js/gfx/textures.js",
+  "js/i18n.js",
   "js/icons.js",
+  "js/lang/en.js",
   "js/main.js",
   "js/meta.js",
   "js/story.js",
@@ -45,19 +59,19 @@ self.addEventListener('activate', e => {
 });
 
 // Eigene Dateien: erst das Netz (immer die neueste Fassung), ohne Netz aus dem Cache.
-// Google-Schriften: aus dem Cache, sobald sie einmal geladen wurden.
+// Schriften ändern sich nie: direkt aus dem Cache. Fremde Server werden nie angefragt.
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const ours = url.origin === location.origin;
-  const fonts = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
-  if (!ours && !fonts) return;
+  if (!ours) return;
+  const fonts = url.pathname.endsWith('.woff2');
   e.respondWith(caches.open(VERSION).then(async cache => {
     if (fonts) {
       const hit = await cache.match(req);
       if (hit) return hit;
-      const res = await fetch(req); if (res.ok || res.type === 'opaque') cache.put(req, res.clone()); return res;
+      const res = await fetch(req); if (res.ok) cache.put(req, res.clone()); return res;
     }
     try {
       const res = await fetch(req, { cache: 'no-cache' });

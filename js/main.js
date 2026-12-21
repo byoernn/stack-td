@@ -2,10 +2,12 @@
 import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER, ECON, FUSE, MAX_STAR, STAR_KEY, STAR_NAME, baseOf, starOf, starId } from './data.js';
 import { Meta, BASES, canStar } from './meta.js';
 import { CHAPTERS } from './story.js';
+import { ACHIEVEMENTS, achTitle, checkAchievements, onAchievement, progress as xpProgress } from './achievements.js';
 import * as Game from './game.js';
 import { Scene3D, PORTRAIT_SPECS } from './scene.js';
 import { Sound } from './audio.js';
 import { GLYPH, mapIcon } from './icons.js';
+import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
 
 {
   const $ = id => document.getElementById(id);
@@ -16,21 +18,29 @@ import { GLYPH, mapIcon } from './icons.js';
   let PORT = {};
   const img = id => { const k = baseOf(id); return PORT[k] ? `<img src="${PORT[k]}" alt="">` : ''; };
   Meta.load();
+  translateDom();
+  // Erfolge: nach jedem Speichern prüfen und neu Erreichtes kurz anzeigen
+  const fmtDate = iso => new Date(iso).toLocaleDateString(LANG);
+  Meta.onSave = () => checkAchievements().length;
+  onAchievement(a => setTimeout(() => toast(t('Erfolg: {title}', { title: achTitle(a) })), 2600));
 
   // Ton startet mit der ersten Eingabe (Browser-Regel)
   const unlock = () => { sound.start(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
   addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
-  const MODES = { all: 'Musik und Effekte', sfx: 'Nur Effekte', off: 'Ton aus' };
-  const muteIcon = () => { const b = $('muteBtn'); b.innerHTML = sound.mode === 'off' ? GLYPH.soundOff : sound.mode === 'sfx' ? GLYPH.soundFx : GLYPH.soundOn; b.title = b.ariaLabel = 'Ton: ' + MODES[sound.mode]; };
+  const MODES = { all: t('Musik und Effekte'), sfx: t('Nur Effekte'), off: t('Ton aus') };
+  const muteIcon = () => { const b = $('muteBtn'); b.innerHTML = sound.mode === 'off' ? GLYPH.soundOff : sound.mode === 'sfx' ? GLYPH.soundFx : GLYPH.soundOn; b.title = b.ariaLabel = t('Ton: {mode}', { mode: MODES[sound.mode] }); };
   muteIcon();
   $('muteBtn').onclick = () => { sound.start(); const m = { all: 'sfx', sfx: 'off', off: 'all' }[sound.mode]; sound.setMode(m); muteIcon(); toast(MODES[m]); };
   // Grafikstufe: auf Touch-Geräten und kleinen Bildschirmen standardmäßig niedrig
   let quality = 'high';
   try { quality = localStorage.getItem('stacksiege-quality') || (matchMedia('(pointer:coarse)').matches || innerWidth < 820 ? 'low' : 'high'); } catch { /* egal */ }
-  const applyQuality = () => { scene.setQuality(quality); const b = $('qualBtn'); b.textContent = quality === 'high' ? 'HQ' : 'LQ'; b.title = b.ariaLabel = 'Grafik: ' + (quality === 'high' ? 'hoch' : 'niedrig'); };
+  const applyQuality = () => { scene.setQuality(quality); const b = $('qualBtn'); b.textContent = quality === 'high' ? 'HQ' : 'LQ'; b.title = b.ariaLabel = quality === 'high' ? t('Grafik: hoch') : t('Grafik: niedrig'); };
   applyQuality();
-  $('qualBtn').onclick = () => { quality = quality === 'high' ? 'low' : 'high'; try { localStorage.setItem('stacksiege-quality', quality); } catch { /* egal */ } applyQuality(); toast('Grafik: ' + (quality === 'high' ? 'hoch' : 'niedrig')); };
+  $('qualBtn').onclick = () => { quality = quality === 'high' ? 'low' : 'high'; try { localStorage.setItem('stacksiege-quality', quality); } catch { /* egal */ } applyQuality(); toast(quality === 'high' ? t('Grafik: hoch') : t('Grafik: niedrig')); };
   $('logBtn').innerHTML = GLYPH.log;
+  // Sprachwahl: wird gespeichert und lädt die Seite neu
+  $('langSel').innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${v}</option>`).join('');
+  $('langSel').onchange = e => setLang(e.target.value);
   document.addEventListener('click', e => { if (e.target.closest('button')) sound.play('click'); });
 
   // ---------- Startbildschirm ----------
@@ -44,9 +54,9 @@ import { GLYPH, mapIcon } from './icons.js';
   { const p = progress(); choice.diff = DIFF_ORDER[Math.min(DIFF_ORDER.length - 1, p + 1)]; }
 
   const MODES_UI = {
-    story: { name: 'Story', icon: '✦', desc: 'Die Grenzwacht: acht Kapitel, die dir Schritt für Schritt alles zeigen und freischalten.' },
-    duel: { name: 'Feldzug', icon: '⚔', desc: 'Duell gegen den feindlichen König. Jeder Sieg schaltet die nächste Stufe frei.' },
-    endless: { name: 'Endlose Belagerung', icon: '∞', desc: 'Welle für Welle stürmt die Horde. Baue das ganze Feld aus und halte durch.' },
+    story: { name: t('Story'), icon: '✦', desc: t('Die Grenzwacht: acht Kapitel, die dir Schritt für Schritt alles zeigen und freischalten.') },
+    duel: { name: t('Feldzug'), icon: '⚔', desc: t('Duell gegen den feindlichen König. Jeder Sieg schaltet die nächste Stufe frei.') },
+    endless: { name: t('Endlose Belagerung'), icon: '∞', desc: t('Welle für Welle stürmt die Horde. Baue das ganze Feld aus und halte durch.') },
   };
   if (!Meta.s.storyDone) choice.mode = 'story';
   const nextChapter = () => Math.min(Meta.s.story, CHAPTERS.length - 1);
@@ -57,7 +67,7 @@ import { GLYPH, mapIcon } from './icons.js';
     $('modeChoice').innerHTML = Object.entries(MODES_UI).map(([id, m]) => {
       const locked = id !== 'story' && !U.modes;
       return `<button class="choice ${choice.mode === id ? 'on' : ''} ${locked ? 'locked' : ''}" data-mode="${id}" aria-pressed="${choice.mode === id}" ${locked ? 'aria-disabled="true"' : ''}>
-        <div class="mi" aria-hidden="true">${locked ? '🔒' : m.icon}</div><div><b>${m.name}</b><span>${locked ? 'Nach der Story freigeschaltet.' : m.desc}</span></div></button>`;
+        <div class="mi" aria-hidden="true">${locked ? '🔒' : m.icon}</div><div><b>${m.name}</b><span>${locked ? t('Nach der Story freigeschaltet.') : m.desc}</span></div></button>`;
     }).join('');
     // Story-Kapitel
     const story = choice.mode === 'story';
@@ -69,37 +79,37 @@ import { GLYPH, mapIcon } from './icons.js';
           <span class="cn">${done ? '✓' : open ? i + 1 : '🔒'}</span><span><b>${c.title}</b><small>${c.sub}</small></span></button>`;
       }).join('');
       const c = CHAPTERS[chapterSel];
-      $('chapIntro').innerHTML = `<h3>Kapitel ${chapterSel + 1}: ${c.title}</h3><p>${c.intro}</p>${c.prep ? `<p class="prep">${c.prep === 'packs' ? 'Vorbereitung: Öffne in der <b>Kriegskammer</b> deine Booster und prüfe dein Deck.' : 'Vorbereitung: Schau in der <b>Kriegskammer</b> in die Schmiede und stell dein Deck zusammen.'}</p>` : ''}`;
+      $('chapIntro').innerHTML = `<h3>${t('Kapitel {n}: {title}', { n: chapterSel + 1, title: c.title })}</h3><p>${c.intro}</p>${c.prep ? `<p class="prep">${c.prep === 'packs' ? t('Vorbereitung: Öffne in der <b>Kriegskammer</b> deine Booster und prüfe dein Deck.') : t('Vorbereitung: Schau in der <b>Kriegskammer</b> in die Schmiede und stell dein Deck zusammen.')}</p>` : ''}`;
       $('skipStory').hidden = Meta.s.storyDone;
     }
     const won = progress();
     $('diffChoice').innerHTML = DIFF_ORDER.map((id, i) => `
-      <button class="chip ${choice.diff === id ? 'on' : ''}" data-diff="${id}" aria-pressed="${choice.diff === id}"><b>${DIFFS[id].name}</b>${i <= won ? '<span class="won">besiegt</span>' : ''}<small>${DIFFS[id].desc}</small></button>`).join('');
+      <button class="chip ${choice.diff === id ? 'on' : ''}" data-diff="${id}" aria-pressed="${choice.diff === id}"><b>${DIFFS[id].name}</b>${i <= won ? `<span class="won">${t('besiegt')}</span>` : ''}<small>${DIFFS[id].desc}</small></button>`).join('');
     const rec = records();
     $('mapChoice').innerHTML = Object.entries(MAPS).map(([id, m]) => `
       <button class="choice ${choice.map === id ? 'on' : ''}" data-map="${id}" aria-pressed="${choice.map === id}">
-        ${mapIcon(m.rows, m.lanes)}<div><b>${m.name}</b><em>${m.rows.join(' · ')}</em><br><span>${m.desc}${choice.mode === 'endless' ? ` Rekord: ${rec[id] ? 'Welle ' + rec[id] : '–'}` : ''}</span></div></button>`).join('');
+        ${mapIcon(m.rows, m.lanes)}<div><b>${m.name}</b><em>${m.rows.join(' · ')}</em><br><span>${m.desc}${choice.mode === 'endless' ? ' ' + t('Rekord: {r}', { r: rec[id] ? t('Welle {n}', { n: rec[id] }) : '–' }) : ''}</span></div></button>`).join('');
     $('kingChoice').innerHTML = Object.entries(KINGS).map(([id, k]) => `
       <button class="choice ${choice.king === id ? 'on' : ''}" data-king="${id}" aria-pressed="${choice.king === id}">
         <div class="kp">${img('k_' + id)}</div><div><b>${k.name}</b><em>${k.special}</em><br><span>${choice.mode === 'endless' ? KING_DEF[id] : k.desc}</span></div></button>`).join('');
     $('diffBox').hidden = choice.mode !== 'duel';
     $('mapChoice').previousElementSibling.hidden = $('mapChoice').hidden = story;
     $('kingBox').hidden = story && chapterSel < 4;
-    $('startBtn').textContent = story ? `Kapitel ${chapterSel + 1} spielen` : choice.mode === 'endless' ? 'Belagerung beginnen' : 'In die Schlacht';
-    $('goldStart').textContent = Meta.s.gold;
+    $('startBtn').textContent = story ? t('Kapitel {n} spielen', { n: chapterSel + 1 }) : choice.mode === 'endless' ? t('Belagerung beginnen') : t('In die Schlacht');
+    $('goldStart').textContent = num(Meta.s.gold);
     $('collBtn').hidden = story && Meta.s.story < 5 && !Meta.s.storyDone;
     $('packBtn').hidden = !U.booster;
   }
-  const KING_DEF = { aldric: 'Im Endlosmodus: Türme machen eine Welle lang 50 % mehr Schaden.', mira: 'Im Endlosmodus: Die nächste Welle verliert 35 % Leben.', vorn: 'Im Endlosmodus: 3 Skelette verstärken deine Garnison.' };
+  const KING_DEF = { aldric: t('Im Endlosmodus: Türme machen eine Welle lang 50 % mehr Schaden.'), mira: t('Im Endlosmodus: Die nächste Welle verliert 35 % Leben.'), vorn: t('Im Endlosmodus: 3 Skelette verstärken deine Garnison.') };
   $('modeChoice').addEventListener('click', e => {
     const b = e.target.closest('[data-mode]'); if (!b) return;
-    if (b.classList.contains('locked')) { toast('Spiel zuerst die Story durch – oder überspring sie.'); sound.play('deny'); return; }
+    if (b.classList.contains('locked')) { toast(t('Spiel zuerst die Story durch – oder überspring sie.')); sound.play('deny'); return; }
     choice.mode = b.dataset.mode; renderChoices();
   });
   $('chapters').addEventListener('click', e => { const b = e.target.closest('[data-chap]'); if (b && !b.disabled) { chapterSel = +b.dataset.chap; renderChoices(); } });
   $('skipStory').onclick = () => {
-    if (!confirm('Story überspringen? Alle Funktionen werden sofort freigeschaltet.')) return;
-    Meta.s.storyDone = true; Meta.s.story = CHAPTERS.length; Meta.save(); choice.mode = 'duel'; renderChoices(); toast('Alles freigeschaltet.');
+    if (!confirm(t('Story überspringen? Alle Funktionen werden sofort freigeschaltet.'))) return;
+    Meta.s.storyDone = true; Meta.s.story = CHAPTERS.length; Meta.save(); choice.mode = 'duel'; renderChoices(); toast(t('Alles freigeschaltet.'));
   };
   $('diffChoice').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (b) { choice.diff = b.dataset.diff; renderChoices(); } });
   $('mapChoice').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (b) { choice.map = b.dataset.map; renderChoices(); scene.build({ mapId: choice.map, slots: [], fx: [] }); } });
@@ -115,7 +125,7 @@ import { GLYPH, mapIcon } from './icons.js';
   }
   $('startBtn').onclick = () => {
     const err = (choice.mode !== 'story' || CHAPTERS[chapterSel].prep) && Meta.deckError();
-    if (err) { toast(err + ' Stell es in der Sammlung fertig.'); sound.play('deny'); openColl('deck'); return; }
+    if (err) { toast(err + ' ' + t('Stell es in der Sammlung fertig.')); sound.play('deny'); openColl('deck'); return; }
     start(newFromChoice());
   };
   $('againBtn').onclick = () => { $('over').classList.add('hidden'); $('start').classList.remove('hidden'); G = null; coachStop(); sound.setBattle(false); renderChoices(); };
@@ -154,10 +164,10 @@ import { GLYPH, mapIcon } from './icons.js';
   }
 
   // ---------- Karten ----------
-  const typeName = { monster: 'Monster', spell: 'Zauber', tower: 'Turm', king: 'König' };
+  const typeName = { monster: t('Monster'), spell: t('Zauber'), tower: t('Turm'), king: t('König') };
   const tStats = id => Game.towerStats(baseOf(id), 1, starOf(id));
   const stackMax = () => (G ? G.stackMax : RULES.stackMax);
-  const starsHtml = id => { const n = starOf(id); return canStar(id) ? `<div class="stars s${n}" aria-label="${n} Sterne">${'★'.repeat(n)}</div>` : ''; };
+  const starsHtml = id => { const n = starOf(id); return canStar(id) ? `<div class="stars s${n}" aria-label="${t('{n} Sterne', { n })}">${'★'.repeat(n)}</div>` : ''; };
   function badges(id) {
     const d = CARDS[id];
     if (d.type === 'monster') return `<span class="badge atk">${GLYPH.atk}${d.atk}${d.count ? '×' + d.count : ''}</span><span class="badge hp">${GLYPH.hp}${d.hp}</span>`;
@@ -166,8 +176,8 @@ import { GLYPH, mapIcon } from './icons.js';
   }
   function cardText(id) {
     const d = CARDS[id], extra = [];
-    if (d.type === 'monster') { if (d.armor) extra.push(`Rüstung ${d.armor}`); if (d.fly) extra.push('Fliegend'); if (d.heal) extra.push(`Heilt ${d.heal}/s`); }
-    if (d.type === 'tower') extra.push(`${+tStats(id).rate.toFixed(2)} Schuss/s`);
+    if (d.type === 'monster') { if (d.armor) extra.push(t('Rüstung {n}', { n: d.armor })); if (d.fly) extra.push(t('Fliegend')); if (d.heal) extra.push(t('Heilt {n}/s', { n: d.heal })); }
+    if (d.type === 'tower') extra.push(t('{n} Schuss/s', { n: +tStats(id).rate.toFixed(2) }));
     return `${extra.length ? `<b>${extra.join(' · ')}</b><br>` : ''}${esc(d.desc)}`;
   }
   function cardHtml(c, P, i, n) {
@@ -175,7 +185,7 @@ import { GLYPH, mapIcon } from './icons.js';
     const off = d.cost > P.energy || (d.type !== 'tower' && (P.charged || P.stack.length >= stackMax()));
     const mid = (n - 1) / 2, k = i - mid;
     const st = starOf(c.id);
-    return `<div class="card ${d.type} ${st > 1 ? 'starred' : ''} r-${STAR_KEY[st - 1]} ${sel === c.uid ? 'sel' : ''} ${off ? 'off' : ''}" style="--rot:${k * 4}deg;--lift:${Math.abs(k) * Math.abs(k) * 2.5}px" data-uid="${c.uid}" tabindex="0" role="button" aria-label="${esc(d.name)}${st > 1 ? `, ${st} Sterne` : ''}, Kosten ${d.cost}: ${esc(d.desc)}">
+    return `<div class="card ${d.type} ${st > 1 ? 'starred' : ''} r-${STAR_KEY[st - 1]} ${sel === c.uid ? 'sel' : ''} ${off ? 'off' : ''}" style="--rot:${k * 4}deg;--lift:${Math.abs(k) * Math.abs(k) * 2.5}px" data-uid="${c.uid}" tabindex="0" role="button" aria-label="${esc(d.name)}${st > 1 ? ', ' + t('{n} Sterne', { n: st }) : ''}, ${t('Kosten {n}', { n: d.cost })}: ${esc(d.desc)}">
       <div class="cost">${d.cost}</div><div class="art">${img(c.id)}</div>${starsHtml(c.id)}
       <div class="nm ${d.name.length > 13 ? 'long' : ''}">${esc(d.name)}</div><div class="tx">${cardText(c.id)}</div><div class="tp">${typeName[d.type]}</div>${badges(c.id)}</div>`;
   }
@@ -184,7 +194,7 @@ import { GLYPH, mapIcon } from './icons.js';
       const c = P.stack[i];
       if (!c) return `<div class="sock"></div>`;
       const d = CARDS[c.id];
-      return `<div class="sock f ${d.type} r-${STAR_KEY[starOf(c.id) - 1]}" title="${esc(d.name)}${starOf(c.id) > 1 ? ' ' + '★'.repeat(starOf(c.id)) : ''}${d.type === 'monster' ? ' – Verteidigung ' + c.hp : ''}">${img(c.id)}${d.type === 'monster' ? `<span class="h">${c.hp}</span>` : ''}</div>`;
+      return `<div class="sock f ${d.type} r-${STAR_KEY[starOf(c.id) - 1]}" title="${esc(d.name)}${starOf(c.id) > 1 ? ' ' + '★'.repeat(starOf(c.id)) : ''}${d.type === 'monster' ? ' – ' + t('Verteidigung {n}', { n: c.hp }) : ''}">${img(c.id)}${d.type === 'monster' ? `<span class="h">${c.hp}</span>` : ''}</div>`;
     }).join('');
   }
   function kingHtml(P, pid) {
@@ -192,22 +202,22 @@ import { GLYPH, mapIcon } from './icons.js';
     const en = Array.from({ length: G && G.mode === 'endless' ? 9 : RULES.energyCap }, (_, i) => `<i class="${i < P.energy ? 'on' : ''}"></i>`).join('');
     return `<div class="portrait">${img('k_' + P.king)}</div><div class="info">
       <div class="name">${k.name}</div><div class="vial"><i style="width:${Math.min(100, P.hp / (G.maxHp?.[pid] || RULES.kingHp) * 100)}%"></i></div>
-      <div class="meta"><span><b>${P.hp}</b> / ${G.maxHp?.[pid] || RULES.kingHp}</span>${pid === 'p' ? `<span class="embers" title="Glut ${P.energy}">${en}</span>` : `<span>Hand <b>${P.hand.length}</b></span>`}<span>Deck <b>${P.deck.length}</b></span></div></div>`;
+      <div class="meta"><span><b>${P.hp}</b> / ${G.maxHp?.[pid] || RULES.kingHp}</span>${pid === 'p' ? `<span class="embers" title="${t('Glut {n}', { n: P.energy })}">${en}</span>` : `<span>${t('Hand')} <b>${P.hand.length}</b></span>`}<span>${t('Deck')} <b>${P.deck.length}</b></span></div></div>`;
   }
 
   function waveHtml() {
     const NW = G.nextWave, n = G.phase === 'wave' ? G.waveNo : G.waveNo + 1;
     const cnt = NW ? NW.kinds.reduce((a, k) => a + (CARDS[k].count || 1), 0) + (NW.boss ? 1 : 0) : 0;
     const rec = records()[G.mapId];
-    return `<div class="num">${n}</div><div><div class="lbl">${G.phase === 'wave' ? 'Welle läuft' : 'Nächste Welle'}</div>
-      <div class="meta"><span><b>${cnt}</b> Monster</span><span>Leben <b>×${NW ? NW.hpMul.toFixed(2) : '1'}</b></span>${rec ? `<span>Rekord <b>${rec}</b></span>` : ''}</div></div>`;
+    return `<div class="num">${n}</div><div><div class="lbl">${G.phase === 'wave' ? t('Welle läuft') : t('Nächste Welle')}</div>
+      <div class="meta"><span>${t('<b>{n}</b> Monster', { n: cnt })}</span><span>${t('Leben')} <b>×${NW ? NW.hpMul.toFixed(2) : '1'}</b></span>${rec ? `<span>${t('Rekord')} <b>${rec}</b></span>` : ''}</div></div>`;
   }
   function nextWaveHtml() {
     const NW = G.nextWave; if (!NW) return '';
     const groups = {};
     for (const k of NW.kinds) groups[k] = (groups[k] || 0) + (CARDS[k].count || 1);
     const items = Object.entries(groups).map(([k, n]) => `<div class="sock f monster" title="${esc(CARDS[k].name)}">${img(k)}<span class="cnt">${n}</span></div>`);
-    if (NW.boss) items.push(`<div class="sock f monster boss" title="Kriegsherr der Horde">${img('troll')}<span class="cnt">Boss</span></div>`);
+    if (NW.boss) items.push(`<div class="sock f monster boss" title="${t('Kriegsherr der Horde')}">${img('troll')}<span class="cnt">${t('Boss')}</span></div>`);
     return items.join('');
   }
 
@@ -222,14 +232,14 @@ import { GLYPH, mapIcon } from './icons.js';
     const endless = G.mode === 'endless';
     $('eKing').className = endless ? 'wavebox' : 'kingbox e';
     $('eKing').innerHTML = endless ? waveHtml() : kingHtml(e, 'e');
-    document.querySelector('#top .stacklabel').textContent = endless ? 'Nächste Welle' : 'Feindlicher Stack';
+    document.querySelector('#top .stacklabel').textContent = endless ? t('Nächste Welle') : t('Feindlicher Stack');
     $('release').hidden = endless;
-    $('end').textContent = endless ? 'Welle rufen' : 'Zug beenden';
+    $('end').textContent = endless ? t('Welle rufen') : t('Zug beenden');
     $('pKing').innerHTML = kingHtml(p, 'p');
     $('eStack').innerHTML = endless ? nextWaveHtml() : stackHtml(e); $('eStack').classList.toggle('charged', e.charged);
     $('pStack').innerHTML = stackHtml(p); $('pStack').classList.toggle('charged', p.charged);
-    if (endless) $('pStackInfo').innerHTML = `· Garnison ${p.stack.length} / ${stackMax()} · Zauber wirken beim Wellenstart`;
-    else $('pStackInfo').innerHTML = p.charged ? '<span class="charged">· geladen, stürmt nächsten Zug</span>' : `· ${p.stack.length} / ${stackMax()}${p.stack.length === stackMax() ? ' · Zug beenden lädt ihn' : ''}`;
+    if (endless) $('pStackInfo').innerHTML = '· ' + t('Garnison {n} / {max} · Zauber wirken beim Wellenstart', { n: p.stack.length, max: stackMax() });
+    else $('pStackInfo').innerHTML = p.charged ? `<span class="charged">· ${t('geladen, stürmt nächsten Zug')}</span>` : `· ${p.stack.length} / ${stackMax()}${p.stack.length === stackMax() ? ' · ' + t('Zug beenden lädt ihn') : ''}`;
     $('hand').innerHTML = p.hand.map((c, i) => cardHtml(c, p, i, p.hand.length)).join('');
     for (const el of $('hand').children) { const u = +el.dataset.uid; if (knownHand.size && !knownHand.has(u)) el.classList.add('new'); }
     knownHand = new Set(p.hand.map(c => c.uid));
@@ -239,14 +249,14 @@ import { GLYPH, mapIcon } from './icons.js';
     $('speed').textContent = `${G.speed}×`;
     const b = $('banner');
     b.className = '';
-    if (endless) b.textContent = G.phase === 'wave' ? `Welle ${G.waveNo}${G.wave.full ? ' · Kriegsherr!' : ''}` : G.phase === 'over' ? '' : sel ? 'Wähle einen leuchtenden Sockel' : `Bauphase · Welle ${G.waveNo + 1} naht`;
-    else if (G.phase === 'wave') b.textContent = G.wave.attacker === 'p' ? (G.wave.full ? 'Deine volle Welle stürmt!' : 'Deine Welle marschiert') : (G.wave.full ? 'Volle Feindwelle!' : 'Feindwelle!');
+    if (endless) b.textContent = G.phase === 'wave' ? t('Welle {n}', { n: G.waveNo }) + (G.wave.full ? ' · ' + t('Kriegsherr!') : '') : G.phase === 'over' ? '' : sel ? t('Wähle einen leuchtenden Sockel') : t('Bauphase · Welle {n} naht', { n: G.waveNo + 1 });
+    else if (G.phase === 'wave') b.textContent = G.wave.attacker === 'p' ? (G.wave.full ? t('Deine volle Welle stürmt!') : t('Deine Welle marschiert')) : (G.wave.full ? t('Volle Feindwelle!') : t('Feindwelle!'));
     else if (G.phase === 'over') b.textContent = '';
-    else if (G.turn === 'e') b.textContent = 'Der Feind plant …';
-    else if (e.charged) { b.textContent = 'Feindlicher Stack geladen – wappne dich!'; b.className = 'warn'; }
-    else b.textContent = sel ? 'Wähle einen leuchtenden Sockel' : `Runde ${G.round} · Dein Zug`;
+    else if (G.turn === 'e') b.textContent = t('Der Feind plant …');
+    else if (e.charged) { b.textContent = t('Feindlicher Stack geladen – wappne dich!'); b.className = 'warn'; }
+    else b.textContent = sel ? t('Wähle einen leuchtenden Sockel') : t('Runde {n} · Dein Zug', { n: G.round });
     b.style.display = b.textContent ? '' : 'none';
-    $('log').innerHTML = '<h3>Chronik</h3>' + G.log.map(l => `<p class="${l.kind}">${esc(l.msg)}</p>`).join('');
+    $('log').innerHTML = `<h3>${t('Chronik')}</h3>` + G.log.map(l => `<p class="${l.kind}">${esc(l.msg)}</p>`).join('');
     $('log').scrollTop = 1e6;
   }
 
@@ -288,7 +298,7 @@ import { GLYPH, mapIcon } from './icons.js';
   let revealT = 0;
   function revealEnemy(id) {
     const d = CARDS[id], el = $('reveal');
-    el.innerHTML = `<span class="who">Der Feind spielt</span>` + cardHtml({ uid: 0, id }, { energy: 99, stack: [], charged: false }, 0, 1).replace('class="card', 'class="card big');
+    el.innerHTML = `<span class="who">${t('Der Feind spielt')}</span>` + cardHtml({ uid: 0, id }, { energy: 99, stack: [], charged: false }, 0, 1).replace('class="card', 'class="card big');
     clearTimeout(revealT); revealT = setTimeout(() => { el.innerHTML = ''; }, 1700);
     sound.play('card', { type: d.type });
   }
@@ -305,7 +315,7 @@ import { GLYPH, mapIcon } from './icons.js';
     $('coach').hidden = false;
     $('coachText').innerHTML = st.text;
     $('coachNext').hidden = !st.next;
-    $('coachNext').textContent = coachI === TUT.length - 1 ? 'Los geht’s' : 'Weiter';
+    $('coachNext').textContent = coachI === TUT.length - 1 ? t('Los geht’s') : t('Weiter');
     coachEl = st.target ? document.querySelector(st.target) : null;
     if (coachEl) coachEl.classList.add('coach-target');
   }
@@ -330,9 +340,9 @@ import { GLYPH, mapIcon } from './icons.js';
     const d = CARDS[c.id];
     if (d.type === 'tower') {
       if (sel === uid) return deselect();
-      if (d.cost > G.players.p.energy) { sound.play('deny'); return toast('Zu wenig Glut.'); }
+      if (d.cost > G.players.p.energy) { sound.play('deny'); return toast(t('Zu wenig Glut.')); }
       const ids = Game.validSlots(G, 'p', c.id);
-      if (!ids.length) { toast('Kein freier Sockel für diesen Turm.'); return deselect(); }
+      if (!ids.length) { toast(t('Kein freier Sockel für diesen Turm.')); return deselect(); }
       sel = uid; scene.highlight(ids); dirty = true; sound.play('card', { type: 'tower' });
     } else { deselect(); act(playFromHand(uid)); }
   }
@@ -354,8 +364,8 @@ import { GLYPH, mapIcon } from './icons.js';
     const s = id && G.slots.find(s => s.id === id);
     if (!s || !s.tower) { tip.style.display = 'none'; if (!sel && G) scene.showRange(G, null); return; }
     const star = s.tower.star || 1, st = Game.towerStats(s.tower.kind, s.tower.level, star);
-    tip.innerHTML = `<b>${esc(CARDS[starId(s.tower.kind, star)].name)}</b> <span class="tipstars s${star}">${'★'.repeat(star)}</span><span class="lv">${STAR_NAME[star - 1]} · Stufe ${s.tower.level} von ${G.maxLevel}</span> · ${s.side === 'p' ? 'deiner' : 'feindlich'}
-      <dl><dt>Schaden</dt><dd>${st.dmg}</dd><dt>Schuss/s</dt><dd>${st.rate.toFixed(2)}</dd><dt>Reichweite</dt><dd>${st.range.toFixed(2)}</dd><dt>Ziele</dt><dd>${st.air ? 'Boden + Luft' : 'nur Boden'}</dd>${st.poison ? `<dt>Gift</dt><dd>${st.poison.toFixed(1)}/s</dd>` : ''}</dl>`;
+    tip.innerHTML = `<b>${esc(CARDS[starId(s.tower.kind, star)].name)}</b> <span class="tipstars s${star}">${'★'.repeat(star)}</span><span class="lv">${STAR_NAME[star - 1]} · ${t('Stufe {n} von {max}', { n: s.tower.level, max: G.maxLevel })}</span> · ${s.side === 'p' ? t('deiner') : t('feindlich')}
+      <dl><dt>${t('Schaden')}</dt><dd>${st.dmg}</dd><dt>${t('Schuss/s')}</dt><dd>${st.rate.toFixed(2)}</dd><dt>${t('Reichweite')}</dt><dd>${st.range.toFixed(2)}</dd><dt>${t('Ziele')}</dt><dd>${st.air ? t('Boden + Luft') : t('nur Boden')}</dd>${st.poison ? `<dt>${t('Gift')}</dt><dd>${st.poison.toFixed(1)}/s</dd>` : ''}</dl>`;
     tip.style.display = 'block';
     tip.style.left = Math.min(innerWidth - tip.offsetWidth - 8, e.clientX + 16) + 'px';
     tip.style.top = Math.max(8, e.clientY - tip.offsetHeight - 12) + 'px';
@@ -379,7 +389,7 @@ import { GLYPH, mapIcon } from './icons.js';
   });
 
   // ---------- Sammlung, Deck, Booster, Schmiede ----------
-  const FILTERS = { all: 'Alle', monster: 'Monster', spell: 'Zauber', tower: 'Türme', starred: '★★ und mehr', deck: 'Im Deck' };
+  const FILTERS = { all: t('Alle'), monster: t('Monster|pl'), spell: t('Zauber|pl'), tower: t('Türme'), starred: t('★★ und mehr'), deck: t('Im Deck') };
   let collFilter = 'all', collTab = 'deck';
   const stub = { energy: 99, stack: [], charged: false };
   const SND_RAR = ['common', 'rare', 'epic', 'epic', 'legend'];
@@ -394,7 +404,7 @@ import { GLYPH, mapIcon } from './icons.js';
   $('collClose').onclick = () => { $('coll').classList.add('hidden'); renderChoices(); };
   $('coll').querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { collTab = b.dataset.tab; renderColl(); } });
   $('collFilter').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) { collFilter = b.dataset.f; renderColl(); } });
-  $('autoDeck').onclick = () => { Meta.autoFill(true); renderColl(); toast('Deck neu zusammengestellt.'); };
+  $('autoDeck').onclick = () => { Meta.autoFill(true); renderColl(); toast(t('Deck neu zusammengestellt.')); };
 
   // Zellen: jede Grundkarte (★1, auch wenn nicht im Besitz) plus alle Sternstufen, die man hat oder schon gesehen hat
   function collCells() {
@@ -409,16 +419,17 @@ import { GLYPH, mapIcon } from './icons.js';
     const U = Meta.unlocks();
     $('coll').querySelector('[data-tab=packs]').hidden = !U.booster;
     for (const b of $('coll').querySelectorAll('[data-tab]')) { const on = b.dataset.tab === collTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
-    $('tabDeck').hidden = collTab !== 'deck'; $('tabPacks').hidden = collTab !== 'packs';
-    $('goldN').textContent = Meta.s.gold;
+    $('tabDeck').hidden = collTab !== 'deck'; $('tabPacks').hidden = collTab !== 'packs'; $('tabAch').hidden = collTab !== 'ach';
+    $('goldN').textContent = num(Meta.s.gold);
     if (collTab === 'packs') return renderPacks();
+    if (collTab === 'ach') return renderAch();
     const dc = Meta.deckCounts(), deck = Meta.s.deck, rec = Meta.recruits();
     const types = { monster: 0, spell: 0, tower: 0 }, curve = Array(8).fill(0);
     for (const id of deck) { types[CARDS[id].type]++; curve[Math.min(7, CARDS[id].cost)]++; }
     const err = Meta.deckError(), top = Math.max(1, ...curve);
-    $('deckInfo').innerHTML = `<b class="${err ? 'bad' : rec ? 'warn' : 'good'}">Deck ${deck.length} / ${ECON.deckSize}</b>
-      <span>${types.monster} Monster · ${types.spell} Zauber · ${types.tower} Türme${rec ? ` · <em>+${rec} Rekruten füllen auf</em>` : ''}</span>
-      <div class="curve" aria-label="Glut-Kurve">${curve.slice(1).map((n, k) => `<i style="--h:${n / top}" title="${n} Karten mit Kosten ${k + 1}"><span>${k + 1}</span></i>`).join('')}</div>`;
+    $('deckInfo').innerHTML = `<b class="${err ? 'bad' : rec ? 'warn' : 'good'}">${t('Deck')} ${deck.length} / ${ECON.deckSize}</b>
+      <span>${t('{n} Monster', { n: types.monster })} · ${t('{n} Zauber', { n: types.spell })} · ${t('{n} Türme', { n: types.tower })}${rec ? ` · <em>${t('+{n} Rekruten füllen auf', { n: rec })}</em>` : ''}</span>
+      <div class="curve" aria-label="${t('Glut-Kurve')}">${curve.slice(1).map((n, k) => `<i style="--h:${n / top}" title="${t('{n} Karten mit Kosten {c}', { n, c: k + 1 })}"><span>${k + 1}</span></i>`).join('')}</div>`;
     $('collFilter').innerHTML = Object.entries(FILTERS).map(([k, v]) => `<button class="chip ${collFilter === k ? 'on' : ''}" data-f="${k}" aria-pressed="${collFilter === k}">${v}</button>`).join('');
     const list = collCells().filter(id => {
       const d = CARDS[id];
@@ -431,14 +442,14 @@ import { GLYPH, mapIcon } from './icons.js';
       const d = CARDS[id], own = Meta.owned(id), n = dc[id] || 0, st = starOf(id);
       const up = st < MAX_STAR && canStar(id) ? starId(baseOf(id), st + 1) : null;
       const forge = up && U.forge ? `<button class="forge ${own >= FUSE ? 'ready' : ''}" data-act="forge" data-id="${id}" ${own >= FUSE ? '' : 'disabled'} title="${FUSE} × ${'★'.repeat(st)} → 1 × ${'★'.repeat(st + 1)}">⚒ ${Math.min(own, FUSE)}/${FUSE} → ${'★'.repeat(st + 1)}</button>` : '';
-      const hint = !own ? `<div class="lockhint">${st > 1 ? `Schmiede aus ${FUSE} × ${'★'.repeat(st - 1)}` : Meta.s.seen[id] ? 'Nicht mehr im Besitz' : 'Noch nicht gefunden'}</div>` : '';
+      const hint = !own ? `<div class="lockhint">${st > 1 ? t('Schmiede aus {n} × {stars}', { n: FUSE, stars: '★'.repeat(st - 1) }) : Meta.s.seen[id] ? t('Nicht mehr im Besitz') : t('Noch nicht gefunden')}</div>` : '';
       return `<div class="cell ${own ? '' : 'locked'} ${n ? 'indeck' : ''}" data-id="${id}">
         ${cardHtml({ uid: 0, id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}
         ${hint}
         <div class="ctl">
-          <button data-act="rem" data-id="${id}" ${n ? '' : 'disabled'} aria-label="${esc(d.name)} aus dem Deck">−</button>
-          <span class="cnt"><b>${n}</b> / ${own}<small>im Deck / Besitz</small></span>
-          <button data-act="add" data-id="${id}" ${Meta.canAdd(id) ? 'disabled' : ''} aria-label="${esc(d.name)} ins Deck">+</button>
+          <button data-act="rem" data-id="${id}" ${n ? '' : 'disabled'} aria-label="${t('{card} aus dem Deck', { card: esc(d.name) })}">−</button>
+          <span class="cnt"><b>${n}</b> / ${own}<small>${t('im Deck / Besitz')}</small></span>
+          <button data-act="add" data-id="${id}" ${Meta.canAdd(id) ? 'disabled' : ''} aria-label="${t('{card} ins Deck', { card: esc(d.name) })}">+</button>
         </div>${forge}</div>`;
     }).join('');
   }
@@ -455,16 +466,23 @@ import { GLYPH, mapIcon } from './icons.js';
     renderColl();
   });
   function showBig(box, id, title) {
-    box.innerHTML = `<div class="bigwrap"><span class="who">${title}</span>${cardHtml({ uid: 0, id }, stub, 0, 1).replace('class="card', 'class="card big')}<button class="primary">Weiter</button></div>`;
+    box.innerHTML = `<div class="bigwrap"><span class="who">${title}</span>${cardHtml({ uid: 0, id }, stub, 0, 1).replace('class="card', 'class="card big')}<button class="primary">${t('Weiter')}</button></div>`;
     box.classList.add('on');
     box.querySelector('button').onclick = () => box.classList.remove('on');
   }
 
+  function renderAch() {
+    const p = xpProgress(), span = p.next ? p.next - p.floor : 1, pct = p.next ? Math.min(100, (p.xp - p.floor) / span * 100) : 100;
+    $('achHead').innerHTML = `<div class="lvl"><b>${t('Stufe {n}', { n: p.level })} · ${t(p.title)}</b><span>${num(p.xp)} XP${p.next ? ' / ' + num(p.next) : ''}</span></div>
+      <div class="xpbar"><i style="width:${pct}%"></i></div><p class="hint">${t('{got} von {total} Erfolgen · XP gibt es für jedes verdiente Gold und 100 je Erfolg.', { got: p.got, total: p.total })}</p>`;
+    $('achList').innerHTML = ACHIEVEMENTS.map(a => { const at = Meta.s.ach?.[a.id];
+      return `<li class="${at ? 'got' : ''}"><span class="ai">${at ? '✓' : '🔒'}</span><b>${esc(achTitle(a))}</b><small>${at ? fmtDate(at) : ''}</small></li>`; }).join('');
+  }
   function renderPacks() {
     const left = Meta.pityLeft();
-    $('pityInfo').innerHTML = `Spätestens in <b>${left}</b> ${left === 1 ? 'Pack' : 'Packs'} ist eine Karte mit <span class="r-unique">★★★</span> garantiert. Geöffnet: ${Meta.s.packs}.`;
+    $('pityInfo').innerHTML = (left === 1 ? t('Spätestens im <b>nächsten</b> Pack ist eine Karte mit <span class="r-unique">★★★</span> garantiert.') : t('Spätestens in <b>{n}</b> Packs ist eine Karte mit <span class="r-unique">★★★</span> garantiert.', { n: left })) + ' ' + t('Geöffnet: {n}.', { n: num(Meta.s.packs) });
     $('openPack').disabled = Meta.s.gold < ECON.packPrice || opening;
-    $('openPack').textContent = Meta.s.gold < ECON.packPrice ? `Zu wenig Gold (${Meta.s.gold}/${ECON.packPrice})` : `Öffnen · ${ECON.packPrice} Gold`;
+    $('openPack').textContent = Meta.s.gold < ECON.packPrice ? t('Zu wenig Gold ({n}/{price})', { n: num(Meta.s.gold), price: ECON.packPrice }) : t('Öffnen · {price} Gold', { price: ECON.packPrice });
   }
   let opening = false;
   function openPack() {
@@ -475,7 +493,7 @@ import { GLYPH, mapIcon } from './icons.js';
     sound.play('pack');
     $('packArt').classList.remove('burst'); void $('packArt').offsetWidth; $('packArt').classList.add('burst');
     const out = $('packOut');
-    out.innerHTML = r.cards.map((c, i) => `<div class="pslot" style="--i:${i}"><div class="flip"><div class="back r-${STAR_KEY[c.star - 1]}"><span>S&amp;S</span></div><div class="front">${cardHtml({ uid: 0, id: c.id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}${c.isNew ? '<span class="newtag">Neu</span>' : ''}<span class="rtag r-${STAR_KEY[c.star - 1]}">${STAR_NAME[c.star - 1]}</span></div></div></div>`).join('');
+    out.innerHTML = r.cards.map((c, i) => `<div class="pslot" style="--i:${i}"><div class="flip"><div class="back r-${STAR_KEY[c.star - 1]}"><span>S&amp;S</span></div><div class="front">${cardHtml({ uid: 0, id: c.id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}${c.isNew ? `<span class="newtag">${t('Neu')}</span>` : ''}<span class="rtag r-${STAR_KEY[c.star - 1]}">${STAR_NAME[c.star - 1]}</span></div></div></div>`).join('');
     renderColl();
     const slots = [...out.children];
     slots.forEach((el, i) => setTimeout(() => {
@@ -510,6 +528,7 @@ import { GLYPH, mapIcon } from './icons.js';
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => (G ? { G: { ...G, fx: [] } } : {}));
   function boot(data) {
+    checkAchievements();
     renderChoices();
     scene.build({ mapId: choice.map, slots: [], fx: [] });
     if (data && data.G && data.G.players) start(data.G);
@@ -535,7 +554,7 @@ import { GLYPH, mapIcon } from './icons.js';
       if (G.phase === 'play') aiTick(dt);
       sound.setBattle(G.phase === 'wave');
       if (G.phase !== wasPhase || G.turn !== wasTurn) {
-        if (G.phase === 'play' && G.turn === 'p' && wasTurn === 'e') { toast('Dein Zug'); sound.play('turn'); }
+        if (G.phase === 'play' && G.turn === 'p' && wasTurn === 'e') { toast(t('Dein Zug')); sound.play('turn'); }
         wasPhase = G.phase; wasTurn = G.turn; dirty = true;
       }
       checkLogToasts();
@@ -549,44 +568,45 @@ import { GLYPH, mapIcon } from './icons.js';
         if (story) {
           const first = won && G.story >= Meta.s.story && !Meta.s.storyDone;
           if (won) {
-            title = `Kapitel ${G.story + 1} geschafft!`;
+            title = t('Kapitel {n} geschafft!', { n: G.story + 1 });
+            if (!Meta.s.chaptersWon.includes(G.story)) Meta.s.chaptersWon.push(G.story);
             text = story.title + (first ? ' – ' + story.unlock : '.');
             if (first) {
-              gold = story.reward; why = 'Story-Belohnung';
+              gold = story.reward; why = t('Story-Belohnung');
               for (const id of story.gift || []) { Meta.s.coll[id] = (Meta.s.coll[id] || 0) + 1; Meta.s.seen[id] = 1; }
               Meta.s.story = G.story + 1;
               if (Meta.s.story >= CHAPTERS.length) { Meta.s.storyDone = true; choice.mode = 'duel'; }
             }
             next = true;
-            nextLabel = G.story + 1 >= CHAPTERS.length ? 'Zum Feldzug' : CHAPTERS[G.story + 1].prep ? 'Weiter zur Vorbereitung' : `Kapitel ${G.story + 2}: ${CHAPTERS[G.story + 1].title}`;
+            nextLabel = G.story + 1 >= CHAPTERS.length ? t('Zum Feldzug') : CHAPTERS[G.story + 1].prep ? t('Weiter zur Vorbereitung') : t('Kapitel {n}: {title}', { n: G.story + 2, title: CHAPTERS[G.story + 1].title });
             chapterSel = Math.min(G.story + 1, CHAPTERS.length - 1);
           } else {
-            title = G.mode === 'endless' ? 'Die Grenze ist gefallen' : 'Gefallen';
-            text = 'Versuch es gleich noch einmal – du hast alles, was du brauchst.';
+            title = G.mode === 'endless' ? t('Die Grenze ist gefallen') : t('Gefallen');
+            text = t('Versuch es gleich noch einmal – du hast alles, was du brauchst.');
           }
         } else if (G.mode === 'endless') {
           const rec = records(), best = rec[G.mapId] || 0, survived = Math.max(0, G.waveNo - 1);
           if (survived > best) { rec[G.mapId] = survived; store.set('records', rec); }
-          title = 'Die Burg ist gefallen';
-          text = `Du hast ${survived} ${survived === 1 ? 'Welle' : 'Wellen'} gehalten. ${survived > best ? 'Neuer Rekord!' : `Rekord auf diesem Feld: ${best}.`}`;
-          const bosses = Math.floor(survived / 5); gold = survived * ECON.perWave + bosses * ECON.perBoss; why = `${survived} Wellen${bosses ? `, ${bosses} Boss` : ''}`;
+          title = t('Die Burg ist gefallen');
+          text = (survived === 1 ? t('Du hast 1 Welle gehalten.') : t('Du hast {n} Wellen gehalten.', { n: survived })) + ' ' + (survived > best ? t('Neuer Rekord!') : t('Rekord auf diesem Feld: {n}.', { n: best }));
+          const bosses = Math.floor(survived / 5); gold = survived * ECON.perWave + bosses * ECON.perBoss; why = t('{n} Wellen', { n: survived }) + (bosses ? ', ' + t('{n} Boss', { n: bosses }) : '');
         } else if (won) {
           const i = DIFF_ORDER.indexOf(G.diff);
           if (i > progress()) store.set('progress', i);
           next = i < DIFF_ORDER.length - 1;
-          if (next) nextLabel = `Nächste Stufe: ${DIFFS[DIFF_ORDER[i + 1]].name}`;
-          title = 'Sieg!';
-          text = `Die Burg von ${foe} liegt in Trümmern – nach ${G.round} Runden auf Stufe ${DIFFS[G.diff].name}.${next ? ` Als Nächstes: ${DIFFS[DIFF_ORDER[i + 1]].name}.` : ' Du hast den Feldzug gemeistert!'}`;
-          gold = ECON.duelWin[i]; why = `Sieg auf ${DIFFS[G.diff].name}`;
-          if (!Meta.s.cleared.includes(G.diff)) { Meta.s.cleared.push(G.diff); gold += ECON.firstClear; why += ', erster Sieg'; }
+          if (next) nextLabel = t('Nächste Stufe: {diff}', { diff: DIFFS[DIFF_ORDER[i + 1]].name });
+          title = t('Sieg!');
+          text = t('Die Burg von {foe} liegt in Trümmern – nach {n} Runden auf Stufe {diff}.', { foe, n: G.round, diff: DIFFS[G.diff].name }) + ' ' + (next ? t('Als Nächstes: {diff}.', { diff: DIFFS[DIFF_ORDER[i + 1]].name }) : t('Du hast den Feldzug gemeistert!'));
+          gold = ECON.duelWin[i]; why = t('Sieg auf {diff}', { diff: DIFFS[G.diff].name });
+          if (!Meta.s.cleared.includes(G.diff)) { Meta.s.cleared.push(G.diff); gold += ECON.firstClear; why += ', ' + t('erster Sieg'); }
         } else {
-          title = 'Gefallen';
-          text = `${foe} hat deine Burg erobert. Sammle dein Heer und versuch es erneut.`;
-          gold = ECON.duelLoss; why = 'Trostpreis';
+          title = t('Gefallen');
+          text = t('{foe} hat deine Burg erobert. Sammle dein Heer und versuch es erneut.', { foe });
+          gold = ECON.duelLoss; why = t('Trostpreis');
         }
         if (gold) Meta.earn(gold); else Meta.save();
         const U = Meta.unlocks();
-        $('overGold').innerHTML = gold ? `<span class="goldchip big">+${gold}</span> ${why}${U.booster ? ` · <button id="overPacks" class="linkish">Booster öffnen (${Meta.s.gold} Gold)</button>` : ''}` : '';
+        $('overGold').innerHTML = gold ? `<span class="goldchip big">+${num(gold)}</span> ${why}${U.booster ? ` · <button id="overPacks" class="linkish">${t('Booster öffnen ({n} Gold)', { n: num(Meta.s.gold) })}</button>` : ''}` : '';
         const op = $('overPacks'); if (op) op.onclick = () => openColl('packs');
         sound.play(won ? 'win' : 'lose');
         coachStop();
@@ -612,5 +632,5 @@ import { GLYPH, mapIcon } from './icons.js';
   let installEvt = null;
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
   $('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').hidden = true; };
-  addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast('Stack & Siege ist installiert.'); });
+  addEventListener('appinstalled', () => { $('installBtn').hidden = true; toast(t('Stack & Siege ist installiert.')); });
 }

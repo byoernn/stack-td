@@ -34,7 +34,7 @@ const CURVES = {
   '×5 [1,5,25,125,625]': [1, 5, 25, 125, 625],
 };
 const N = +(process.argv[2] || 40);
-if (process.argv[1].endsWith('balance.mjs')) {
+if (process.argv[1]?.endsWith('balance.mjs')) {
   for (const [name, curve] of Object.entries(CURVES)) {
     setStarCurve(curve);
     const row = [];

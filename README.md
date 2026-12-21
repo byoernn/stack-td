@@ -25,11 +25,25 @@ Dark-Fantasy-Tower-Defense trifft Kartenspiel: Baue Türme auf Runensockeln, lad
 
 ### Als App installieren
 
-Stack & Siege ist eine PWA: Im Browser „App installieren“ (Startbildschirm) bzw. „Zum Home-Bildschirm“ wählen. Danach startet es im Vollbild und läuft auch offline.
+Stack & Siege ist eine PWA: Im Browser „App installieren“ (Startbildschirm) bzw. „Zum Home-Bildschirm“ wählen. Danach startet es im Vollbild und läuft auch offline. Alle Dateien, auch Three.js und die Schriften, liegen im Repo; das Spiel lädt nichts von fremden Servern. Hoch- und Querformat, Touch und Geräte mit Notch werden unterstützt.
+
+### Sprachen
+
+Deutsch und Englisch. Die Sprache folgt der Browsereinstellung (sonst Deutsch) und lässt sich im Startbildschirm umstellen. Der deutsche Text steht im Code in `t('…')` und ist zugleich der Schlüssel; die Übersetzungen liegen in `js/lang/`. Neue Sprache: Tabelle nach dem Muster von `js/lang/en.js` anlegen und in `js/i18n.js` eintragen. `node scripts/i18n-keys.mjs en` zeigt fehlende Einträge.
+
+### Erfolge und Stufen
+
+20 Erfolge (Story-Kapitel, Feldzug-Stufen, Booster, Schmiede, Sternkarten, Sammlung, Endlos-Wellen) und 10 Stufen von Rekrut bis Legende der Grenze. XP gibt es für jedes verdiente Gold und 100 je Erfolg. Übersicht in der Kriegskammer unter „Erfolge“.
+
+Nach jedem Speichern schreibt das Spiel zusätzlich `localStorage['truegames.progress']` (Format v1: XP, Stufe, alle Erfolge mit Zeitpunkt, bis zu 10 Kennzahlen, Titel auf Deutsch und Englisch) für den TrueGames-Katalog. Im Browser bleibt der Eintrag ungenutzt. Das Spiel kommt ohne Werbung, Käufe und Tracking aus; Booster gibt es nur für erspieltes Gold.
+
+### Katalogbilder
+
+`promo/de/` und `promo/en/`: Cover (1920×1080) und je fünf Screenshots für Handy (Hochformat), Tablet (Querformat) und Desktop.
 
 ### Technik
 
-3D-Diorama mit Three.js, kein Build-Schritt: reine HTML/CSS/JS-Module, läuft direkt auf GitHub Pages. Miniatur-Look in der Dämmerung mit prozeduralen Stein-, Holz- und Ziegeltexturen, Fackellicht, Bloom, Nebel und Glut. Kartenbilder werden beim Start aus den 3D-Modellen gerendert. Musik und Effekte entstehen live mit Web Audio; das Projekt enthält keine Bild- oder Audiodateien (außer den Screenshots hier).
+3D-Diorama mit Three.js, kein Build-Schritt: reine HTML/CSS/JS-Module, läuft direkt auf GitHub Pages. Miniatur-Look in der Dämmerung mit prozeduralen Stein-, Holz- und Ziegeltexturen, Fackellicht, Bloom, Nebel und Glut. Kartenbilder werden beim Start aus den 3D-Modellen gerendert. Musik und Effekte entstehen live mit Web Audio; das Projekt enthält keine Bild- oder Audiodateien außer Icons und Katalogbildern. Schriften: Grenze Gotisch und Alegreya Sans (SIL Open Font License, `fonts/OFL.txt`).
 
 ## Regeln des Feldzugs (Kurzfassung)
 
@@ -88,6 +102,8 @@ python3 -m http.server 8000
 | `js/audio.js` | Prozeduraler Sound |
 | `js/icons.js` | UI-Glyphen und Map-Vorschau |
 | `js/meta.js` | Gold, Sammlung, Deck, Booster, Schmiede und Freischaltungen (im localStorage) |
+| `js/i18n.js`, `js/lang/` | Mehrsprachigkeit (Deutsch, Englisch) |
+| `js/achievements.js` | Erfolge, XP, Stufen und die TrueGames-Fortschrittsdatei |
 | `js/story.js` | Die acht Story-Kapitel mit Einstellungen, Hinweisen und Belohnungen |
 | `scripts/balance.mjs` | Balance-Simulation ohne Grafik (Sternkurven im Vergleich) |
 | `js/main.js` | Oberfläche, Eingaben, Spielschleife |

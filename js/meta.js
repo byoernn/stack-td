@@ -1,6 +1,7 @@
 // Fortschritt außerhalb der Schlacht: Gold, Kartensammlung, Deck, Booster, Schmiede und Story-Freischaltungen.
 // Alles liegt im localStorage des Browsers.
 import { CARDS, DECK, ECON, FUSE, MAX_STAR, STARABLE, RULES, baseOf, starOf, starId } from './data.js';
+import { t } from './i18n.js';
 
 const KEY = 'stacksiege-meta';
 const count = arr => arr.reduce((m, id) => ((m[id] = (m[id] || 0) + 1), m), {});
@@ -31,10 +32,16 @@ export const Meta = {
     if (!this.s.coll) this.s = fresh();
     // Alte Elite-Karten (5 gleiche) entsprechen jetzt 2 Sternen
     for (const k of ['coll', 'seen']) for (const id of Object.keys(this.s[k])) if (id.endsWith('_e')) { const n = id.slice(0, -2) + '_s2'; this.s[k][n] = (this.s[k][n] || 0) + this.s[k][id]; delete this.s[k][id]; }
+    // Tatsächlich gewonnene Kapitel (Überspringen zählt nicht); ältere Spielstände: alle bisher abgeschlossenen
+    if (!Array.isArray(this.s.chaptersWon)) this.s.chaptersWon = Array.from({ length: Math.min(8, this.s.story) }, (_, i) => i);
     this.s.deck = this.s.deck.map(id => (id.endsWith('_e') ? id.slice(0, -2) + '_s2' : id)).filter(id => CARDS[id]);
     return this;
   },
-  save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* egal */ } },
+  onSave: null,   // z. B. Erfolge prüfen (js/achievements.js)
+  save() {
+    try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* egal */ }
+    if (this.onSave && !this.saving) { this.saving = true; try { if (this.onSave()) localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* egal */ } this.saving = false; }
+  },
 
   // ---------- Freischaltungen durch den Story-Modus ----------
   // Kapitel 1–3: keine Turmstapel, Kapitel 4: bis Stufe 3, ab Kapitel 8: bis Stufe 5
@@ -55,18 +62,18 @@ export const Meta = {
 
   // Beliebig viele gleiche Karten – begrenzt nur durch die Sammlung und 30 Plätze
   canAdd(id) {
-    if (this.s.deck.length >= ECON.deckSize) return `Das Deck ist voll (${ECON.deckSize}).`;
-    if (this.inDeck(id) >= this.owned(id)) return 'Keine weitere Karte in der Sammlung.';
+    if (this.s.deck.length >= ECON.deckSize) return t('Das Deck ist voll ({n}).', { n: ECON.deckSize });
+    if (this.inDeck(id) >= this.owned(id)) return t('Keine weitere Karte in der Sammlung.');
     return '';
   },
   add(id) { const e = this.canAdd(id); if (!e) { this.s.deck.push(id); this.save(); } return e; },
-  remove(id) { const i = this.s.deck.lastIndexOf(id); if (i < 0) return 'Nicht im Deck.'; this.s.deck.splice(i, 1); this.save(); return ''; },
+  remove(id) { const i = this.s.deck.lastIndexOf(id); if (i < 0) return t('Nicht im Deck.'); this.s.deck.splice(i, 1); this.save(); return ''; },
   recruits() { return Math.max(0, ECON.deckSize - this.s.deck.length); },
   // Deck für die Schlacht: fehlende Plätze füllen Rekruten
   playDeck() { return [...this.s.deck, ...Array(this.recruits()).fill('recruit')]; },
   deckError() {
-    if (this.s.deck.length > ECON.deckSize) return `Dein Deck hat mehr als ${ECON.deckSize} Karten.`;
-    for (const [id, n] of Object.entries(this.deckCounts())) if (n > this.owned(id)) return `Zu viele ${CARDS[id].name} im Deck.`;
+    if (this.s.deck.length > ECON.deckSize) return t('Dein Deck hat mehr als {n} Karten.', { n: ECON.deckSize });
+    for (const [id, n] of Object.entries(this.deckCounts())) if (n > this.owned(id)) return t('Zu viele {card} im Deck.', { card: CARDS[id].name });
     return '';
   },
   // Säubert das Deck nach Schmieden o. Ä.
@@ -96,7 +103,7 @@ export const Meta = {
     this.save();
   },
 
-  earn(n) { this.s.gold += n; this.save(); return n; },
+  earn(n) { this.s.gold += n; this.s.earned = (this.s.earned || 0) + n; this.save(); return n; },
 
   // ---------- Booster ----------
   rollStar() {
@@ -106,7 +113,7 @@ export const Meta = {
     return 1;
   },
   openPack() {
-    if (this.s.gold < ECON.packPrice) return { err: 'Nicht genug Gold.' };
+    if (this.s.gold < ECON.packPrice) return { err: t('Nicht genug Gold.') };
     this.s.gold -= ECON.packPrice;
     const stars = Array.from({ length: ECON.packSize }, () => this.rollStar());
     const last = ECON.packSize - 1;
@@ -130,9 +137,9 @@ export const Meta = {
 
   // ---------- Schmiede: 5 gleiche Karten einer Stufe → 1 Karte der nächsten Stufe ----------
   canForge(id) {
-    if (!canStar(id)) return 'Zauber lassen sich nicht schmieden.';
-    if (starOf(id) >= MAX_STAR) return 'Schon legendär.';
-    if (this.owned(id) < FUSE) return `Du brauchst ${FUSE} Stück (hast ${this.owned(id)}).`;
+    if (!canStar(id)) return t('Zauber lassen sich nicht schmieden.');
+    if (starOf(id) >= MAX_STAR) return t('Schon legendär.');
+    if (this.owned(id) < FUSE) return t('Du brauchst {n} Stück (hast {have}).', { n: FUSE, have: this.owned(id) });
     return '';
   },
   forge(id) {
@@ -143,6 +150,7 @@ export const Meta = {
     this.s.coll[id] -= FUSE;
     this.s.coll[up] = (this.s.coll[up] || 0) + 1;
     this.s.seen[up] = 1;
+    this.s.forged = (this.s.forged || 0) + 1;
     this.fixDeck();
     // Lagen die verschmolzenen Karten im Deck, nimmt die neue Karte ihren Platz ein
     if (wasInDeck > this.inDeck(id) && this.s.deck.length < ECON.deckSize) this.s.deck.push(up);
