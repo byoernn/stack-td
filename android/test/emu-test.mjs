@@ -60,6 +60,13 @@ try {
   // Duell auf Ödland, der Bot spielt für den Spieler
   await page.click('[data-map=oedland]'); await page.click('[data-diff=blutmond]'); await page.click('#startBtn'); await sleep(2500);
   shot('4-duell');
+  const canvasPng = async name => {
+    const url = await page.evaluate(() => { const sc = window.__stackSiege.scene; sc.composer.render(); return sc.renderer.domElement.toDataURL('image/png'); });
+    writeFileSync(`${OUT}/${name}.png`, Buffer.from(url.split(',')[1], 'base64'));
+    return page.evaluate(() => { const sc = window.__stackSiege.scene, gl = sc.renderer.getContext(); sc.composer.render(); const px = new Uint8Array(4 * 64); gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, px); let sum = 0; for (const v of px) sum += v; return { avg: Math.round(sum / px.length), w: gl.drawingBufferWidth, h: gl.drawingBufferHeight, lost: gl.isContextLost(), canvas: [sc.renderer.domElement.clientWidth, sc.renderer.domElement.clientHeight] }; });
+  };
+  step('Zeichenfläche', await canvasPng('4b-canvas-direkt'));
+  writeFileSync(`${OUT}/diagnose.txt`, await page.evaluate(() => window.__diag ? window.__diag.report() : 'kein __diag'));
   const play = secs => page.evaluate(async secs => {
     const Game = await import(new URL('js/game.js', location.href).href); const S = window.__stackSiege, G = S.G;
     const t0 = performance.now(); let frames = 0;
@@ -78,7 +85,7 @@ try {
   shot('5-duell-spaeter');
 
   // Querformat
-  adb('shell settings put system accelerometer_rotation 0'); adb('shell settings put system user_rotation 1'); await sleep(4000);
+  adb('emu rotate'); await sleep(5000);
   step('quer', { size: await page.evaluate(() => [innerWidth, innerHeight]) });
   shot('6-quer-duell');
   step('Duell quer', await play(20));
@@ -92,7 +99,7 @@ try {
   step('Partie verlassen', { start: await page.evaluate(() => !document.getElementById('start').classList.contains('hidden')) });
 
   // Endlos auf Ödland im Hochformat
-  adb('shell settings put system user_rotation 0'); await sleep(4000);
+  adb('emu rotate'); adb('emu rotate'); adb('emu rotate'); await sleep(5000);
   await page.click('[data-mode=endless]'); await page.click('[data-map=oedland]'); await page.click('#startBtn'); await sleep(2000);
   await page.evaluate(async () => { const Game = await import(new URL('js/game.js', location.href).href); const G = window.__stackSiege.G;
     for (const c of [...G.players.p.hand]) { const sl = Game.validSlots(G, 'p', c.id); Game.playCard(G, 'p', c.uid, sl[0]); } Game.endTurn(G, 'p'); });
@@ -108,8 +115,8 @@ try {
 
   // Zurück auf dem Startbildschirm beendet die App
   adb('shell input keyevent 4'); await sleep(2500);
-  let alive = ''; try { alive = adb(`shell pidof ${PKG}`); } catch { alive = ''; }
-  step('Zurück auf Start', { appBeendet: !alive });
+  const top = adb('shell dumpsys activity activities').split('\n').find(l => /topResumedActivity|mResumedActivity/.test(l)) || '';
+  step('Zurück auf Start', { appImVordergrund: top.includes(PKG), top: top.trim() });
 } catch (e) {
   R.errors.push('TEST: ' + (e.stack || e));
   try { shot('fehler'); } catch { /* egal */ }
