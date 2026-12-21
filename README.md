@@ -51,6 +51,10 @@ Gebaut wird automatisch von GitHub Actions (`.github/workflows/android.yml`), so
 
 Ohne Schlüssel ist das Release unsigniert. Zum Signieren einmalig einen Schlüssel erzeugen, zum Beispiel mit `keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias stacksiege`, und als Repository-Secrets hinterlegen: `ANDROID_KEYSTORE_BASE64` (Ausgabe von `base64 -w0 release.jks`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Ein Tag wie `v1.0.0` erzeugt zusätzlich ein GitHub-Release mit den Dateien. Lokal geht es mit Android Studio (Ordner `android/` öffnen) oder `gradle assembleDebug` im Ordner `android/`.
 
+**Emulator-Test:** `.github/workflows/android-emulator.yml` startet die Debug-APK in einem Pixel-7-Emulator (Android 14), spielt automatisch, dreht ins Querformat, prüft Zurück-Taste und Neustart und legt Screenshots, `results.json` und logcat im Branch `emulator-results` ab.
+
+**Diagnose:** Regeln (?) → „Diagnose“ zeigt einen Bericht mit Geräte- und Grafikdaten, Bildrate, Fehlern und den letzten Spielereignissen. In der App lässt er sich teilen oder unter „Downloads“ speichern, im Browser herunterladen oder kopieren. Gesendet wird nichts automatisch.
+
 ### Sprachen
 
 Deutsch und Englisch. Die Sprache folgt der Browsereinstellung (sonst Deutsch) und lässt sich im Startbildschirm umstellen. Der deutsche Text steht im Code in `t('…')` und ist zugleich der Schlüssel; die Übersetzungen liegen in `js/lang/`. Neue Sprache: Tabelle nach dem Muster von `js/lang/en.js` anlegen und in `js/i18n.js` eintragen. `node scripts/i18n-keys.mjs en` zeigt fehlende Einträge.

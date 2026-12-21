@@ -16,6 +16,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Stack&amp;Siege">
+<script src="js/diag.js"></script>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -94,7 +95,7 @@
         <li data-i18n><b>Königskarte:</b> Liegt sie in einem voll geladenen Stack, entfesselt dein König seinen Spezialangriff. Beim vorzeitigen Auslösen verpufft sie.</li>
       </ol>
       <p data-i18n class="keys">Leertaste: Zug beenden · R: Stack auslösen · Esc: Auswahl abbrechen · Ziehen dreht die Kamera, Mausrad zoomt.</p>
-      <button data-i18n id="rulesClose" class="primary">Verstanden</button>
+      <div class="rulebtns"><button data-i18n id="diagBtn">Diagnose</button><button data-i18n id="rulesClose" class="primary">Verstanden</button></div>
     </div>
   </section>
 
@@ -133,6 +134,14 @@
     </div>
   </section>
 
+  <section id="diag" class="overlay hidden" aria-label="Diagnose" data-i18n-attr="aria-label">
+    <div class="panel">
+      <h2 data-i18n>Diagnose</h2>
+      <p data-i18n class="hint">Dieser Bericht bleibt auf deinem Gerät, bis du ihn selbst teilst. Er enthält Geräte- und Grafikdaten, Fehlermeldungen und deinen Spielfortschritt, aber keine persönlichen Daten.</p>
+      <pre id="diagText"></pre>
+      <div class="rulebtns"><button data-i18n id="diagShare">Teilen</button><button data-i18n id="diagSave">Herunterladen</button><button data-i18n id="diagCopy">Kopieren</button><button data-i18n id="diagClose" class="primary">Schließen</button></div>
+    </div>
+  </section>
   <section id="over" class="overlay hidden">
     <div class="panel center">
       <h1 id="overTitle"></h1>

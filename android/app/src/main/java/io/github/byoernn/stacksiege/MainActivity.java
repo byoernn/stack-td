@@ -2,10 +2,20 @@ package io.github.byoernn.stacksiege;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
+import android.webkit.JavascriptInterface;
+import android.widget.Toast;
+import org.json.JSONObject;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -31,6 +41,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // Nur in der Debug-APK: WebView per DevTools erreichbar (für automatische Tests)
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         web = new WebView(this);
         web.setBackgroundColor(0xFF14121A);
         setContentView(web);
@@ -44,6 +56,8 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setSupportZoom(false);
         s.setTextZoom(100);
+
+        web.addJavascriptInterface(new Bridge(), "StackSiegeApp");
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
                 .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
@@ -66,6 +80,57 @@ public class MainActivity extends Activity {
 
         if (state != null) web.restoreState(state);
         else web.loadUrl(START);
+    }
+
+    /** Für den Diagnose-Bericht des Spiels: Infos, Teilen, Speichern in „Downloads“, Kopieren. */
+    private class Bridge {
+        @JavascriptInterface
+        public String info() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("version", BuildConfig.VERSION_NAME);
+                o.put("code", BuildConfig.VERSION_CODE);
+                o.put("android", Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")");
+                o.put("device", Build.MANUFACTURER + " " + Build.MODEL);
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void share(String name, String text) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_SUBJECT, name);
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(i, "Diagnose teilen"));
+            });
+        }
+
+        @JavascriptInterface
+        public void save(String name, String text) {
+            if (Build.VERSION.SDK_INT < 29) { share(name, text); return; }
+            runOnUiThread(() -> {
+                try {
+                    ContentValues v = new ContentValues();
+                    v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                    Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+                    try (OutputStream out = getContentResolver().openOutputStream(uri)) { out.write(text.getBytes(StandardCharsets.UTF_8)); }
+                    Toast.makeText(MainActivity.this, "Gespeichert unter Downloads/" + name, Toast.LENGTH_LONG).show();
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Speichern fehlgeschlagen: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(() -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(ClipData.newPlainText("Stack & Siege – Diagnose", text));
+            });
+        }
     }
 
     private void fullscreen() {

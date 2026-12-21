@@ -447,4 +447,11 @@ export default {
   'Ausweichen {n} %': 'Dodge {n}%',
   'Partie verlassen': 'Leave match',
   'Grafik automatisch auf niedrig gestellt': 'Graphics switched to low automatically',
+  'Diagnose': 'Diagnostics',
+  'Dieser Bericht bleibt auf deinem Gerät, bis du ihn selbst teilst. Er enthält Geräte- und Grafikdaten, Fehlermeldungen und deinen Spielfortschritt, aber keine persönlichen Daten.': 'This report stays on your device until you share it yourself. It contains device and graphics data, error messages and your game progress, but no personal data.',
+  'Teilen': 'Share',
+  'Herunterladen': 'Download',
+  'Kopieren': 'Copy',
+  'Bericht kopiert': 'Report copied',
+  'Text markiert – jetzt kopieren': 'Text selected – copy it now',
 };

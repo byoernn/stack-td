@@ -1,4 +1,4 @@
-:root{
+:root{--sa-top:env(safe-area-inset-top,0px);--sa-right:env(safe-area-inset-right,0px);--sa-bottom:env(safe-area-inset-bottom,0px);--sa-left:env(safe-area-inset-left,0px);
   color-scheme:dark;
   --night:#14121a; --panel:rgba(17,14,19,.9); --edge:#4d3f2c; --edge-hi:#8a6d40;
   --gold:#d6ae62; --gold-hi:#f3d79a; --ember:#ff7a2f; --ink:#ece3cf; --muted:#a99f8c;
@@ -139,6 +139,8 @@ body.nogame #speed,body.nogame #logBtn{display:none}
 .chip.master{border-color:#7a2a22;background:#24141a var(--grain)}
 .chip.master b{color:#ff9a7a}
 .chip.master.on{border-color:#ff7a5a;box-shadow:0 0 14px #ff5a3a55}
+.rulebtns{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+#diagText{white-space:pre-wrap;word-break:break-word;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:var(--ink);background:#0a090c;border:1px solid var(--edge-hi);border-radius:6px;padding:10px;max-height:52vh;overflow:auto;user-select:text;-webkit-user-select:text}
 .rulehead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .rulehead h2{margin-right:auto}
 

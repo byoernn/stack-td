@@ -163,6 +163,30 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('rulesBtn').onclick = $('helpBtn').onclick = showRules;
   // Partie ohne Belohnung verlassen und zurück zum Startbildschirm
   $('leaveBtn').onclick = () => { $('rules').classList.add('hidden'); $('log').classList.remove('on'); G = null; sel = null; coachStop(); sound.setBattle(false); $('start').classList.remove('hidden'); renderChoices(); };
+  // ---------- Diagnose: Bericht anzeigen, teilen, herunterladen ----------
+  function diagText() {
+    const g = G ? [`Partie: ${G.mode} auf ${G.mapId}${G.mode === 'duel' ? ' (' + G.diff + ')' : ''}, Runde ${G.round}, Welle ${G.waveNo}, Phase ${G.phase}`, 'Letzte Ereignisse:', ...G.log.slice(-25).map(l => '  ' + String(l.msg).replace(/<[^>]+>/g, ''))].join('\n') : 'Keine laufende Partie.';
+    return window.__diag ? window.__diag.report(g) : g;
+  }
+  const diagFile = () => `stack-siege-diagnose-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`;
+  $('diagBtn').onclick = () => { $('diagText').textContent = diagText(); $('diagShare').hidden = !(window.StackSiegeApp || navigator.share); $('rules').classList.add('hidden'); $('diag').classList.remove('hidden'); };
+  $('diagClose').onclick = () => $('diag').classList.add('hidden');
+  $('diagShare').onclick = async () => {
+    const text = $('diagText').textContent;
+    if (window.StackSiegeApp) { window.StackSiegeApp.share(diagFile(), text); return; }
+    try { await navigator.share({ title: 'Stack & Siege – Diagnose', text }); } catch { /* abgebrochen */ }
+  };
+  $('diagSave').onclick = () => {
+    const text = $('diagText').textContent;
+    if (window.StackSiegeApp) { window.StackSiegeApp.save(diagFile(), text); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = diagFile(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $('diagCopy').onclick = async () => {
+    const text = $('diagText').textContent;
+    try { if (window.StackSiegeApp) window.StackSiegeApp.copy(text); else await navigator.clipboard.writeText(text); toast(t('Bericht kopiert')); }
+    catch { const r = document.createRange(); r.selectNodeContents($('diagText')); getSelection().removeAllRanges(); getSelection().addRange(r); toast(t('Text markiert – jetzt kopieren')); }
+  };
+
   // Im Hintergrund (Tab gewechselt, App pausiert): Ton anhalten
   const pauseAudio = hidden => { try { if (sound.ctx) hidden ? sound.ctx.suspend() : sound.ctx.resume(); } catch { /* egal */ } };
   document.addEventListener('visibilitychange', () => pauseAudio(document.hidden));
@@ -170,6 +194,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   // Zurück-Taste (Android-App, Browser-Verlauf): schließt Fenster der Reihe nach. false = nichts mehr offen
   window.__stackSiegeBack = () => {
     const open = id => !$(id).classList.contains('hidden');
+    if (open('diag')) { $('diag').classList.add('hidden'); return true; }
     if (open('rules')) { $('rules').classList.add('hidden'); return true; }
     if (open('coll')) { $('collClose').click(); return true; }
     if ($('log').classList.contains('on')) { $('log').classList.remove('on'); return true; }
