@@ -16,7 +16,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Stack&amp;Siege">
-<script src="js/diag.js"></script>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }
 </script>
@@ -94,6 +93,7 @@
         <li data-i18n><b>Sterne:</b> Karten gibt es mit 1 bis 5 Sternen. Mehr Sterne = mehr Leben, Angriff und Turmschaden, aber etwas höhere Glut-Kosten. Fünf gleiche Karten verschmilzt du in der Schmiede zu einer Karte mit einem Stern mehr.</li>
         <li data-i18n><b>Königskarte:</b> Liegt sie in einem voll geladenen Stack, entfesselt dein König seinen Spezialangriff. Beim vorzeitigen Auslösen verpufft sie.</li>
       </ol>
+      <p data-i18n class="hint">Datenschutz: Das Spiel hat keine Werbung, kein Tracking und lädt nichts von fremden Servern. Dein Spielstand bleibt auf diesem Gerät. Die Diagnose ist freiwillig und standardmäßig aus.</p>
       <p data-i18n class="keys">Leertaste: Zug beenden · R: Stack auslösen · Esc: Auswahl abbrechen · Ziehen dreht die Kamera, Mausrad zoomt.</p>
       <div class="rulebtns"><button data-i18n id="diagBtn">Diagnose</button><button data-i18n id="rulesClose" class="primary">Verstanden</button></div>
     </div>
@@ -137,11 +137,13 @@
   <section id="diag" class="overlay hidden" aria-label="Diagnose" data-i18n-attr="aria-label">
     <div class="panel">
       <h2 data-i18n>Diagnose</h2>
-      <p data-i18n class="hint">Dieser Bericht bleibt auf deinem Gerät, bis du ihn selbst teilst. Er enthält Geräte- und Grafikdaten, Fehlermeldungen und deinen Spielfortschritt, aber keine persönlichen Daten.</p>
+      <p data-i18n class="hint">Diagnose (freiwillig, standardmäßig aus): Wenn du sie einschaltest, speichert das Spiel technische Einträge in diesem Browser, zum Beispiel Fehlermeldungen, Ladezeiten und die Bildrate. Stack &amp; Siege sendet diese Einträge an keinen Server. Sie verlassen das Gerät nur, wenn du die Datei selbst speicherst und teilst. In der TrueGames-App gehen sie an das Diagnoseprotokoll der App. Gespeichert sind nur eine zufällige Lauf-ID, die Version, der Browsertyp, Gerät und Grafikchip und die technischen Einträge. Keine Namen, keine Eingaben, kein Spielstand. Nach 24 Stunden schaltet sich die Diagnose selbst aus. „Beenden“ schaltet sie aus und löscht die Einträge in diesem Browser.</p>
+      <p id="diagState" class="diagstate"></p>
       <pre id="diagText"></pre>
-      <div class="rulebtns"><button data-i18n id="diagShare">Teilen</button><button data-i18n id="diagSave">Herunterladen</button><button data-i18n id="diagCopy">Kopieren</button><button data-i18n id="diagClose" class="primary">Schließen</button></div>
+      <div class="rulebtns"><button data-i18n id="diagToggle" class="primary">Diagnose einschalten</button><button data-i18n id="diagSave">Datei speichern</button><button data-i18n id="diagShare">Teilen</button><button data-i18n id="diagCopy">Kopieren</button><button data-i18n id="diagClose">Schließen</button></div>
     </div>
   </section>
+  <div id="diagBand" role="status" hidden><span id="diagBandText"></span><button data-i18n id="diagBandSave">Datei speichern</button><button data-i18n id="diagBandStop">Beenden</button></div>
   <section id="over" class="overlay hidden">
     <div class="panel center">
       <h1 id="overTitle"></h1>

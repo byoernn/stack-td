@@ -40,6 +40,8 @@ try {
     size: await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio]),
     webgl: await page.evaluate(() => { const c = document.createElement('canvas').getContext('webgl2'); return c ? c.getParameter(c.RENDERER) : 'kein WebGL2'; }),
     ua: await page.evaluate(() => navigator.userAgent) });
+  // Diagnose nach TrueGames-Standard einschalten: ist anfangs aus
+  step('Diagnose', await page.evaluate(() => { const off = !window.__diag.diag.active; return { warAus: off, run: window.__diag.start() }; }));
   await sleep(3000); shot('1-start-neu');
 
   // Spielstand mit fertiger Story und Sammlung, dann neu laden
@@ -67,7 +69,7 @@ try {
     return page.evaluate(() => { const sc = window.__stackSiege.scene, gl = sc.renderer.getContext(); sc.composer.render(); const px = new Uint8Array(4 * 64); gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, px); let sum = 0; for (const v of px) sum += v; return { avg: Math.round(sum / px.length), floatRT: sc.floatRT, bloom: sc.bloom.enabled, w: gl.drawingBufferWidth, h: gl.drawingBufferHeight, lost: gl.isContextLost(), canvas: [sc.renderer.domElement.clientWidth, sc.renderer.domElement.clientHeight] }; });
   };
   try { step('Zeichenfläche', await within(canvasPng('4b-canvas-direkt'), 90000, 'Zeichenfläche')); } catch (e) { R.errors.push(e.message); }
-  try { writeFileSync(`${OUT}/diagnose.txt`, await within(page.evaluate(() => window.__diag ? window.__diag.report() : 'kein __diag'), 60000, 'Diagnose')); } catch (e) { R.errors.push(e.message); }
+  try { writeFileSync(`${OUT}/diagnose.json`, await within(page.evaluate(() => JSON.stringify(window.__diag.diag.exportRequest(), null, 1)), 60000, 'Diagnose')); writeFileSync(`${OUT}/diagnose.txt`, await page.evaluate(() => window.__diag.summary())); } catch (e) { R.errors.push(e.message); }
   const play = secs => page.evaluate(async secs => {
     const Game = await import(new URL('js/game.js', location.href).href); const S = window.__stackSiege, G = S.G;
     const t0 = performance.now(); let frames = 0;

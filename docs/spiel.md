@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 22.12.2026 · Status: abgenommen · Version 1.1.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 22.12.2026 · Status: abgenommen · Version 1.2.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -236,8 +236,9 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 | Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln |
 | Kriegskammer | Sammlung, Deckbau, Booster, Schmiede, Erfolge |
 | Partie | 3D-Feld, Hand, Stack, Glut, Burg-Leben, Protokoll |
-| Regeln | Kurzregeln. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |
-| Diagnose | Bericht zu Gerät, Grafik, Bildrate, Fehlern. Knöpfe: Teilen, Herunterladen, Kopieren. |
+| Regeln | Kurzregeln, Datenschutz. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |
+| Diagnose | Datenschutztext, Schalter „Diagnose einschalten“ oder „Beenden“, Lauf-ID, letzte Einträge. Knöpfe: Datei speichern, Teilen, Kopieren. |
+| Diagnose-Band | Oben, nur bei laufender Diagnose: „Diagnose aktiv · Lauf-ID“, „Datei speichern“, „Beenden“ |
 | Partie-Ende | Ergebnis, Gold, neue Erfolge, „Nochmal“ |
 
 ## 11. Bedienung

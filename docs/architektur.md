@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 22.12.2026 · Status: abgenommen · Version 1.1.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 22.12.2026 · Status: abgenommen · Version 1.2.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -58,6 +58,8 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
    └──── Android-App (WebView) ────────┘ nur beim Bau: Dateien liegen in der App
                 │
                 └─► Android: Teilen, Downloads, Zwischenablage (nur Diagnose)
+
+ TrueGames-App (WebView) ◄── window.TrueGames.postMessage ── Spiel (nur bei laufender Diagnose)
 ```
 
 | Nachbar | Schnittstelle | Richtung |
@@ -66,9 +68,10 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 | Browser-Speicher | `localStorage` | Spielstand, Einstellungen |
 | TrueGames-App | `localStorage['truegames.progress']`, Format v1 | Spiel schreibt, App liest |
 | Android-System | JavaScript-Brücke `StackSiegeApp` | Spiel ruft auf |
+| TrueGames-App, Diagnose | `window.TrueGames.postMessage()` mit OTLP-LogRecords | Spiel sendet, nur wenn die App das Objekt bereitstellt |
 | GitHub Actions | Workflows unter `.github/workflows/` | baut und prüft |
 
-Das Spiel sendet keine Daten an Server. Der Diagnosebericht verlässt das Gerät nur, wenn die Person ihn selbst teilt.
+Das Spiel sendet keine Daten an Server. Die Diagnose-Einträge verlassen das Gerät nur, wenn die Person die Datei selbst speichert oder teilt. In der TrueGames-App gehen sie an das Protokoll der App.
 
 ## 4. Lösungsstrategie
 
@@ -82,7 +85,7 @@ Das Spiel sendet keine Daten an Server. Der Diagnosebericht verlässt das Gerät
 
 | Baustein | Datei | Aufgabe |
 | --- | --- | --- |
-| Diagnose | `js/diag.js` | Sammelt Fehler, Warnungen und Bildrate. Lädt vor allen Modulen. Erstellt den Diagnosebericht. |
+| Diagnose | `js/diag.js` | Diagnose nach TrueGames-Standard mit `createDiag()`, Export, lesbare Zusammenfassung, Messwert `perf.fps` |
 | Daten | `js/data.js` | Karten, Könige, Felder, Feldzug-Stufen, Wirtschaft, Sternkurve. Hier wird balanciert. |
 | Spiellogik | `js/game.js` | Züge, Wellensimulation, Endlose Belagerung, KI |
 | Meta | `js/meta.js` | Gold, Sammlung, Deck, Booster, Schmiede, Freischaltungen |
@@ -97,6 +100,7 @@ Das Spiel sendet keine Daten an Server. Der Diagnosebericht verlässt das Gerät
 | Android-App | `android/` | WebView-Hülle, Brücke `StackSiegeApp` |
 | Werkzeuge | `scripts/` | Balancing-Simulationen, Prüfung der Übersetzung |
 | Katalogbilder | `promo/de/`, `promo/en/` | Cover mit 1920 × 1080 px und je 5 Screenshots für Handy, Tablet und Desktop |
+| Kern-Auszug | `vendor/truegames-core/` | `createDiag()` und `redact()` aus `truegames-core` 0.6.0, unverändert kopiert |
 | Drittcode | `vendor/`, `fonts/` | Three.js r170 (MIT-Lizenz), Schriften (SIL Open Font License) |
 
 ### Schnittstelle `StackSiegeApp` (nur Android-App)
@@ -119,7 +123,7 @@ Die App ruft diese Funktionen im Spiel auf:
 
 ### Start
 
-1. Der Browser lädt `index.html`, dann `js/diag.js`, dann die Module.
+1. Der Browser lädt `index.html`, dann `js/main.js`. Als erstes Modul lädt `js/diag.js`. Wenn eine Diagnose läuft, setzt es sie fort.
 2. `main.js` liest Sprache, Grafikstufe und Spielstand aus `localStorage`.
 3. `scene.js` baut die Szene und rendert die Kartenbilder aus den 3D-Modellen.
 4. Der Startbildschirm erscheint. Im Browser registriert sich der Service Worker.
@@ -200,10 +204,25 @@ Alle Daten liegen im `localStorage` des Geräts:
 
 ### Fehler und Diagnose
 
-- `js/diag.js` sammelt Fehler, abgelehnte Promises und Konsolen-Warnungen, höchstens 400 Einträge.
-- Es misst die Bildrate jede Sekunde, höchstens 180 Werte.
-- Der Bericht enthält Version, Gerät, Bildschirm, Grafikchip, Bildrate, Spielstand-Zusammenfassung und Protokoll.
-- Der Bericht verlässt das Gerät nur, wenn die Person ihn teilt, speichert oder kopiert.
+Die Diagnose folgt dem TrueGames-Standard in `truegames-core`, Datei `docs/diagnose.md`.
+
+- Die Diagnose ist standardmäßig aus. Die Person schaltet sie unter Regeln → „Diagnose“ ein, oder mit `?diag=1` in der Adresse.
+- Beim Einschalten entsteht eine Lauf-ID mit 10 Zeichen. Solange die Diagnose läuft, zeigt das Spiel oben das Band „Diagnose aktiv · Lauf-ID“ mit „Datei speichern“ und „Beenden“.
+- Nach 24 h schaltet sich die Diagnose selbst aus. „Beenden“ löscht die Einträge.
+- Die Einträge liegen als OTLP-LogRecords in `localStorage['truegames.diag.v1']`, höchstens 400 KB.
+- Erfasst werden: Fehler, abgelehnte Promises, `console.error`, `console.warn`, Ladezeiten, Bildrate alle 5 s, Gerät und Grafikchip beim Start, Grafikstufe, Start und Ende jeder Partie.
+- `redact()` aus dem Kern schwärzt jeden Eintrag. Das Spiel übergibt an `diag.log()` keine Namen, keinen Freitext und keinen Spielstand.
+- `service.name` ist `stack-td`. `service.version` steht in `js/diag.js` (`VERSION`).
+
+Export:
+
+| Umgebung | Weg |
+| --- | --- |
+| Browser | Download der Datei `truegames-diag-stack-td-<Lauf-ID>.json` |
+| Android-App von Stack & Siege | `StackSiegeApp.save()` legt die Datei unter „Downloads“ ab. „Teilen“ nutzt `StackSiegeApp.share()`. |
+| TrueGames-App | `createDiag()` übergibt die Einträge an `window.TrueGames`. |
+
+Stack & Siege hat keinen Worker. Darum gibt es keinen Versand an den Sammeldienst `truegames-diag`, siehe Entscheidung E9.
 
 ### Datenschutz
 
@@ -221,6 +240,8 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | E6 | 12.2026 | Android als WebView-Hülle mit WebViewAssetLoader | Ein Code für Web und App, keine Berechtigungen | Capacitor, Cordova, TWA |
 | E7 | 21.12.2026 | Rollendes Release `android-latest` statt Tag-Releases | Feste Download-Adresse für Tests | nur Tags |
 | E8 | 21.12.2026 | 8-Bit-Nachbearbeitung, wenn Halbfloat-Puffer fehlen | Im Emulator blieb das 3D-Feld schwarz. | Nachbearbeitung abschalten |
+| E9 | 22.12.2026 | Diagnose nach TrueGames-Standard, ohne eigenen Worker | Gemeinsames Format für alle Spiele. GitHub Pages bleibt kostenlos und ohne Server. | Eigener Worker mit Versand an `truegames-diag`, eigener Diagnosebericht |
+| E10 | 22.12.2026 | Kern-Module als Kopie unter `vendor/truegames-core/` | Kein Build-Schritt, keine Fremd-Hosts | npm-Paket, Laden von GitHub |
 
 ## 10. Qualitätsanforderungen
 
@@ -228,6 +249,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | --- | --- |
 | Eine Wertänderung macht keine Feldzug-Stufe unspielbar. | `node scripts/tiers.mjs` misst die Siegquote je Feldzug-Stufe. `node scripts/progress.mjs` simuliert den Fortschritt über Hunderte Partien. |
 | Jede sichtbare Zeichenkette hat eine Übersetzung. | `node scripts/i18n-keys.mjs en` meldet fehlende und unbenutzte Einträge. |
+| Die Diagnose ist anfangs aus und erzeugt gültige OTLP-Dateien. | Emulator-Test: Schritt „Diagnose“, Dateien `diagnose.json` und `diagnose.txt` |
 | Die App startet auf Android 14 und übersteht Drehen, Zurück-Taste und Neustart. | `android-emulator.yml` mit Pixel-7-Emulator, Ergebnisse im Branch `emulator-results` |
 | Das Spiel läuft lokal ohne Server-Werkzeuge. | `python3 -m http.server 8000`, dann `http://localhost:8000` öffnen |
 
@@ -244,11 +266,11 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 
 | Risiko | Folge | Gegenmaßnahme |
 | --- | --- | --- |
-| Schwache oder ungewöhnliche GPUs | 3D-Feld schwarz oder langsam | 8-Bit-Rückfall, automatische Grafikstufe, Diagnosebericht. Auf echten Geräten noch nicht bestätigt. |
+| Schwache oder ungewöhnliche GPUs | 3D-Feld schwarz oder langsam | 8-Bit-Rückfall, automatische Grafikstufe, Diagnose. Auf echten Geräten noch nicht bestätigt. |
 | `localStorage` wird gelöscht | Spielstand weg | Vorschlag: Export und Import des Spielstands |
 | Release-APK ist unsigniert | Kein Play-Store-Upload möglich | Secrets für den Schlüssel anlegen, siehe Kapitel 7 |
 | Zwei Pages-Deploys pro Push | Ein Deploy kann fehlschlagen. | In den Pages-Einstellungen „GitHub Actions“ als Quelle wählen. |
-| Emulator mit Software-Grafik ist sehr langsam (2 Bilder pro Sekunde) | Emulator-Test bricht im Duell ab. | Test auf echten Geräten mit Diagnosebericht |
+| Emulator mit Software-Grafik ist sehr langsam (2 Bilder pro Sekunde) | Emulator-Test bricht im Duell ab. | Test auf echten Geräten mit Diagnose |
 
 ## 12. Glossar
 
@@ -261,7 +283,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Booster | Pack „Kriegsbeute“ mit 5 Karten für 100 Gold |
 | Burg | Ziel der Wellen. Wenn ihre Leben 0 erreichen, ist die Partie verloren. |
 | Deck | Die 30 Karten, aus denen eine Person in der Partie zieht |
-| Diagnosebericht | Text mit Geräte-, Grafik- und Fehlerdaten zum Teilen |
+| Diagnose | Freiwilliges Aufzeichnen technischer Einträge zur Fehlersuche, nach TrueGames-Standard |
 | Endlose Belagerung | Spielmodus: Die Person hält Welle für Welle gegen die Horde. |
 | Feld | Spielbrett mit Sockeln, Wegen und 2 Burgen, zum Beispiel Kristall |
 | Feldzug | Spielmodus: Duell gegen die KI in 7 Feldzug-Stufen |
@@ -272,11 +294,14 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Halbfloat-Puffer | Grafikspeicher mit 16-Bit-Gleitkommawerten für die Nachbearbeitung |
 | Horde | Die feindlichen Monster der Endlosen Belagerung |
 | KI | Der Computergegner im Feldzug |
+| Lauf-ID | Zufällige Kennung aus 10 Zeichen für einen Diagnoselauf (`truegames.run`) |
+| LogRecord | Ein Diagnose-Eintrag nach dem Datenmodell von OpenTelemetry |
 | Königskarte | Karte, die im voll geladenen Stack den Spezialangriff des Königs auslöst |
 | Kriegskammer | Bildschirm für Sammlung, Deck, Booster, Schmiede und Erfolge |
 | Meisterdeck | Deck der KI auf den Meisterstufen mit den neueren Karten |
 | Meisterstufe | Feldzug-Stufe Blutmond, Schattenkönig oder Weltenende |
 | Nachbearbeitung | Effekte nach dem Rendern, zum Beispiel Bloom |
+| OTLP-JSON | JSON-Form des OpenTelemetry-Protokolls. Format der Diagnose-Datei. |
 | Partie | Ein Spiel von Anfang bis Sieg oder Niederlage |
 | PWA | Progressive Web App. Webseite, die sich installieren lässt und offline läuft. |
 | Rang | Titel aus den XP, von Rekrut bis Legende der Grenze. |

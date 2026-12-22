@@ -8,6 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MAPS, RULES, CARDS, baseOf, starOf } from './data.js';
+import { diag } from './diag.js';
 import { lanes, towerStats } from './game.js';
 import * as T from './gfx/textures.js';
 import { M, TEAM, initMaterials, mesh, towerModel, eliteHalo, unitModel, animateUnit, castleModel, kingModel, spellModel, pineGeometry, deadTreeGeometry, rockGeometry, graveGeometry, pillarModel, brazierModel } from './gfx/models.js';
@@ -106,7 +107,7 @@ export class Scene3D {
     // Kann die GPU nicht in Halbfloat-Puffer zeichnen (manche ältere Geräte, Emulatoren), bliebe das Bild
     // schwarz: dann 8-Bit-Puffer und kein Bloom
     this.floatRT = r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float');
-    if (!this.floatRT) window.__diag?.log('GRAFIK', 'Keine Halbfloat-Puffer: Nachbearbeitung mit 8 Bit, ohne Bloom');
+    if (!this.floatRT) diag.log('WARN', 'gfx.fallback', 'Keine Halbfloat-Puffer: Nachbearbeitung mit 8 Bit, ohne Bloom');
     this.composer = this.floatRT ? new EffectComposer(r) : new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.55, 1.0);

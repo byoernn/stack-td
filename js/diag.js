@@ -1,74 +1,99 @@
-// Diagnose: zeichnet Fehler, Warnungen, Bildrate und Geräteinfos auf (nur lokal, nichts wird gesendet).
-// Klassisches Skript, läuft vor allen Modulen, damit auch Ladefehler erfasst werden.
-// Bericht: window.__diag.report(); im Spiel über Regeln → Diagnose teilen oder herunterladen.
-window.STACKSIEGE_VERSION = '1.1.0';
-(function () {
-  var t0 = Date.now(), logs = [], fps = [], MAX = 400;
-  function push(kind, msg) {
-    logs.push('[' + ((Date.now() - t0) / 1000).toFixed(1) + 's] ' + kind + ': ' + String(msg).slice(0, 2000));
-    if (logs.length > MAX) logs.shift();
-  }
-  function fmt(args) {
-    return Array.prototype.map.call(args, function (a) {
-      if (a instanceof Error) return a.stack || a.message;
-      if (typeof a === 'object') { try { return JSON.stringify(a); } catch (e) { return String(a); } }
-      return String(a);
-    }).join(' ');
-  }
-  addEventListener('error', function (e) {
-    if (e.target && e.target !== window && (e.target.src || e.target.href)) push('LADEFEHLER', e.target.src || e.target.href);
-    else push('FEHLER', (e.error && e.error.stack) || (e.message + ' @ ' + e.filename + ':' + e.lineno + ':' + e.colno));
-  }, true);
-  addEventListener('unhandledrejection', function (e) { var r = e.reason; push('PROMISE', (r && r.stack) || r); });
-  ['error', 'warn'].forEach(function (k) {
-    var orig = console[k];
-    console[k] = function () { push(k === 'error' ? 'KONSOLE-FEHLER' : 'WARNUNG', fmt(arguments)); return orig.apply(console, arguments); };
-  });
-  // Bildrate: Mittelwert je Sekunde, die letzten 3 Minuten
-  var frames = 0, last = performance.now();
-  (function tick(now) {
+// Diagnose nach dem TrueGames-Standard (truegames-core, docs/diagnose.md).
+// Standardmäßig aus. Nur die Person schaltet sie ein: Regeln → Diagnose, oder ?diag=1 in der Adresse.
+// Einträge im Format OTLP-JSON. Stack & Siege hat keinen Worker: Es gibt keinen Versand an einen Server,
+// nur den Datei-Export und, in der TrueGames-App, die Übergabe an window.TrueGames.
+// Nie an diag.log() übergeben: Namen, Freitext, Spielstände.
+import { createDiag } from '../vendor/truegames-core/client/diag.js';
+
+export const VERSION = '1.2.0';
+export const SERVICE = 'stack-td';
+window.STACKSIEGE_VERSION = VERSION;
+
+export const diag = createDiag({ service: SERVICE, version: VERSION, endpoint: null });
+
+/** Daten der Android-App von Stack & Siege, falls vorhanden. */
+export function appInfo() {
+  try { return window.StackSiegeApp ? JSON.parse(window.StackSiegeApp.info()) : null; } catch { return null; }
+}
+
+/** Grafikchip und größte Textur, ohne Daten der Person. */
+export function glInfo() {
+  try {
+    const c = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+    if (!c) return 'kein WebGL';
+    const ext = c.getExtension('WEBGL_debug_renderer_info');
+    return `${ext ? c.getParameter(ext.UNMASKED_RENDERER_WEBGL) : c.getParameter(c.RENDERER)}, max. Textur ${c.getParameter(c.MAX_TEXTURE_SIZE)}`;
+  } catch (e) { return `WebGL-Fehler: ${e.message}`; }
+}
+
+// Beim Einschalten einmal Gerät und Grafik festhalten
+function startInfo() {
+  const app = appInfo();
+  diag.log('INFO', 'app.info', app ? `App ${app.version} (${app.code}), Android ${app.android}, ${app.device}` : 'Browser');
+  diag.log('INFO', 'device.info', `Bildschirm ${innerWidth}×${innerHeight} @${devicePixelRatio}x, Kerne ${navigator.hardwareConcurrency || '?'}, Speicher ${navigator.deviceMemory || '?'} GB`);
+  diag.log('INFO', 'gfx.info', glInfo());
+}
+
+// Bildrate: Mittelwert über 5 s als Messwert perf.fps, nur bei laufender Diagnose
+let fpsOn = false;
+function fpsLoop() {
+  if (fpsOn) return;
+  fpsOn = true;
+  let frames = 0, t0 = performance.now();
+  const tick = now => {
+    if (!diag.active) { fpsOn = false; return; }
     frames++;
-    if (now - last >= 1000) { if (!document.hidden) fps.push(Math.round(frames * 1000 / (now - last))); if (fps.length > 180) fps.shift(); frames = 0; last = now; }
+    if (now - t0 >= 5000) {
+      if (!document.hidden) diag.metric('perf.fps', Math.round(frames * 1000 / (now - t0)), '1/s');
+      frames = 0; t0 = now;
+    }
     requestAnimationFrame(tick);
-  })(last);
-
-  function gl() {
-    try {
-      var c = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
-      if (!c) return 'kein WebGL';
-      var ext = c.getExtension('WEBGL_debug_renderer_info');
-      return (ext ? c.getParameter(ext.UNMASKED_RENDERER_WEBGL) + ' / ' + c.getParameter(ext.UNMASKED_VENDOR_WEBGL) : c.getParameter(c.RENDERER)) + ', max. Textur ' + c.getParameter(c.MAX_TEXTURE_SIZE);
-    } catch (e) { return 'WebGL-Fehler: ' + e.message; }
-  }
-  function store(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-
-  window.__diag = {
-    log: push,
-    report: function (extra) {
-      var meta = {}; try { meta = JSON.parse(store('stacksiege-meta') || '{}'); } catch (e) { /* egal */ }
-      var cs = getComputedStyle(document.documentElement), app = null;
-      try { app = window.StackSiegeApp && JSON.parse(window.StackSiegeApp.info()); } catch (e) { /* egal */ }
-      var sorted = fps.slice().sort(function (a, b) { return a - b; });
-      var lines = [
-        'Stack & Siege – Diagnosebericht',
-        'Zeit: ' + new Date().toISOString() + ' (läuft seit ' + Math.round((Date.now() - t0) / 1000) + ' s)',
-        'Version: ' + (window.STACKSIEGE_VERSION || '?') + (app ? ' · App ' + app.version + ' (' + app.code + '), Android ' + app.android + ', ' + app.device : ' · Browser'),
-        'Adresse: ' + location.href,
-        'Browser: ' + navigator.userAgent,
-        'Sprache: ' + document.documentElement.lang + ' (Gerät: ' + (navigator.languages || [navigator.language]).join(', ') + ')',
-        'Bildschirm: ' + innerWidth + '×' + innerHeight + ' @' + devicePixelRatio + 'x, ' + (screen.orientation ? screen.orientation.type : '?') + ', Touch ' + (navigator.maxTouchPoints || 0),
-        'Safe Area: ' + ['top', 'right', 'bottom', 'left'].map(function (s) { return cs.getPropertyValue('--sa-' + s).trim() || '?'; }).join(' '),
-        'Kerne: ' + (navigator.hardwareConcurrency || '?') + ', Speicher: ' + (navigator.deviceMemory || '?') + ' GB',
-        'Grafik: ' + gl(),
-        'Grafikstufe: ' + (store('stacksiege-quality') || 'automatisch') + ', Ton: ' + (store('stacksiege-sound') || '?'),
-        'Bildrate (fps): aktuell ' + (fps[fps.length - 1] || '?') + ', Median ' + (sorted[sorted.length >> 1] || '?') + ', schlechteste 10 % ' + (sorted[Math.floor(sorted.length * 0.1)] || '?') + ' (' + fps.length + ' s gemessen)',
-        'Spielstand: Gold ' + meta.gold + ', Story ' + meta.story + (meta.storyDone ? ' (fertig)' : '') + ', besiegt: ' + (meta.cleared || []).join(', ') + ', Deck ' + (meta.deck || []).length + ', Booster ' + meta.packs,
-        'Endlos-Rekorde: ' + (store('stacksiege-records') || '–'),
-      ];
-      if (extra) lines.push(extra);
-      lines.push('', 'Fehler und Meldungen (' + logs.length + '):');
-      lines = lines.concat(logs.length ? logs : ['(keine)']);
-      return lines.join('\n');
-    },
   };
-})();
+  requestAnimationFrame(tick);
+}
+
+export function startDiag() {
+  const fresh = !diag.active;
+  diag.start();
+  if (fresh) startInfo();
+  fpsLoop();
+  return diag.run;
+}
+
+/** Datei speichern: TrueGames-App, eigene Android-App oder Download im Browser. */
+export function exportDiag() {
+  if (!diag.active) return null;
+  if (window.TrueGames?.apiVersion >= 1) return diag.exportFile();
+  if (window.StackSiegeApp) {
+    window.StackSiegeApp.save(`truegames-diag-${SERVICE}-${diag.run}.json`, JSON.stringify(diag.exportRequest(), null, 1));
+    return 'android';
+  }
+  return diag.exportFile();
+}
+
+/** Lesbare Zusammenfassung des laufenden Laufs für die Anzeige. */
+export function summary() {
+  const app = appInfo();
+  const lines = [
+    `Stack & Siege ${VERSION}${app ? ` · App ${app.version}, Android ${app.android}, ${app.device}` : ' · Browser'}`,
+    `Grafik: ${glInfo()}`,
+  ];
+  const req = diag.exportRequest();
+  if (!req) return lines.concat('', 'Diagnose ist aus.').join('\n');
+  const recs = req.resourceLogs[0].scopeLogs[0].logRecords;
+  const attr = (r, k) => { const a = r.attributes.find(x => x.key === k); return a ? (a.value.stringValue ?? a.value.intValue ?? a.value.doubleValue) : ''; };
+  lines.push(`Lauf: ${diag.run} · ${recs.length} Einträge`, '');
+  for (const r of recs.slice(-40)) {
+    const time = new Date(Number(String(r.timeUnixNano).slice(0, -6))).toLocaleTimeString();
+    const ev = attr(r, 'event.name');
+    const body = ev === 'metric' ? `${attr(r, 'truegames.metric.name')} = ${attr(r, 'truegames.metric.value')} ${attr(r, 'truegames.metric.unit')}` : r.body.stringValue;
+    lines.push(`${time} ${r.severityText} ${ev}: ${body}`);
+  }
+  return lines.join('\n');
+}
+
+// Eine laufende Diagnose übersteht das Neuladen: Bildrate weiter messen
+if (diag.active) fpsLoop();
+
+// Für den Emulator-Test und die Fehlersuche in der Konsole
+window.__diag = { diag, start: startDiag, summary, exportDiag };

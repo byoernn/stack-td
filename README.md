@@ -1,6 +1,6 @@
 # Stack & Siege
 
-Stand: 22.12.2026 · Status: spielbar, Version 1.1.0
+Stand: 22.12.2026 · Status: spielbar, Version 1.2.0
 
 **[▶ Jetzt im Browser spielen](https://byoernn.github.io/stack-td/)**: kostenlos, ohne Installation, auf Desktop und Handy.
 
@@ -22,7 +22,15 @@ Stack & Siege verbindet Tower Defense mit einem Kartenspiel. Du baust Türme auf
 | Als App (PWA) | Im Browser „App installieren“ oder „Zum Home-Bildschirm“ wählen |
 | Android-App | [Debug-APK herunterladen](https://github.com/byoernn/stack-td/releases/download/android-latest/stack-siege-debug.apk) und installieren. Android fragt einmal, ob du Apps aus dieser Quelle erlaubst. |
 
-Wenn etwas nicht funktioniert, tippe auf **?** und dann auf **Diagnose**. Teile den Bericht mit „Teilen“, „Herunterladen“ oder „Kopieren“. Das Spiel sendet nichts von selbst.
+Wenn etwas nicht funktioniert, nutze die Diagnose:
+
+1. Tippe auf **?** und dann auf **Diagnose**.
+2. Tippe auf **Diagnose einschalten**. Oben erscheint ein Band mit der Lauf-ID.
+3. Spiele, bis der Fehler auftritt.
+4. Tippe im Band auf **Datei speichern**. In der Android-App liegt die Datei dann unter „Downloads“.
+5. Schicke die Datei weiter und tippe auf **Beenden**.
+
+Die Diagnose ist anfangs aus. Das Spiel sendet nichts von selbst.
 
 ## Lokal starten
 

@@ -1,4 +1,5 @@
 // Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
+import { diag, startDiag, exportDiag, summary, SERVICE } from './diag.js';
 import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER, ECON, FUSE, MAX_STAR, STAR_KEY, STAR_NAME, baseOf, starOf, starId } from './data.js';
 import { Meta, BASES, canStar } from './meta.js';
 import { CHAPTERS } from './story.js';
@@ -46,7 +47,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     autoQ.sum += dtMs; autoQ.n++;
     if (autoQ.sum < 5000) return;
     const avg = autoQ.sum / autoQ.n; autoQ.sum = autoQ.n = 0;
-    if (avg > 40) { quality = 'low'; autoQ.on = false; try { localStorage.setItem('stacksiege-quality', 'low'); } catch { /* egal */ } applyQuality(); toast(t('Grafik automatisch auf niedrig gestellt')); }
+    if (avg > 40) { quality = 'low'; autoQ.on = false; try { localStorage.setItem('stacksiege-quality', 'low'); } catch { /* egal */ } applyQuality(); toast(t('Grafik automatisch auf niedrig gestellt')); diag.log('INFO', 'quality.auto', `Bildzeit ${Math.round(avg)} ms, Grafik auf niedrig`); }
   }
   $('logBtn').innerHTML = GLYPH.log;
   // Sprachwahl: wird gespeichert und lädt die Seite neu
@@ -163,29 +164,49 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('rulesBtn').onclick = $('helpBtn').onclick = showRules;
   // Partie ohne Belohnung verlassen und zurück zum Startbildschirm
   $('leaveBtn').onclick = () => { $('rules').classList.add('hidden'); $('log').classList.remove('on'); G = null; sel = null; coachStop(); sound.setBattle(false); $('start').classList.remove('hidden'); renderChoices(); };
-  // ---------- Diagnose: Bericht anzeigen, teilen, herunterladen ----------
-  function diagText() {
-    const g = G ? [`Partie: ${G.mode} auf ${G.mapId}${G.mode === 'duel' ? ' (' + G.diff + ')' : ''}, Runde ${G.round}, Welle ${G.waveNo}, Phase ${G.phase}`, 'Letzte Ereignisse:', ...G.log.slice(-25).map(l => '  ' + String(l.msg).replace(/<[^>]+>/g, ''))].join('\n') : 'Keine laufende Partie.';
-    return window.__diag ? window.__diag.report(g) : g;
+  // ---------- Diagnose nach TrueGames-Standard (js/diag.js): einschalten, Band, Datei ----------
+  const diagJson = () => JSON.stringify(diag.exportRequest(), null, 1);
+  const diagName = () => `truegames-diag-${SERVICE}-${diag.run}.json`;
+  function diagRender() {
+    const on = diag.active;
+    $('diagBand').hidden = !on; document.body.classList.toggle('diagon', on);
+    if (on) $('diagBandText').textContent = t('Diagnose aktiv · {run}', { run: diag.run });
+    if ($('diag').classList.contains('hidden')) return;
+    $('diagState').textContent = on ? t('Aktiv · Lauf-ID {run} · {n} Einträge', { run: diag.run, n: diag.count }) : t('Die Diagnose ist aus.');
+    $('diagToggle').textContent = on ? t('Beenden') : t('Diagnose einschalten');
+    $('diagToggle').classList.toggle('primary', !on);
+    for (const id of ['diagSave', 'diagCopy']) $(id).hidden = !on;
+    $('diagShare').hidden = !on || !(window.StackSiegeApp || navigator.share);
+    $('diagText').textContent = summary();
   }
-  const diagFile = () => `stack-siege-diagnose-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.txt`;
-  $('diagBtn').onclick = () => { $('diagText').textContent = diagText(); $('diagShare').hidden = !(window.StackSiegeApp || navigator.share); $('rules').classList.add('hidden'); $('diag').classList.remove('hidden'); };
-  $('diagClose').onclick = () => $('diag').classList.add('hidden');
-  $('diagShare').onclick = async () => {
-    const text = $('diagText').textContent;
-    if (window.StackSiegeApp) { window.StackSiegeApp.share(diagFile(), text); return; }
-    try { await navigator.share({ title: 'Stack & Siege – Diagnose', text }); } catch { /* abgebrochen */ }
+  diag.on(diagRender);
+  const diagStart = () => {
+    if (diag.active) return;
+    startDiag();
+    diag.log('INFO', 'gfx.quality', `Grafik ${quality}${scene.floatRT ? '' : ', 8-Bit-Rückfall ohne Bloom'}`);
   };
-  $('diagSave').onclick = () => {
-    const text = $('diagText').textContent;
-    if (window.StackSiegeApp) { window.StackSiegeApp.save(diagFile(), text); return; }
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = diagFile(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  const diagSaveFile = () => {
+    const how = exportDiag();
+    if (how === 'app') toast(t('An die TrueGames-App übergeben'));
+    else if (how === 'file') toast(t('Datei gespeichert'));
+  };
+  const diagStop = () => { diag.stop(); toast(t('Diagnose beendet')); };
+  $('diagBtn').onclick = () => { $('rules').classList.add('hidden'); $('diag').classList.remove('hidden'); diagRender(); };
+  $('diagClose').onclick = () => $('diag').classList.add('hidden');
+  $('diagToggle').onclick = () => { if (diag.active) diagStop(); else { diagStart(); toast(t('Diagnose eingeschaltet')); } diagRender(); };
+  $('diagSave').onclick = $('diagBandSave').onclick = diagSaveFile;
+  $('diagBandStop').onclick = diagStop;
+  $('diagShare').onclick = async () => {
+    if (window.StackSiegeApp) { window.StackSiegeApp.share(diagName(), diagJson()); return; }
+    try { await navigator.share({ title: 'Stack & Siege – Diagnose ' + diag.run, text: diagJson() }); } catch { /* abgebrochen */ }
   };
   $('diagCopy').onclick = async () => {
-    const text = $('diagText').textContent;
-    try { if (window.StackSiegeApp) window.StackSiegeApp.copy(text); else await navigator.clipboard.writeText(text); toast(t('Bericht kopiert')); }
-    catch { const r = document.createRange(); r.selectNodeContents($('diagText')); getSelection().removeAllRanges(); getSelection().addRange(r); toast(t('Text markiert – jetzt kopieren')); }
+    try { if (window.StackSiegeApp) window.StackSiegeApp.copy(diagJson()); else await navigator.clipboard.writeText(diagJson()); toast(t('Einträge kopiert')); }
+    catch { toast(t('Kopieren nicht möglich. Speichere die Datei.')); }
   };
+  // ?diag=1 in der Adresse: einmal nachfragen
+  if (/[?&]diag=1\b/.test(location.search) && !diag.active && confirm(t('Diagnose einschalten? Das Spiel speichert dann technische Einträge auf diesem Gerät.'))) diagStart();
+  diagRender();
 
   // Im Hintergrund (Tab gewechselt, App pausiert): Ton anhalten
   const pauseAudio = hidden => { try { if (sound.ctx) hidden ? sound.ctx.suspend() : sound.ctx.resume(); } catch { /* egal */ } };
@@ -208,6 +229,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
 
   function start(g) {
     G = g; sel = null; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
+    diag.log('INFO', 'game.start', `${G.mode} ${G.mapId}${G.mode === 'duel' ? ' ' + G.diff : ''}${G.story !== null ? ' Kapitel ' + (G.story + 1) : ''}`);
     if (G.phase === 'over') G.shownOver = false;
     scene.build(G);
     scene.resetView();
@@ -618,6 +640,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
       if (G.phase === 'over' && !G.shownOver) {
         G.shownOver = true;
         const won = G.winner === 'p';
+        diag.log('INFO', 'game.end', `${won ? 'Sieg' : 'Niederlage'} nach ${G.round} Runden${G.mode === 'endless' ? ', Welle ' + G.waveNo : ''}`);
         const foe = KINGS[G.players.e.king].name;
         let title, text, next = false, nextLabel = '', gold = 0, why = '';
         const story = G.story !== null ? CHAPTERS[G.story] : null;
