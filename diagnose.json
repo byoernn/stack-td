@@ -1,0 +1,850 @@
+{
+ "resourceLogs": [
+  {
+   "resource": {
+    "attributes": [
+     {
+      "key": "service.name",
+      "value": {
+       "stringValue": "stack-td"
+      }
+     },
+     {
+      "key": "service.version",
+      "value": {
+       "stringValue": "1.2.0"
+      }
+     },
+     {
+      "key": "truegames.run",
+      "value": {
+       "stringValue": "C29BMSGRGP"
+      }
+     },
+     {
+      "key": "truegames.core.version",
+      "value": {
+       "stringValue": "0.6.0"
+      }
+     },
+     {
+      "key": "browser.language",
+      "value": {
+       "stringValue": "en"
+      }
+     }
+    ]
+   },
+   "scopeLogs": [
+    {
+     "scope": {
+      "name": "truegames.diag",
+      "version": "1"
+     },
+     "logRecords": [
+      {
+       "timeUnixNano": "1797981731905000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": "stack-td 1.2.0"
+       },
+       "attributes": [
+        {
+         "key": "user_agent.original",
+         "value": {
+          "stringValue": "Mozilla/5.0 (Linux; Android 14; sdk_gphone64_x86_64 Build/UE1A.230829.050; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/113.0.5672.136 Mobile Safari/537.36"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "diag.start"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981731906000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "page.load"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "29195"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "ms"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981731909000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "page.ttfb"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "22"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "ms"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981731913000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": "App 1.0.1 (1), Android 14 (API 34), Google sdk_gphone64_x86_64"
+       },
+       "attributes": [
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "app.info"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981731916000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": "Bildschirm 412×915 @2.625x, Kerne 4, Speicher 4 GB"
+       },
+       "attributes": [
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "device.info"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981733050000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": "Android Emulator OpenGL ES Translator (Google SwiftShader), max. Textur 4096"
+       },
+       "attributes": [
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "gfx.info"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981738264000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "3"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981741538000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "page.ttfb"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "0"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "ms"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981752507000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "0"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981760916000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "0"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981766267000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981771489000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981776748000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981782341000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981789311000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981794343000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "1"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981800339000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981805387000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981810722000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981815874000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981821750000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981827110000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981832395000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981837522000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "2"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981839021000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": "duel oedland blutmond"
+       },
+       "attributes": [
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "game.start"
+         }
+        }
+       ]
+      },
+      {
+       "timeUnixNano": "1797981843247000000",
+       "severityNumber": 9,
+       "severityText": "INFO",
+       "body": {
+        "stringValue": ""
+       },
+       "attributes": [
+        {
+         "key": "truegames.metric.name",
+         "value": {
+          "stringValue": "perf.fps"
+         }
+        },
+        {
+         "key": "truegames.metric.value",
+         "value": {
+          "intValue": "1"
+         }
+        },
+        {
+         "key": "truegames.metric.unit",
+         "value": {
+          "stringValue": "1/s"
+         }
+        },
+        {
+         "key": "event.name",
+         "value": {
+          "stringValue": "metric"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

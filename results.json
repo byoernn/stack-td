@@ -1,0 +1,87 @@
+{
+  "steps": [
+    {
+      "name": "geladen",
+      "s": 3,
+      "url": "https://appassets.androidplatform.net/assets/www/index.html",
+      "lang": "en",
+      "size": [
+        412,
+        915,
+        2.625
+      ],
+      "webgl": "WebKit WebGL",
+      "ua": "Mozilla/5.0 (Linux; Android 14; sdk_gphone64_x86_64 Build/UE1A.230829.050; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/113.0.5672.136 Mobile Safari/537.36"
+    },
+    {
+      "name": "Diagnose",
+      "warAus": true,
+      "run": "C29BMSGRGP"
+    },
+    {
+      "name": "Stufen",
+      "diffs": [
+        "Squire",
+        "Knight",
+        "Warlord",
+        "Nightmare",
+        "Blood Moon"
+      ]
+    },
+    {
+      "name": "Zeichenfläche",
+      "avg": 0,
+      "floatRT": true,
+      "bloom": false,
+      "w": 412,
+      "h": 885,
+      "lost": false,
+      "canvas": [
+        412,
+        885
+      ]
+    },
+    {
+      "name": "Duell gespielt",
+      "phase": "play",
+      "round": 2,
+      "fps": 2,
+      "units": 0
+    },
+    {
+      "name": "quer",
+      "size": [
+        915,
+        412
+      ]
+    },
+    {
+      "name": "Duell quer",
+      "phase": "play",
+      "round": 3,
+      "fps": 2,
+      "units": 0
+    },
+    {
+      "name": "Zurück im Spiel",
+      "rules": true,
+      "leave": true
+    },
+    {
+      "name": "Partie verlassen",
+      "start": true
+    },
+    {
+      "name": "nach Neustart",
+      "gold": 500,
+      "progress": 3415
+    },
+    {
+      "name": "Zurück auf Start",
+      "appImVordergrund": false,
+      "top": "topResumedActivity=ActivityRecord{7316832 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}"
+    }
+  ],
+  "errors": [],
+  "console": []
+}

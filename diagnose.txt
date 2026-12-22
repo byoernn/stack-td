@@ -1,0 +1,30 @@
+Stack & Siege 1.2.0 · App 1.0.1, Android 14 (API 34), Google sdk_gphone64_x86_64
+Grafik: Android Emulator OpenGL ES Translator (Google SwiftShader), max. Textur 4096
+Lauf: C29BMSGRGP · 26 Einträge
+
+11:22:11 PM INFO diag.start: stack-td 1.2.0
+11:22:11 PM INFO metric: page.load = 29195 ms
+11:22:11 PM INFO metric: page.ttfb = 22 ms
+11:22:11 PM INFO app.info: App 1.0.1 (1), Android 14 (API 34), Google sdk_gphone64_x86_64
+11:22:11 PM INFO device.info: Bildschirm 412×915 @2.625x, Kerne 4, Speicher 4 GB
+11:22:13 PM INFO gfx.info: Android Emulator OpenGL ES Translator (Google SwiftShader), max. Textur 4096
+11:22:18 PM INFO metric: perf.fps = 3 1/s
+11:22:21 PM INFO metric: page.ttfb = 0 ms
+11:22:32 PM INFO metric: perf.fps = 0 1/s
+11:22:40 PM INFO metric: perf.fps = 0 1/s
+11:22:46 PM INFO metric: perf.fps = 2 1/s
+11:22:51 PM INFO metric: perf.fps = 2 1/s
+11:22:56 PM INFO metric: perf.fps = 2 1/s
+11:23:02 PM INFO metric: perf.fps = 2 1/s
+11:23:09 PM INFO metric: perf.fps = 2 1/s
+11:23:14 PM INFO metric: perf.fps = 1 1/s
+11:23:20 PM INFO metric: perf.fps = 2 1/s
+11:23:25 PM INFO metric: perf.fps = 2 1/s
+11:23:30 PM INFO metric: perf.fps = 2 1/s
+11:23:35 PM INFO metric: perf.fps = 2 1/s
+11:23:41 PM INFO metric: perf.fps = 2 1/s
+11:23:47 PM INFO metric: perf.fps = 2 1/s
+11:23:52 PM INFO metric: perf.fps = 2 1/s
+11:23:57 PM INFO metric: perf.fps = 2 1/s
+11:23:59 PM INFO game.start: duel oedland blutmond
+11:24:03 PM INFO metric: perf.fps = 1 1/s
