@@ -1,0 +1,17 @@
+{
+  "name": "stack-td",
+  "version": "1.3.0",
+  "private": true,
+  "type": "module",
+  "description": "Stack & Siege: Worker für die Webseite auf workers.dev (Auslieferung und Diagnose-Weiterleitung)",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node --import ./tests/cf-stub.mjs --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "truegames-core": "github:byoernn/truegames-core#v0.7.3"
+  }
+}

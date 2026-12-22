@@ -1,6 +1,6 @@
 # truegames-core (Auszug)
 
-Stand: 22.12.2026 · Kern 0.6.0, Commit `e430172`
+Stand: 22.12.2026 · Kern 0.7.3, Commit `78d237b`
 
 Kopie aus `byoernn/truegames-core`. Stack & Siege hat keinen Build-Schritt. Darum liegen die Dateien hier.
 

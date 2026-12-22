@@ -11,3 +11,13 @@ binding = "ASSETS"
 # Dateien genau unter ihrem Namen ausliefern, ohne Weiterleitung von /index.html auf /.
 # Der Service Worker legt index.html im Cache ab; eine Weiterleitung würde den Offline-Start brechen.
 html_handling = "none"
+# Der Worker läuft für /api/* immer zuerst, sonst nur, wenn keine Datei passt.
+run_worker_first = ["/api/*"]
+
+# Diagnose: weiter an truegames-diag (truegames-core/docs/diagnose.md, Kapitel 6.1).
+# Das optionale Secret TG_SALT (Salz für den Hash der IP-Adresse) liegt nur in Cloudflare.
+# Den Kern bündelt Wrangler aus node_modules (package.json, truegames-core 0.7.3).
+[[services]]
+binding = "DIAG"
+service = "truegames-diag"
+entrypoint = "DiagService"

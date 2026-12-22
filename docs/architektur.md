@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 22.12.2026 · Status: abgenommen · Version 1.2.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 22.12.2026 · Status: abgenommen · Version 1.3.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -8,7 +8,7 @@ Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, K
 
 ### Aufgabe
 
-Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Webseite auf GitHub Pages, als installierbare Progressive Web App (PWA) und als Android-App. Eine Person spielt allein gegen die KI oder gegen die Horde. Es gibt keinen Server und keine Anmeldung.
+Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Webseite auf einem eigenen Cloudflare Worker und auf GitHub Pages, als installierbare Progressive Web App (PWA) und als Android-App. Eine Person spielt allein gegen die KI oder gegen die Horde. Es gibt keine Anmeldung. Der Worker liefert die Dateien aus und leitet nur Diagnose-Einträge weiter.
 
 ### Qualitätsziele
 
@@ -35,7 +35,7 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 - Reines HTML, CSS und JavaScript mit ES-Modulen. Kein Build-Schritt, kein npm-Paket zur Laufzeit.
 - Three.js r170 liegt im Repo unter `vendor/`. Schriften liegen als Dateien unter `fonts/`.
 - Das Spiel darf zur Laufzeit nichts von fremden Servern laden.
-- Hosting: GitHub Pages. Die Android-App lädt dieselben Dateien aus ihren App-Daten.
+- Hosting: Cloudflare Worker `stack-td` im Free-Plan, Adresse `https://stack-td.byoernn.workers.dev`. Zusätzlich GitHub Pages. Die Android-App lädt dieselben Dateien aus ihren App-Daten.
 - Android ab Version 7 (API 24). Ziel-API 35.
 
 ### Organisatorisch
@@ -53,7 +53,8 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 ## 3. Kontextabgrenzung
 
 ```
- Person ── Browser ───────────────► GitHub Pages (statische Dateien)
+ Person ── Browser ──┬────────────► Worker stack-td (Dateien, POST /api/v1/diag) ──Service Binding──► truegames-diag
+   │                 └────────────► GitHub Pages (statische Dateien)
    │                                   ▲
    └──── Android-App (WebView) ────────┘ nur beim Bau: Dateien liegen in der App
                 │
@@ -64,6 +65,8 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 
 | Nachbar | Schnittstelle | Richtung |
 | --- | --- | --- |
+| Worker `stack-td` | HTTPS, statische Dateien und `POST /api/v1/diag` | liefert das Spiel, nimmt Diagnose-Einträge an |
+| `truegames-diag` | Service Binding `DIAG`, Entrypoint `DiagService` | Worker leitet Diagnose-Einträge weiter |
 | GitHub Pages | HTTPS, statische Dateien | liefert das Spiel |
 | Browser-Speicher | `localStorage` | Spielstand, Einstellungen |
 | TrueGames-App | `localStorage['truegames.progress']`, Format v1 | Spiel schreibt, App liest |
@@ -71,7 +74,7 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 | TrueGames-App, Diagnose | `window.TrueGames.postMessage()` mit OTLP-LogRecords | Spiel sendet, nur wenn die App das Objekt bereitstellt |
 | GitHub Actions | Workflows unter `.github/workflows/` | baut und prüft |
 
-Das Spiel sendet keine Daten an Server. Die Diagnose-Einträge verlassen das Gerät nur, wenn die Person die Datei selbst speichert oder teilt. In der TrueGames-App gehen sie an das Protokoll der App.
+Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender Diagnose auf der Worker-Adresse. Auf GitHub Pages und in der Android-App verlassen die Einträge das Gerät nur, wenn die Person die Datei selbst speichert oder teilt. In der TrueGames-App gehen sie an das Protokoll der App.
 
 ## 4. Lösungsstrategie
 
@@ -98,6 +101,9 @@ Das Spiel sendet keine Daten an Server. Die Diagnose-Einträge verlassen das Ger
 | Sprachen | `js/i18n.js`, `js/lang/en.js` | Funktion `t()`, englische Übersetzung |
 | PWA | `sw.js`, `manifest.webmanifest`, `icons/` | Offline-Betrieb, Installation |
 | Android-App | `android/` | WebView-Hülle, Brücke `StackSiegeApp` |
+| Worker | `cloudflare/index-route.js`, `wrangler.toml`, `.assetsignore` | Cloudflare liefert die Dateien direkt aus dem Repo aus. Der Worker leitet `POST /api/v1/diag` mit `handleDiag()` aus dem Kern an `truegames-diag` weiter und liefert für `/` die Datei `index.html`. |
+| Abhängigkeit des Workers | `package.json` | `truegames-core` 0.7.3. Wrangler bündelt daraus nur `handleDiag()`. Das Spiel selbst nutzt die Kopie unter `vendor/`. |
+| Worker-Tests | `tests/worker.test.js` | Prüft die Weiterleitung mit nachgebauten Bindings, `npm test` |
 | Werkzeuge | `scripts/` | Balancing-Simulationen, Prüfung der Übersetzung |
 | Katalogbilder | `promo/de/`, `promo/en/` | Cover mit 1920 × 1080 px und je 5 Screenshots für Handy, Tablet und Desktop |
 | Kern-Auszug | `vendor/truegames-core/` | `createDiag()` und `redact()` aus `truegames-core` 0.6.0, unverändert kopiert |
@@ -146,6 +152,7 @@ Die App ruft diese Funktionen im Spiel auf:
 
 | Ziel | Weg | Auslöser |
 | --- | --- | --- |
+| Worker `stack-td` | Cloudflare Workers Builds: Abhängigkeiten installieren, dann `npx wrangler deploy`. Static Assets aus dem Repo, ohne `.assetsignore`-Einträge. | Push auf `main`, sobald das Repo in Cloudflare verbunden ist |
 | GitHub Pages | Workflow `pages.yml` lädt das ganze Repo hoch. | Push auf `main` |
 | Android-App | Workflow `android.yml` baut Debug-APK, Release-APK und AAB. | Push auf `main` mit Änderungen an Spiel- oder App-Dateien, Tag `v*`, Hand |
 | Release `android-latest` | `android.yml` ersetzt die Dateien im Release. | jeder Bau auf `main` |
@@ -153,6 +160,18 @@ Die App ruft diese Funktionen im Spiel auf:
 
 Feste Download-Adresse der Debug-APK:
 `https://github.com/byoernn/stack-td/releases/download/android-latest/stack-siege-debug.apk`
+
+### Worker einrichten
+
+Achtung: Nur der Inhaber ändert Cloudflare. Wenn das Repo schon verbunden ist, entfallen die Schritte 1 bis 4. Wenn `truegames-diag` die Spiel-ID `stack-td` nicht in `SERVICES` hat, lehnt der Sammeldienst alle Einträge ab. Das Spiel läuft trotzdem.
+
+1. Öffne das Cloudflare-Dashboard → Workers & Pages → Create → Import a repository.
+2. Wähle `byoernn/stack-td`. Projektname: `stack-td`.
+3. Lass Build command und Root directory leer. Deploy command: `npx wrangler deploy`. Workers Builds installiert `package.json` selbst.
+4. Starte den ersten Deploy. Danach läuft das Spiel unter `https://stack-td.byoernn.workers.dev`.
+5. Kann: Lege im Worker das Secret `TG_SALT` an, ein Zufallswert ab 32 Zeichen. Es salzt den Hash der IP-Adresse für die Ratenbegrenzung.
+
+Zum Prüfen sende `POST /api/v1/diag` mit `content-type: application/json`. Ohne Binding antwortet der Worker mit `404 diag_disabled`.
 
 ### Android-App
 
@@ -222,7 +241,11 @@ Export:
 | Android-App von Stack & Siege | `StackSiegeApp.save()` legt die Datei unter „Downloads“ ab. „Teilen“ nutzt `StackSiegeApp.share()`. |
 | TrueGames-App | `createDiag()` übergibt die Einträge an `window.TrueGames`. |
 
-Stack & Siege hat keinen Worker. Darum gibt es keinen Versand an den Sammeldienst `truegames-diag`, siehe Entscheidung E9.
+Versand:
+
+- Wenn die Seite auf `*.workers.dev` läuft, sendet `createDiag()` alle 10 s an `/api/v1/diag`. Der Worker setzt `service.name` auf `stack-td` und leitet an `truegames-diag` weiter.
+- Auf GitHub Pages, in der Android-App und lokal sendet das Spiel nichts. Es gibt dort nur den Export.
+- Der Datenschutztext in der Diagnose passt sich an: Auf der Worker-Adresse nennt er den Versand und die Frist von höchstens 7 Tagen bei Cloudflare.
 
 ### Datenschutz
 
@@ -240,7 +263,9 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | E6 | 12.2026 | Android als WebView-Hülle mit WebViewAssetLoader | Ein Code für Web und App, keine Berechtigungen | Capacitor, Cordova, TWA |
 | E7 | 21.12.2026 | Rollendes Release `android-latest` statt Tag-Releases | Feste Download-Adresse für Tests | nur Tags |
 | E8 | 21.12.2026 | 8-Bit-Nachbearbeitung, wenn Halbfloat-Puffer fehlen | Im Emulator blieb das 3D-Feld schwarz. | Nachbearbeitung abschalten |
-| E9 | 22.12.2026 | Diagnose nach TrueGames-Standard, ohne eigenen Worker | Gemeinsames Format für alle Spiele. GitHub Pages bleibt kostenlos und ohne Server. | Eigener Worker mit Versand an `truegames-diag`, eigener Diagnosebericht |
+| E9 | 22.12.2026 | Diagnose nach TrueGames-Standard | Gemeinsames Format für alle Spiele | Eigener Diagnosebericht |
+| E11 | 22.12.2026 | Eigener Worker `stack-td` auf workers.dev, GitHub Pages bleibt | Der TrueGames-Katalog verlangt eine eigene Origin je Spiel. Unter `byoernn.github.io` teilen sich alle Spiele den Speicher. Der Worker leitet die Diagnose weiter. | Nur GitHub Pages |
+| E12 | 22.12.2026 | Static Assets direkt aus dem Repo, `html_handling = "none"` | Kein Build-Schritt. `index.html` ohne Weiterleitung, damit der Service Worker offline startet. | Build nach `dist/` |
 | E10 | 22.12.2026 | Kern-Module als Kopie unter `vendor/truegames-core/` | Kein Build-Schritt, keine Fremd-Hosts | npm-Paket, Laden von GitHub |
 
 ## 10. Qualitätsanforderungen
@@ -249,6 +274,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | --- | --- |
 | Eine Wertänderung macht keine Feldzug-Stufe unspielbar. | `node scripts/tiers.mjs` misst die Siegquote je Feldzug-Stufe. `node scripts/progress.mjs` simuliert den Fortschritt über Hunderte Partien. |
 | Jede sichtbare Zeichenkette hat eine Übersetzung. | `node scripts/i18n-keys.mjs en` meldet fehlende und unbenutzte Einträge. |
+| Der Worker leitet Diagnose-Einträge mit der Spiel-ID `stack-td` weiter und lehnt alles andere ab. | `npm test` |
 | Die Diagnose ist anfangs aus und erzeugt gültige OTLP-Dateien. | Emulator-Test: Schritt „Diagnose“, Dateien `diagnose.json` und `diagnose.txt` |
 | Die App startet auf Android 14 und übersteht Drehen, Zurück-Taste und Neustart. | `android-emulator.yml` mit Pixel-7-Emulator, Ergebnisse im Branch `emulator-results` |
 | Das Spiel läuft lokal ohne Server-Werkzeuge. | `python3 -m http.server 8000`, dann `http://localhost:8000` öffnen |
@@ -270,6 +296,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | `localStorage` wird gelöscht | Spielstand weg | Vorschlag: Export und Import des Spielstands |
 | Release-APK ist unsigniert | Kein Play-Store-Upload möglich | Secrets für den Schlüssel anlegen, siehe Kapitel 7 |
 | Zwei Pages-Deploys pro Push | Ein Deploy kann fehlschlagen. | In den Pages-Einstellungen „GitHub Actions“ als Quelle wählen. |
+| `truegames-diag` kennt `stack-td` nicht | Sammeldienst lehnt die Einträge ab. | Spiel-ID in `SERVICES` von `truegames-diag` eintragen, siehe Kapitel 7 |
 | Emulator mit Software-Grafik ist sehr langsam (2 Bilder pro Sekunde) | Emulator-Test bricht im Duell ab. | Test auf echten Geräten mit Diagnose |
 
 ## 12. Glossar
@@ -294,10 +321,10 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Halbfloat-Puffer | Grafikspeicher mit 16-Bit-Gleitkommawerten für die Nachbearbeitung |
 | Horde | Die feindlichen Monster der Endlosen Belagerung |
 | KI | Der Computergegner im Feldzug |
-| Lauf-ID | Zufällige Kennung aus 10 Zeichen für einen Diagnoselauf (`truegames.run`) |
-| LogRecord | Ein Diagnose-Eintrag nach dem Datenmodell von OpenTelemetry |
 | Königskarte | Karte, die im voll geladenen Stack den Spezialangriff des Königs auslöst |
 | Kriegskammer | Bildschirm für Sammlung, Deck, Booster, Schmiede und Erfolge |
+| Lauf-ID | Zufällige Kennung aus 10 Zeichen für einen Diagnoselauf (`truegames.run`) |
+| LogRecord | Ein Diagnose-Eintrag nach dem Datenmodell von OpenTelemetry |
 | Meisterdeck | Deck der KI auf den Meisterstufen mit den neueren Karten |
 | Meisterstufe | Feldzug-Stufe Blutmond, Schattenkönig oder Weltenende |
 | Nachbearbeitung | Effekte nach dem Rendern, zum Beispiel Bloom |
@@ -308,13 +335,16 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Rekrut | Schwache Monsterkarte, die freie Plätze im Deck füllt |
 | Runde | Ein Zug der Person und ein Zug der KI |
 | Schmiede | Macht aus 5 gleichen Karten 1 Karte mit 1 Stern mehr. |
+| Service Binding | Direkte Verbindung zwischen 2 Workern in Cloudflare, ohne öffentliches Netz |
 | Service Worker | Skript des Browsers, das Dateien für den Offline-Betrieb vorhält |
 | Sockel | Feld, auf das eine Person einen Turm baut |
 | Stack | Ablage für Monster, Zauber und Königskarte, höchstens 7 Karten |
-| Turmstufe | Ausbau eines Turms von 1 bis 5 durch Stapeln gleicher Türme |
 | Stern | Seltenheit einer Karte von ★ bis ★★★★★. Mehr Sterne heißt stärker und teurer. |
+| Turmstufe | Ausbau eines Turms von 1 bis 5 durch Stapeln gleicher Türme |
 | Voll geladen | Zustand des Stacks, wenn ein Zug mit 7 Karten im Stack endet |
-| Welle | Monster, die zur gegnerischen Burg laufen |
 | WebView | Android-Baustein, der Webseiten in einer App zeigt |
+| Welle | Monster, die zur gegnerischen Burg laufen |
+| Worker | Programm in Cloudflare Workers. Hier: `stack-td`, liefert das Spiel aus und leitet die Diagnose weiter. |
+| Workers Builds | Dienst von Cloudflare, der einen Worker bei jedem Push aus dem Repo baut und ausrollt |
 | XP | Erfahrungspunkte: 1 je verdientem Gold, 100 je Erfolg |
 | Zug | Abschnitt, in dem eine Person Karten spielt |

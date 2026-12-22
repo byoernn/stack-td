@@ -1,6 +1,6 @@
 # Stack & Siege
 
-Stand: 22.12.2026 · Status: spielbar, Version 1.2.0
+Stand: 22.12.2026 · Status: spielbar, Version 1.3.0
 
 **[▶ Jetzt im Browser spielen](https://byoernn.github.io/stack-td/)**: kostenlos, ohne Installation, auf Desktop und Handy.
 
@@ -18,7 +18,7 @@ Stack & Siege verbindet Tower Defense mit einem Kartenspiel. Du baust Türme auf
 
 | Weg | So geht es |
 | --- | --- |
-| Browser | https://byoernn.github.io/stack-td/ öffnen |
+| Browser | https://stack-td.byoernn.workers.dev öffnen, sobald der Worker eingerichtet ist. Sonst https://byoernn.github.io/stack-td/ |
 | Als App (PWA) | Im Browser „App installieren“ oder „Zum Home-Bildschirm“ wählen |
 | Android-App | [Debug-APK herunterladen](https://github.com/byoernn/stack-td/releases/download/android-latest/stack-siege-debug.apk) und installieren. Android fragt einmal, ob du Apps aus dieser Quelle erlaubst. |
 
@@ -30,7 +30,7 @@ Wenn etwas nicht funktioniert, nutze die Diagnose:
 4. Tippe im Band auf **Datei speichern**. In der Android-App liegt die Datei dann unter „Downloads“.
 5. Schicke die Datei weiter und tippe auf **Beenden**.
 
-Die Diagnose ist anfangs aus. Das Spiel sendet nichts von selbst.
+Die Diagnose ist anfangs aus. Nur auf der Worker-Adresse sendet das Spiel die Einträge bei laufender Diagnose an den Diagnosedienst von TrueGames.
 
 ## Lokal starten
 
@@ -48,6 +48,7 @@ ES-Module brauchen einen Webserver. Ein Doppelklick auf `index.html` funktionier
 | `node scripts/progress.mjs` | Fortschritt eines simulierten Spielers über Hunderte Partien |
 | `node scripts/balance.mjs` | Vergleich von Sternkurven |
 | `node scripts/i18n-keys.mjs en` | Fehlende und unbenutzte Übersetzungen |
+| `npm install`, dann `npm test` | Tests des Workers |
 
 ## Dokumentation
 

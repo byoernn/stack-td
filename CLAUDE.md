@@ -9,3 +9,4 @@
 - Werte zum Balancieren stehen in `js/data.js`. Prüfe Änderungen mit `node scripts/tiers.mjs` und `node scripts/balance.mjs`.
 - Wenn du Dateien unter `js/` hinzufügst, trage sie in `sw.js` in die Liste `CORE` ein. Erhöhe `VERSION` nur, wenn Dateien wegfallen.
 - Diagnose nach TrueGames-Standard (`truegames-core`, `docs/diagnose.md`) in `js/diag.js`. An `diag.log()` nie Namen, Freitext oder Spielstand übergeben. Neue Kernversion: Dateien unter `vendor/truegames-core/` neu kopieren, siehe dortige README.
+- Worker: `cloudflare/index-route.js`, `wrangler.toml`, `.assetsignore` (neue Ordner, die nicht ausgeliefert werden, dort eintragen). Tests mit `npm install` und `npm test`. Cloudflare ändert nur der Inhaber.

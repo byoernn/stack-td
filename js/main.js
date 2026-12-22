@@ -1,5 +1,5 @@
 // Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
-import { diag, startDiag, exportDiag, summary, SERVICE } from './diag.js';
+import { diag, startDiag, exportDiag, summary, SERVICE, ONLINE } from './diag.js';
 import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER, ECON, FUSE, MAX_STAR, STAR_KEY, STAR_NAME, baseOf, starOf, starId } from './data.js';
 import { Meta, BASES, canStar } from './meta.js';
 import { CHAPTERS } from './story.js';
@@ -172,6 +172,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     $('diagBand').hidden = !on; document.body.classList.toggle('diagon', on);
     if (on) $('diagBandText').textContent = t('Diagnose aktiv · {run}', { run: diag.run });
     if ($('diag').classList.contains('hidden')) return;
+    $('diagPrivacy').textContent = ONLINE ? t('Diagnose (freiwillig, standardmäßig aus): Wenn du sie einschaltest, speichert das Spiel technische Einträge in diesem Browser, zum Beispiel Fehlermeldungen, Ladezeiten und die Bildrate. Solange sie läuft, sendet es diese Einträge an den Diagnosedienst von TrueGames bei Cloudflare. Gespeichert sind nur eine zufällige Lauf-ID, die Version, der Browsertyp, Gerät und Grafikchip und die technischen Einträge. Keine IP-Adresse, keine Namen, keine Eingaben, kein Spielstand. Cloudflare löscht die Einträge nach höchstens 7 Tagen. Nach 24 Stunden schaltet sich die Diagnose selbst aus. „Beenden“ schaltet sie aus und löscht die Einträge in diesem Browser.') : t('Diagnose (freiwillig, standardmäßig aus): Wenn du sie einschaltest, speichert das Spiel technische Einträge in diesem Browser, zum Beispiel Fehlermeldungen, Ladezeiten und die Bildrate. Stack & Siege sendet diese Einträge an keinen Server. Sie verlassen das Gerät nur, wenn du die Datei selbst speicherst und teilst. In der TrueGames-App gehen sie an das Diagnoseprotokoll der App. Gespeichert sind nur eine zufällige Lauf-ID, die Version, der Browsertyp, Gerät und Grafikchip und die technischen Einträge. Keine Namen, keine Eingaben, kein Spielstand. Nach 24 Stunden schaltet sich die Diagnose selbst aus. „Beenden“ schaltet sie aus und löscht die Einträge in diesem Browser.');
     $('diagState').textContent = on ? t('Aktiv · Lauf-ID {run} · {n} Einträge', { run: diag.run, n: diag.count }) : t('Die Diagnose ist aus.');
     $('diagToggle').textContent = on ? t('Beenden') : t('Diagnose einschalten');
     $('diagToggle').classList.toggle('primary', !on);
