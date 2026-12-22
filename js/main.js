@@ -528,7 +528,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
 
   function renderAch() {
     const p = xpProgress(), span = p.next ? p.next - p.floor : 1, pct = p.next ? Math.min(100, (p.xp - p.floor) / span * 100) : 100;
-    $('achHead').innerHTML = `<div class="lvl"><b>${t('Stufe {n}', { n: p.level })} · ${t(p.title)}</b><span>${num(p.xp)} XP${p.next ? ' / ' + num(p.next) : ''}</span></div>
+    $('achHead').innerHTML = `<div class="lvl"><b>${t('Rang {n}', { n: p.level })} · ${t(p.title)}</b><span>${num(p.xp)} XP${p.next ? ' / ' + num(p.next) : ''}</span></div>
       <div class="xpbar"><i style="width:${pct}%"></i></div><p class="hint">${t('{got} von {total} Erfolgen · XP gibt es für jedes verdiente Gold und 100 je Erfolg.', { got: p.got, total: p.total })}</p>`;
     $('achList').innerHTML = ACHIEVEMENTS.map(a => { const at = Meta.s.ach?.[a.id];
       return `<li class="${at ? 'got' : ''}"><span class="ai">${at ? '✓' : '🔒'}</span><b>${esc(achTitle(a))}</b><small>${at ? fmtDate(at) : ''}</small></li>`; }).join('');

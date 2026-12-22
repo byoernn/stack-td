@@ -254,6 +254,6 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 ## 12. Erfolge und Ränge
 
 - 23 Erfolge: Story-Kapitel, Feldzug-Stufen und Meisterstufen, Booster, Schmiede, Sternkarten, Sammlung, Wellen der Endlosen Belagerung.
-- 14 Ränge von Rekrut bis Legende der Grenze. Die Oberfläche nennt sie „Stufe“.
+- 14 Ränge von Rekrut bis Legende der Grenze.
 - XP: 1 XP je verdientem Gold, 100 XP je Erfolg.
 - Das Spiel hat keine Werbung, keine Käufe und kein Tracking. Booster gibt es nur für erspieltes Gold.

@@ -384,7 +384,7 @@ export default {
   // ---------- Achievements and levels ----------
   'Erfolge': 'Achievements',
   'Erfolg: {title}': 'Achievement: {title}',
-  'Stufe {n}': 'Level {n}',
+  'Rang {n}': 'Rank {n}',
   '{got} von {total} Erfolgen · XP gibt es für jedes verdiente Gold und 100 je Erfolg.': '{got} of {total} achievements · You earn 1 XP per gold earned and 100 per achievement.',
   'Kapitel 1: Die Grenzwacht': 'Chapter 1: The Border Watch',
   'Kapitel 2: Der erste Gegenangriff': 'Chapter 2: The First Counterattack',

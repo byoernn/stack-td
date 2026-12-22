@@ -1,4 +1,4 @@
-// Erfolge, Erfahrung (XP) und Stufe. Nach jedem Speichern wird zusätzlich
+// Erfolge, Erfahrung (XP) und Rang. Nach jedem Speichern wird zusätzlich
 // localStorage['truegames.progress'] geschrieben (Format v1 des TrueGames-Katalogs).
 // Im Browser bleibt der Eintrag ungenutzt; das Spiel hängt nicht von TrueGames ab.
 import { CARDS, DIFF_ORDER, MAX_STAR, STARABLE, starId } from './data.js';
@@ -28,7 +28,7 @@ export const ACHIEVEMENTS = [
   { id: 'endless_25', title: N('25 Wellen gehalten'), done: () => bestWave() >= 25 },
 ];
 
-// Stufen: benötigte XP und Titel
+// Ränge: benötigte XP und Titel
 const LEVELS = [
   [0, N('Rekrut')], [150, N('Wachmann')], [400, N('Bogenschütze')], [800, N('Hauptmann')], [1400, N('Ritter')],
   [2200, N('Burgvogt')], [3300, N('Feldherr')], [4800, N('Kriegsherr')], [6800, N('Grenzfürst')], [9500, N('Markgraf')],

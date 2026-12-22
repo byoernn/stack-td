@@ -279,7 +279,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Nachbearbeitung | Effekte nach dem Rendern, zum Beispiel Bloom |
 | Partie | Ein Spiel von Anfang bis Sieg oder Niederlage |
 | PWA | Progressive Web App. Webseite, die sich installieren lässt und offline läuft. |
-| Rang | Titel aus den XP, von Rekrut bis Legende der Grenze. Die Oberfläche nennt ihn „Stufe“. |
+| Rang | Titel aus den XP, von Rekrut bis Legende der Grenze. |
 | Rekrut | Schwache Monsterkarte, die freie Plätze im Deck füllt |
 | Runde | Ein Zug der Person und ein Zug der KI |
 | Schmiede | Macht aus 5 gleichen Karten 1 Karte mit 1 Stern mehr. |
