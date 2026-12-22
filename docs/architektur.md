@@ -1,0 +1,295 @@
+# Stack & Siege – Architektur
+
+Stand: 22.12.2026 · Status: abgenommen · Version 1.1.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+
+Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
+
+## 1. Einführung und Ziele
+
+### Aufgabe
+
+Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Webseite auf GitHub Pages, als installierbare Progressive Web App (PWA) und als Android-App. Eine Person spielt allein gegen die KI oder gegen die Horde. Es gibt keinen Server und keine Anmeldung.
+
+### Qualitätsziele
+
+| Priorität | Ziel | Bedeutung |
+| --- | --- | --- |
+| 1 | Läuft überall | Desktop und Handy, Hoch- und Querformat, Browser und Android-WebView |
+| 2 | Offline und datensparsam | Keine Fremd-Hosts, kein Tracking, keine Werbung, keine Käufe |
+| 3 | Flüssig auf schwachen Geräten | Grafikstufe „niedrig“, automatische Umstellung bei niedriger Bildrate |
+| 4 | Balanciert | Simulationen ohne Grafik prüfen jede Änderung an den Werten. |
+| 5 | Einfach zu ändern | Kein Build-Schritt, Spiellogik getrennt von Grafik |
+
+### Beteiligte
+
+| Rolle | Erwartung |
+| --- | --- |
+| Inhaber | Entscheidet über Inhalte, Commits, Releases und Signierschlüssel |
+| Spielende | Spielen kostenlos ohne Installation oder als App, auch offline |
+| TrueGames-App | Kann die Webseite in einer WebView zeigen und `truegames.progress` lesen |
+
+## 2. Randbedingungen
+
+### Technisch
+
+- Reines HTML, CSS und JavaScript mit ES-Modulen. Kein Build-Schritt, kein npm-Paket zur Laufzeit.
+- Three.js r170 liegt im Repo unter `vendor/`. Schriften liegen als Dateien unter `fonts/`.
+- Das Spiel darf zur Laufzeit nichts von fremden Servern laden.
+- Hosting: GitHub Pages. Die Android-App lädt dieselben Dateien aus ihren App-Daten.
+- Android ab Version 7 (API 24). Ziel-API 35.
+
+### Organisatorisch
+
+- Repo: `byoernn/stack-td`, öffentlich, Branch `main`.
+- Committen, pushen und Releases nur auf ausdrückliche Anweisung des Inhabers.
+- Die Android-App ist eigenständig. Sie setzt die TrueGames-App nicht voraus.
+
+### Konventionen
+
+- Dokumentation nach arc42, Deutsch, Schreibregeln in [schreibregeln.md](schreibregeln.md).
+- Kommentare im Code auf Deutsch, Bezeichner auf Englisch.
+- Sichtbare Texte stehen als deutscher Text in `t('…')`. Der deutsche Text ist zugleich der Schlüssel für die Übersetzung. Das weicht von der TrueGames-Regel mit Sprachkatalogen ab, siehe Kapitel 9, Entscheidung E4.
+
+## 3. Kontextabgrenzung
+
+```
+ Person ── Browser ───────────────► GitHub Pages (statische Dateien)
+   │                                   ▲
+   └──── Android-App (WebView) ────────┘ nur beim Bau: Dateien liegen in der App
+                │
+                └─► Android: Teilen, Downloads, Zwischenablage (nur Diagnose)
+```
+
+| Nachbar | Schnittstelle | Richtung |
+| --- | --- | --- |
+| GitHub Pages | HTTPS, statische Dateien | liefert das Spiel |
+| Browser-Speicher | `localStorage` | Spielstand, Einstellungen |
+| TrueGames-App | `localStorage['truegames.progress']`, Format v1 | Spiel schreibt, App liest |
+| Android-System | JavaScript-Brücke `StackSiegeApp` | Spiel ruft auf |
+| GitHub Actions | Workflows unter `.github/workflows/` | baut und prüft |
+
+Das Spiel sendet keine Daten an Server. Der Diagnosebericht verlässt das Gerät nur, wenn die Person ihn selbst teilt.
+
+## 4. Lösungsstrategie
+
+- Der ganze Spielzustand `G` ist ein reines JSON-Objekt. Die Spiellogik in `js/game.js` kennt keine Grafik. So laufen Simulationen in Node.js ohne Browser.
+- Die Grafik in `js/scene.js` liest `G` und die Effekt-Liste `G.fx`. Sie ändert den Spielzustand nicht.
+- Alle Modelle, Texturen, Kartenbilder, Musik und Effekte entstehen beim Start im Code. Als Bilddateien enthält das Repo nur Icons, Katalogbilder und Screenshots der Doku.
+- Ein Service Worker hält die Dateien für den Offline-Betrieb vor.
+- Die Android-App ist eine dünne WebView-Hülle ohne Berechtigungen.
+
+## 5. Bausteinsicht
+
+| Baustein | Datei | Aufgabe |
+| --- | --- | --- |
+| Diagnose | `js/diag.js` | Sammelt Fehler, Warnungen und Bildrate. Lädt vor allen Modulen. Erstellt den Diagnosebericht. |
+| Daten | `js/data.js` | Karten, Könige, Felder, Feldzug-Stufen, Wirtschaft, Sternkurve. Hier wird balanciert. |
+| Spiellogik | `js/game.js` | Züge, Wellensimulation, Endlose Belagerung, KI |
+| Meta | `js/meta.js` | Gold, Sammlung, Deck, Booster, Schmiede, Freischaltungen |
+| Erfolge | `js/achievements.js` | Erfolge, XP, Ränge, Datei `truegames.progress` |
+| Story | `js/story.js` | 8 Kapitel mit Einstellungen, Hinweisen und Belohnungen |
+| Oberfläche | `js/main.js` | Bildschirme, Eingaben, Spielschleife, Grafikstufe, Zurück-Logik |
+| Szene | `js/scene.js` | 3D-Szene, Licht, Nachbearbeitung, Partikel, Kartenbilder |
+| Modelle | `js/gfx/models.js`, `js/gfx/textures.js` | 3D-Modelle mit Animation, prozedurale Texturen |
+| Ton | `js/audio.js` | Musik und Effekte mit Web Audio |
+| Sprachen | `js/i18n.js`, `js/lang/en.js` | Funktion `t()`, englische Übersetzung |
+| PWA | `sw.js`, `manifest.webmanifest`, `icons/` | Offline-Betrieb, Installation |
+| Android-App | `android/` | WebView-Hülle, Brücke `StackSiegeApp` |
+| Werkzeuge | `scripts/` | Balancing-Simulationen, Prüfung der Übersetzung |
+| Katalogbilder | `promo/de/`, `promo/en/` | Cover mit 1920 × 1080 px und je 5 Screenshots für Handy, Tablet und Desktop |
+| Drittcode | `vendor/`, `fonts/` | Three.js r170 (MIT-Lizenz), Schriften (SIL Open Font License) |
+
+### Schnittstelle `StackSiegeApp` (nur Android-App)
+
+| Methode | Wirkung |
+| --- | --- |
+| `info()` | JSON mit App-Version, Versionscode, Android-Version und Gerät |
+| `share(name, text)` | Öffnet das Teilen-Menü von Android. |
+| `save(name, text)` | Speichert eine Textdatei unter „Downloads“. Ab Android 10 über MediaStore, darunter über Teilen. |
+| `copy(text)` | Kopiert Text in die Zwischenablage. |
+
+Die App ruft diese Funktionen im Spiel auf:
+
+| Funktion | Anlass |
+| --- | --- |
+| `window.__stackSiegeBack()` | Zurück-Taste. Wenn das Ergebnis `false` ist, beendet sich die App. |
+| `window.__stackSiegePause()` | Die App geht in den Hintergrund. Das Spiel hält den Ton an. |
+
+## 6. Laufzeitsicht
+
+### Start
+
+1. Der Browser lädt `index.html`, dann `js/diag.js`, dann die Module.
+2. `main.js` liest Sprache, Grafikstufe und Spielstand aus `localStorage`.
+3. `scene.js` baut die Szene und rendert die Kartenbilder aus den 3D-Modellen.
+4. Der Startbildschirm erscheint. Im Browser registriert sich der Service Worker.
+
+### Zug im Feldzug
+
+1. `startTurn()` gibt Glut, zieht Karten und prüft die Belagerungsmüdigkeit.
+2. Wenn der Stack aus dem letzten Zug voll geladen ist, löst er jetzt aus.
+3. Die Person spielt Karten mit `playCard()`. Die KI wählt Aktionen mit `aiAction()`.
+4. `release()` oder `endTurn()` beendet den Zug.
+5. Bei einer Welle berechnet `step(G, dt)` Bewegung, Schüsse und Treffer in festen Zeitschritten.
+6. Die Szene zeigt die Einträge aus `G.fx` als Effekte.
+
+### Speichern
+
+1. `meta.js` schreibt den Spielstand nach `stacksiege-meta`.
+2. Danach schreibt `achievements.js` die Datei `truegames.progress`.
+
+## 7. Verteilungssicht
+
+| Ziel | Weg | Auslöser |
+| --- | --- | --- |
+| GitHub Pages | Workflow `pages.yml` lädt das ganze Repo hoch. | Push auf `main` |
+| Android-App | Workflow `android.yml` baut Debug-APK, Release-APK und AAB. | Push auf `main` mit Änderungen an Spiel- oder App-Dateien, Tag `v*`, Hand |
+| Release `android-latest` | `android.yml` ersetzt die Dateien im Release. | jeder Bau auf `main` |
+| Emulator-Test | Workflow `android-emulator.yml` legt Ergebnisse im Branch `emulator-results` ab. | Push auf `main`, Hand |
+
+Feste Download-Adresse der Debug-APK:
+`https://github.com/byoernn/stack-td/releases/download/android-latest/stack-siege-debug.apk`
+
+### Android-App
+
+- Paket: `io.github.byoernn.stacksiege`.
+- Die Aufgabe `copyWeb` kopiert die Spieldateien vor dem Bau nach `android/app/src/main/assets/www`.
+- Die WebView lädt `https://appassets.androidplatform.net/assets/www/index.html` über den WebViewAssetLoader.
+- Die App braucht keine Berechtigung, auch kein Internet.
+- Debugging der WebView ist nur in der Debug-APK aktiv.
+
+### Release signieren
+
+Ohne Schlüssel ist das Release unsigniert. So hinterlegst du einen Schlüssel:
+
+1. Erzeuge den Schlüssel: `keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias stacksiege`.
+2. Wandle ihn um: `base64 -w0 release.jks`.
+3. Lege diese Repository-Secrets an: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+
+Achtung: Wenn der Schlüssel verloren geht, kann niemand die App im Play Store aktualisieren. Bewahre `release.jks` sicher außerhalb des Repos auf.
+
+## 8. Querschnittliche Konzepte
+
+### Speicherung
+
+Alle Daten liegen im `localStorage` des Geräts:
+
+| Schlüssel | Inhalt |
+| --- | --- |
+| `stacksiege-meta` | Gold, Sammlung, Deck, Freischaltungen, Statistik |
+| `stacksiege-progress` | Fortschritt der Story |
+| `stacksiege-records` | Rekorde der Endlosen Belagerung je Feld |
+| `stacksiege-lang` | Sprache |
+| `stacksiege-sound` | Ton |
+| `stacksiege-quality` | Grafikstufe |
+| `truegames.progress` | Fortschritt für den TrueGames-Katalog, Format v1 |
+
+### Sprachen
+
+- Deutsch und Englisch. Die Sprache folgt dem Browser, sonst Deutsch.
+- `t('Deutscher Text')` liefert die Übersetzung aus `js/lang/en.js`.
+- Für eine neue Sprache legst du eine Tabelle nach dem Muster `js/lang/en.js` an und trägst sie in `js/i18n.js` ein.
+
+### Grafikstufen
+
+- „hoch“: Bloom, Pixeldichte bis 1,5, Schattenkarte mit 2048 px, 260 Glutpartikel.
+- „niedrig“: kein Bloom, Pixeldichte 1, Schattenkarte mit 1024 px, 90 Glutpartikel.
+- Auf Touch-Geräten und unter 820 px Breite startet das Spiel mit „niedrig“.
+- Wenn die mittlere Bildzeit 5 s lang über 40 ms liegt, stellt das Spiel auf „niedrig“. Eine Wahl der Person hat Vorrang.
+- Wenn die GPU keine Halbfloat-Puffer kann, rendert die Nachbearbeitung mit 8 Bit und ohne Bloom.
+
+### Fehler und Diagnose
+
+- `js/diag.js` sammelt Fehler, abgelehnte Promises und Konsolen-Warnungen, höchstens 400 Einträge.
+- Es misst die Bildrate jede Sekunde, höchstens 180 Werte.
+- Der Bericht enthält Version, Gerät, Bildschirm, Grafikchip, Bildrate, Spielstand-Zusammenfassung und Protokoll.
+- Der Bericht verlässt das Gerät nur, wenn die Person ihn teilt, speichert oder kopiert.
+
+### Datenschutz
+
+Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es lädt nichts von fremden Servern.
+
+## 9. Architekturentscheidungen
+
+| Nr. | Datum | Entscheidung | Begründung | Verworfen |
+| --- | --- | --- | --- | --- |
+| E1 | 12.2026 | Kein Build-Schritt, ES-Module direkt im Browser | GitHub Pages liefert das Repo unverändert. Änderungen brauchen kein Werkzeug. | Vite, Webpack |
+| E2 | 12.2026 | Three.js im Repo statt von einem CDN | Offline-Betrieb, keine Fremd-Hosts | CDN |
+| E3 | 12.2026 | Spielzustand als reines JSON, Logik ohne Grafik | Simulationen in Node.js, einfache Tests | Logik in Szene-Objekten |
+| E4 | 12.2026 | Deutscher Text als Übersetzungsschlüssel in `t()` | Code bleibt lesbar. Ein Skript findet fehlende Einträge. | Sprachkataloge `de.json`, `en.json` |
+| E5 | 12.2026 | Deck bleibt bei 30 Karten, keine Reserve | Simulation: Decks mit 45, 60 und 90 Karten waren in allen Phasen schwächer. | größere Decks, Reserve-Stapel |
+| E6 | 12.2026 | Android als WebView-Hülle mit WebViewAssetLoader | Ein Code für Web und App, keine Berechtigungen | Capacitor, Cordova, TWA |
+| E7 | 21.12.2026 | Rollendes Release `android-latest` statt Tag-Releases | Feste Download-Adresse für Tests | nur Tags |
+| E8 | 21.12.2026 | 8-Bit-Nachbearbeitung, wenn Halbfloat-Puffer fehlen | Im Emulator blieb das 3D-Feld schwarz. | Nachbearbeitung abschalten |
+
+## 10. Qualitätsanforderungen
+
+| Szenario | Prüfung |
+| --- | --- |
+| Eine Wertänderung macht keine Feldzug-Stufe unspielbar. | `node scripts/tiers.mjs` misst die Siegquote je Feldzug-Stufe. `node scripts/progress.mjs` simuliert den Fortschritt über Hunderte Partien. |
+| Jede sichtbare Zeichenkette hat eine Übersetzung. | `node scripts/i18n-keys.mjs en` meldet fehlende und unbenutzte Einträge. |
+| Die App startet auf Android 14 und übersteht Drehen, Zurück-Taste und Neustart. | `android-emulator.yml` mit Pixel-7-Emulator, Ergebnisse im Branch `emulator-results` |
+| Das Spiel läuft lokal ohne Server-Werkzeuge. | `python3 -m http.server 8000`, dann `http://localhost:8000` öffnen |
+
+Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein Mensch.
+
+| nach Partien | Ø Sterne im Deck | Albtraum | Blutmond | Schattenkönig | Weltenende |
+| --- | --- | --- | --- | --- | --- |
+| 25 | 2,1 | 19 % | 6 % | 3 % | 1 % |
+| 75 | 2,6 | 50 % | 34 % | 14 % | 2 % |
+| 150 | 2,9 | 62 % | 38 % | 18 % | 3 % |
+| 300 | 3,1 | 73 % | 58 % | 38 % | 11 % |
+
+## 11. Risiken und technische Schulden
+
+| Risiko | Folge | Gegenmaßnahme |
+| --- | --- | --- |
+| Schwache oder ungewöhnliche GPUs | 3D-Feld schwarz oder langsam | 8-Bit-Rückfall, automatische Grafikstufe, Diagnosebericht. Auf echten Geräten noch nicht bestätigt. |
+| `localStorage` wird gelöscht | Spielstand weg | Vorschlag: Export und Import des Spielstands |
+| Release-APK ist unsigniert | Kein Play-Store-Upload möglich | Secrets für den Schlüssel anlegen, siehe Kapitel 7 |
+| Zwei Pages-Deploys pro Push | Ein Deploy kann fehlschlagen. | In den Pages-Einstellungen „GitHub Actions“ als Quelle wählen. |
+| Emulator mit Software-Grafik ist sehr langsam (2 Bilder pro Sekunde) | Emulator-Test bricht im Duell ab. | Test auf echten Geräten mit Diagnosebericht |
+
+## 12. Glossar
+
+| Begriff | Bedeutung |
+| --- | --- |
+| AAB | Android App Bundle. Format für den Google Play Store. |
+| APK | Android-Paket zum direkten Installieren |
+| Auslösen | Der Stack startet als Welle. Beendet den Zug. |
+| Belagerungsmüdigkeit | Ab Runde 25 verlieren beide Burgen in jedem Zug Leben. |
+| Booster | Pack „Kriegsbeute“ mit 5 Karten für 100 Gold |
+| Burg | Ziel der Wellen. Wenn ihre Leben 0 erreichen, ist die Partie verloren. |
+| Deck | Die 30 Karten, aus denen eine Person in der Partie zieht |
+| Diagnosebericht | Text mit Geräte-, Grafik- und Fehlerdaten zum Teilen |
+| Endlose Belagerung | Spielmodus: Die Person hält Welle für Welle gegen die Horde. |
+| Feld | Spielbrett mit Sockeln, Wegen und 2 Burgen, zum Beispiel Kristall |
+| Feldzug | Spielmodus: Duell gegen die KI in 7 Feldzug-Stufen |
+| Feldzug-Stufe | Schwierigkeit der KI, von Knappe bis Weltenende |
+| Garnison | Monster im Stack in der Endlosen Belagerung. Sie blocken Feinde an der Burg. |
+| Glut | Energie, mit der eine Person Karten bezahlt |
+| Grafikstufe | Einstellung „hoch“ oder „niedrig“ für Effekte und Auflösung |
+| Halbfloat-Puffer | Grafikspeicher mit 16-Bit-Gleitkommawerten für die Nachbearbeitung |
+| Horde | Die feindlichen Monster der Endlosen Belagerung |
+| KI | Der Computergegner im Feldzug |
+| Königskarte | Karte, die im voll geladenen Stack den Spezialangriff des Königs auslöst |
+| Kriegskammer | Bildschirm für Sammlung, Deck, Booster, Schmiede und Erfolge |
+| Meisterdeck | Deck der KI auf den Meisterstufen mit den neueren Karten |
+| Meisterstufe | Feldzug-Stufe Blutmond, Schattenkönig oder Weltenende |
+| Nachbearbeitung | Effekte nach dem Rendern, zum Beispiel Bloom |
+| Partie | Ein Spiel von Anfang bis Sieg oder Niederlage |
+| PWA | Progressive Web App. Webseite, die sich installieren lässt und offline läuft. |
+| Rang | Titel aus den XP, von Rekrut bis Legende der Grenze. Die Oberfläche nennt ihn „Stufe“. |
+| Rekrut | Schwache Monsterkarte, die freie Plätze im Deck füllt |
+| Runde | Ein Zug der Person und ein Zug der KI |
+| Schmiede | Macht aus 5 gleichen Karten 1 Karte mit 1 Stern mehr. |
+| Service Worker | Skript des Browsers, das Dateien für den Offline-Betrieb vorhält |
+| Sockel | Feld, auf das eine Person einen Turm baut |
+| Stack | Ablage für Monster, Zauber und Königskarte, höchstens 7 Karten |
+| Turmstufe | Ausbau eines Turms von 1 bis 5 durch Stapeln gleicher Türme |
+| Stern | Seltenheit einer Karte von ★ bis ★★★★★. Mehr Sterne heißt stärker und teurer. |
+| Voll geladen | Zustand des Stacks, wenn ein Zug mit 7 Karten im Stack endet |
+| Welle | Monster, die zur gegnerischen Burg laufen |
+| WebView | Android-Baustein, der Webseiten in einer App zeigt |
+| XP | Erfahrungspunkte: 1 je verdientem Gold, 100 je Erfolg |
+| Zug | Abschnitt, in dem eine Person Karten spielt |

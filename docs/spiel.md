@@ -1,0 +1,259 @@
+# Stack & Siege – Spiel
+
+Stand: 22.12.2026 · Status: abgenommen · Version 1.1.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+
+Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
+
+## 1. Idee
+
+Stack & Siege verbindet Tower Defense mit einem Kartenspiel. Die Grafik ist ein 3D-Diorama im Dark-Fantasy-Stil. Du baust Türme auf Runensockeln und sammelst Monster und Zauber im Stack. Dann schickst du die Welle gegen die gegnerische Burg.
+
+## 2. Spielmodi
+
+| Modus | Inhalt | Freischaltung |
+| --- | --- | --- |
+| Story | 8 Kapitel. Jedes Kapitel erklärt eine Funktion und schaltet die nächste frei. | von Anfang an |
+| Feldzug | Duell gegen die KI in 7 Feldzug-Stufen | nach der Story |
+| Endlose Belagerung | Klassisches Tower Defense, Welle für Welle | nach der Story |
+
+Wer die Story nicht spielen will, kann sie im Startbildschirm überspringen.
+
+## 3. Regeln im Feldzug
+
+### Ziel
+
+Du gewinnst, wenn die gegnerische Burg 0 Leben hat. Deine Burg hat 30 Leben. Die Burg der KI hat je nach Feldzug-Stufe 24 bis 64 Leben.
+
+### Zug
+
+1. Am Anfang der Partie hast du 5 Karten auf der Hand. Die Hand fasst höchstens 8 Karten.
+2. Zu Beginn jedes Zugs ziehst du 1 Karte.
+3. Du erhältst Glut: im 1. Zug 3, dann 1 mehr pro Zug, höchstens 7.
+4. Du spielst Karten, solange die Glut reicht.
+5. Du beendest den Zug oder löst den Stack aus.
+
+Wenn das Deck leer ist, mischt das Spiel den Ablagestapel neu. Das Deck geht nie aus.
+
+### Kartenarten
+
+| Art | Ziel | Wirkung |
+| --- | --- | --- |
+| Monster | Stack | Läuft in der Welle zur gegnerischen Burg. Verteidigt die eigene Burg. |
+| Zauber | Stack | Wirkt beim Auslösen auf die Welle oder auf die Gegnertürme. |
+| Turm | eigener Sockel | Schießt auf feindliche Monster in Reichweite. |
+| Königskarte | Stack | Im voll geladenen Stack: Spezialangriff deines Königs. |
+
+### Türme stapeln
+
+- Wenn du einen gleichen Turm auf denselben Sockel spielst, steigt die Turmstufe um 1.
+- Die höchste Turmstufe ist 5.
+- Der Turm übernimmt den höchsten Stern der Karten im Stapel.
+
+### Stack und Welle
+
+- Der Stack fasst höchstens 7 Karten.
+- Du kannst den Stack jederzeit auslösen. Das beendet den Zug. Die Welle läuft dann ohne Bonus.
+- Wenn dein Zug mit 7 Karten im Stack endet, ist der Stack voll geladen.
+- Der Gegner hat dann 1 Zug zur Verteidigung. Danach startet die Welle mit +50 % Leben und +50 % Angriff.
+- Wenn feindliche Monster deine Burg erreichen, kämpfen sie zuerst gegen die oberste Monsterkarte deines Stacks.
+- Wenn ein voll geladener Stack eine Karte verliert, ist die Ladung gebrochen.
+
+### Könige
+
+| König | Spezialangriff | Wirkung |
+| --- | --- | --- |
+| König Aldric | Schlachtruf | Angriff aller Monster der Welle ×2 |
+| Königin Mira | Sternenfall | Alle gegnerischen Türme verlieren 1 Turmstufe. |
+| Nekrokönig Vorn | Totenheer | 6 zusätzliche Skelette marschieren mit. |
+
+### Belagerungsmüdigkeit
+
+Ab Runde 25 verlieren beide Burgen zu Beginn jedes Zugs Leben. In Runde 25 ist es 1 Leben, dann 1 mehr pro Runde, höchstens 5. So endet jede Partie.
+
+## 4. Regeln der Endlosen Belagerung
+
+- Das ganze Feld gehört dir. Die Horde marschiert von der oberen Festung zu deiner Burg mit 30 Leben.
+- Jede Runde ziehst du 2 Karten. Die Glut steigt bis höchstens 9.
+- Du baust und rufst dann die Welle. Oben zeigt das Spiel die nächste Welle.
+- Monster im Stack bilden deine Garnison. Die Garnison blockt Feinde an der Burg.
+- Zauber und die Königskarte wirken zu Beginn der Welle als Verteidigung. Danach sind sie verbraucht.
+- Alle 5 Wellen kommt ein Kriegsherr als Boss.
+- Ab Welle 12 haben Monster der Horde Sterne und 1 zusätzliche Rüstung.
+- Wenn du eine Welle ohne Verluste hältst, erhältst du eine Bonuskarte.
+- Das Spiel speichert den Rekord je Feld.
+
+Neue Monster der Horde:
+
+| ab Welle | Monster |
+| --- | --- |
+| 1 | Goblin |
+| 2 | Ork-Krieger |
+| 3 | Fledermaus |
+| 4 | Skelettschar |
+| 5 | Schamanin |
+| 6 | Schwarzer Ritter |
+| 7 | Spukgeist |
+| 8 | Höhlentroll |
+| 10 | Rammbock |
+| 12 | Drachenwelpe |
+
+## 5. Feldzug-Stufen und KI
+
+| Feldzug-Stufe | Burg | Glut | Karten pro Zug | Sternkarten der KI |
+| --- | --- | --- | --- | --- |
+| Knappe | 24 | −1 | 1 | keine |
+| Ritter | 30 | ±0 | 1 | 6 × ★★ |
+| Kriegsherr | 36 | +1 | 1,25 | 12 × ★★, 2 × ★★★ |
+| Albtraum | 44 | +2 | 1,6 | 10 × ★★★, 4 × ★★★★ |
+| Blutmond | 50 | +2 | 1,7 | 23 × ★★★, 4 × ★★★★ |
+| Schattenkönig | 56 | +2 | 1,8 | 23 × ★★★, 8 × ★★★★, 1 × ★★★★★ |
+| Weltenende | 64 | +3 | 2 | 23 × ★★★, 12 × ★★★★, 3 × ★★★★★ |
+
+„Karten pro Zug“ mit Nachkommastelle heißt: Der Rest ist die Chance auf 1 weitere Karte.
+
+Blutmond, Schattenkönig und Weltenende sind Meisterstufen. Eine Meisterstufe erscheint erst, wenn du die Feldzug-Stufe davor besiegt hast. Die Meisterstufen spielen mit dem Meisterdeck. Das Meisterdeck enthält zusätzlich Spukgeist, Drachenwelpe, Nebelschleier und Balliste.
+
+### Verhalten der KI
+
+Die KI wählt pro Zug Aktionen nach festen Regeln in dieser Reihenfolge. Der Code steht in `aiAction()` in `js/game.js`.
+
+1. Knappe und Ritter beenden den Zug manchmal ohne Aktion (Knappe 35 %, Ritter 8 %).
+2. Ab Kriegsherr kontert die KI: Wenn dein Stack geladen ist und sie 2 Monster im Stack hat, löst sie sofort aus.
+3. Bei Gefahr oder mit weniger als 2 Türmen baut sie zuerst einen Turm. Sie wählt den Sockel, der den meisten Weg abdeckt.
+4. Danach legt sie die Königskarte, dann das teuerste Monster, dann einen Zauber in den Stack.
+5. Danach baut sie übrige Türme.
+6. Wenn du keine Türme hast, löst sie früh aus.
+
+## 6. Karten
+
+### Monster
+
+| Karte | Glut | Leben | Angriff | Besonderheit |
+| --- | --- | --- | --- | --- |
+| Goblin | 1 | 6 | 2 | schnell |
+| Fledermaus | 1 | 4 | 2 | fliegt |
+| Skelettschar | 2 | 3 | 1 | 3 Skelette |
+| Ork-Krieger | 2 | 13 | 3 | – |
+| Schamanin | 2 | 8 | 1 | heilt Monster in der Nähe |
+| Spukgeist | 2 | 9 | 3 | weicht 40 % der Schüsse aus. Flächenschaden trifft immer. |
+| Schwarzer Ritter | 3 | 14 | 3 | Rüstung 1 |
+| Rammbock | 3 | 18 | 8 | Rüstung 2, langsam |
+| Höhlentroll | 4 | 28 | 5 | langsam |
+| Drachenwelpe | 4 | 24 | 5 | fliegt |
+| Rekrut | 1 | 5 | 1 | füllt fehlende Plätze im Deck auf |
+
+Rüstung zieht von jedem Treffer 1 Schaden pro Punkt ab. Kanonen treffen keine fliegenden Monster.
+
+### Türme
+
+| Karte | Glut | Schaden | Reichweite | Besonderheit |
+| --- | --- | --- | --- | --- |
+| Bogenturm | 2 | 2 | 1,6 | trifft Boden und Luft |
+| Frostturm | 2 | 1 | 1,35 | verlangsamt Ziele um 45 % |
+| Giftturm | 2 | 1 | 1,4 | Gift über 3 s, ignoriert Rüstung |
+| Kanonenturm | 3 | 4 | 1,45 | Flächenschaden, nur Bodenziele |
+| Magierturm | 3 | 4 | 1,5 | ignoriert Rüstung |
+| Balliste | 3 | 5 | 2,1 | doppelter Schaden gegen Ziele mit Rüstung |
+
+Reichweite in Feldern. Jede Turmstufe erhöht Schaden, Reichweite und Schussrate.
+
+### Zauber
+
+| Karte | Glut | Wirkung |
+| --- | --- | --- |
+| Kriegsschrei | 1 | Alle Monster der Welle: +2 Angriff |
+| Eile | 1 | Die Welle läuft 35 % schneller. |
+| Nebelschleier | 1 | Gegnertürme: −50 % Reichweite |
+| Feuerball | 2 | Stärkster Gegnerturm verliert 1 Turmstufe. |
+| Eissturm | 2 | Gegnertürme feuern halb so schnell. |
+| Schutzrune | 2 | Alle Monster der Welle: +40 % Leben, +1 Rüstung |
+| Kettenblitz | 2 | Gegnertürme sind zu Wellenbeginn 3,5 s gelähmt. |
+| Königskarte | 3 | Im voll geladenen Stack: Spezialangriff des Königs |
+
+## 7. Sterne, Booster und Schmiede
+
+| Sterne | Name | Stärke | Glut-Aufschlag |
+| --- | --- | --- | --- |
+| ★ | Gewöhnlich | ×1 | +0 |
+| ★★ | Selten | ×1,8 | +1 |
+| ★★★ | Einzigartig | ×3 | +1 |
+| ★★★★ | Mythisch | ×6,5 | +2 |
+| ★★★★★ | Legendär | ×15 | +3 |
+
+- Die Stärke gilt für Leben und Angriff von Monstern und für den Schaden von Türmen.
+- Eine Karte kostet höchstens 7 Glut.
+- Zauber und die Königskarte gibt es nur mit 1 Stern.
+- Legendäre Karten tragen einen eigenen Namen, zum Beispiel Goblin-Häuptling oder Sturmspeer.
+- Schmiede: 5 gleiche Karten mit gleich vielen Sternen ergeben 1 Karte mit 1 Stern mehr.
+
+Booster „Kriegsbeute“:
+
+- Preis 100 Gold, 5 Karten.
+- Die letzte Karte hat mindestens ★★.
+- Chance je Karte: ★★ 20 %, ★★★ 5 %, ★★★★ 1,2 %, ★★★★★ 0,2 %.
+- Spätestens jedes 10. Booster enthält eine ★★★-Karte.
+
+Gold:
+
+| Anlass | Gold |
+| --- | --- |
+| Start | 200 |
+| Sieg im Feldzug | 40, 60, 90, 130, 170, 220, 280 je nach Feldzug-Stufe |
+| Erster Sieg auf einer Feldzug-Stufe | +100 |
+| Niederlage | 15 |
+| Gehaltene Welle | 6, Boss-Welle 20 |
+
+Deckbau: Das Deck hat 30 Karten. Du kannst so viele gleiche Karten nehmen, wie du besitzt. Rekruten füllen freie Plätze auf. „Auto-Deck“ stellt ein Deck zusammen.
+
+## 8. Felder
+
+| Feld | Reihen | Wege |
+| --- | --- | --- |
+| Kristall | 1 · 3 · 5 · 5 · 3 · 1 | 1 langer Schlangenpfad |
+| Zwillingspfad | 1 · 2 · 1 · 1 · 2 · 1 | 2 Wege, schmales Feld |
+| Ödland | 1 · 4 · 4 · 4 · 4 · 1 | 2 Wege, die sich in der Mitte kreuzen |
+| Doppelflanke | 1 · 3 · 5 · 5 · 3 · 1 | 2 kurze Außenwege |
+
+Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Sockel.
+
+## 9. Story
+
+| Nr. | Kapitel | Thema | Freischaltung danach |
+| --- | --- | --- | --- |
+| 1 | Die Grenzwacht | Türme bauen | Stack mit 3 Plätzen |
+| 2 | Der erste Gegenangriff | Der Stack | Stack mit 5 Plätzen, Zauber |
+| 3 | Volle Wucht | Laden und Zauber | Türme bis Turmstufe 3 |
+| 4 | Steinmetzkunst | Türme stapeln | Stack mit 7 Plätzen, Königskarte |
+| 5 | Die Krone | Königskarte | Booster, 100 Gold |
+| 6 | Kriegsbeute | Booster und Deckbau | Schmiede, 4 Goblins |
+| 7 | Die Schmiede | Karten verschmelzen | Türme bis Turmstufe 5 |
+| 8 | Der Herr der Grenze | Bossschlacht | Feldzug, Endlose Belagerung, 200 Gold |
+
+## 10. Bildschirme
+
+| Bildschirm | Inhalt |
+| --- | --- |
+| Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln |
+| Kriegskammer | Sammlung, Deckbau, Booster, Schmiede, Erfolge |
+| Partie | 3D-Feld, Hand, Stack, Glut, Burg-Leben, Protokoll |
+| Regeln | Kurzregeln. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |
+| Diagnose | Bericht zu Gerät, Grafik, Bildrate, Fehlern. Knöpfe: Teilen, Herunterladen, Kopieren. |
+| Partie-Ende | Ergebnis, Gold, neue Erfolge, „Nochmal“ |
+
+## 11. Bedienung
+
+1. Tippe eine Karte auf der Hand an.
+2. Tippe bei Türmen auf einen leuchtenden Sockel. Monster und Zauber gehen direkt in den Stack.
+3. Tippe auf „Auslösen“ oder „Zug beenden“.
+
+- Maus, Touch und Tastatur funktionieren. Karten sind mit Tab erreichbar.
+- Hoch- und Querformat funktionieren, auch auf Geräten mit Notch.
+- Die Zurück-Taste von Android schließt zuerst offene Fenster. In der Partie öffnet sie die Regeln. Auf dem Startbildschirm beendet sie die App.
+- Grafik „hoch“ oder „niedrig“ stellst du oben rechts um. Wenn die Bildrate 5 s lang unter 25 Bildern pro Sekunde liegt, stellt das Spiel selbst auf „niedrig“.
+
+## 12. Erfolge und Ränge
+
+- 23 Erfolge: Story-Kapitel, Feldzug-Stufen und Meisterstufen, Booster, Schmiede, Sternkarten, Sammlung, Wellen der Endlosen Belagerung.
+- 14 Ränge von Rekrut bis Legende der Grenze. Die Oberfläche nennt sie „Stufe“.
+- XP: 1 XP je verdientem Gold, 100 XP je Erfolg.
+- Das Spiel hat keine Werbung, keine Käufe und kein Tracking. Booster gibt es nur für erspieltes Gold.
