@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 const root = new URL('..', import.meta.url).pathname;
 const keys = new Set();
-const files = ['js/data.js', 'js/game.js', 'js/main.js', 'js/meta.js', 'js/story.js', 'js/scene.js', 'js/achievements.js', 'js/backup.js', 'js/diag.js', 'js/daily.js'].filter(f => fs.existsSync(root + f));
+const files = ['js/data.js', 'js/game.js', 'js/main.js', 'js/meta.js', 'js/story.js', 'js/scene.js', 'js/achievements.js', 'js/backup.js', 'js/diag.js', 'js/daily.js', 'js/clean.js', 'js/resume.js'].filter(f => fs.existsSync(root + f));
 const unesc = s => s.replace(/\\(.)/g, '$1');
 for (const f of files) {
   const src = fs.readFileSync(root + f, 'utf8');

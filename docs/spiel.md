@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 23.12.2026 · Status: abgenommen · Version 1.4.2 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 23.12.2026 · Status: abgenommen · Version 1.5.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -260,10 +260,10 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 
 | Bildschirm | Inhalt |
 | --- | --- |
-| Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln |
+| Start | „Weiterspielen“ bei einer unterbrochenen Partie, Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln, Altershinweis |
 | Kriegskammer | Sammlung, Deckbau, Booster, Schmiede, Erfolge, Spielstand sichern und wiederherstellen |
 | Partie | 3D-Feld, Hand, Stack, Glut, Burg-Leben, Protokoll |
-| Regeln | Kurzregeln, Datenschutz. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |
+| Regeln | Kurzregeln, Datenschutz, Altershinweis. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |
 | Diagnose | Datenschutztext, Schalter „Diagnose einschalten“ oder „Beenden“, Lauf-ID, letzte Einträge. Knöpfe: Datei speichern, Teilen, Kopieren. |
 | Diagnose-Band | Oben, nur bei laufender Diagnose: „Diagnose aktiv · Lauf-ID“, „Datei speichern“, „Beenden“ |
 | Partie-Ende | Ergebnis, Gold, neue Erfolge, „Nochmal“ |
@@ -280,6 +280,9 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 2. Tippe bei Türmen auf einen leuchtenden Sockel. Monster und Zauber gehen direkt in den Stack.
 3. Tippe auf „Auslösen“ oder „Zug beenden“.
 
+- Das Spiel sichert die laufende Partie nach jeder Aktion. „Weiterspielen“ im Startbildschirm setzt sie fort.
+- Wenn das Spiel während einer Welle endet, läuft die Welle ab dem letzten gesicherten Stand weiter.
+- „Partie verlassen“ behält die Partie. Wenn du eine neue Partie beginnst, fragt das Spiel nach und verwirft die alte.
 - Maus, Touch und Tastatur funktionieren. Karten sind mit Tab erreichbar.
 - Hoch- und Querformat funktionieren, auch auf Geräten mit Notch.
 - Grafik „hoch“ oder „niedrig“ stellst du oben rechts um. Wenn die Bildrate 5 s lang unter 25 Bildern pro Sekunde liegt, stellt das Spiel selbst auf „niedrig“.
@@ -290,3 +293,4 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 - 14 Ränge von Rekrut bis Legende der Grenze.
 - XP: 1 XP je verdientem Gold, 100 XP je Erfolg.
 - Das Spiel hat keine Werbung, keine Käufe und kein Tracking. Booster gibt es nur für erspieltes Gold.
+- Das Spiel ist ab 12 Jahren empfohlen. Gründe: Fantasy-Kämpfe ohne Blut und Booster mit zufälligen Karten.

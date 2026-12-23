@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 23.12.2026 · Status: abgenommen · Version 1.4.2 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 23.12.2026 · Status: abgenommen · Version 1.5.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -85,6 +85,8 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Meta | `js/meta.js` | Gold, Sammlung, Deck, Booster, Schmiede, Freischaltungen |
 | Tagesherausforderung | `js/daily.js` | Partie des Tages aus dem Datum, Serie und Bestwert in `Meta.s.daily` |
 | Sicherung | `js/backup.js` | Spielstand als Code oder Datei sichern und wiederherstellen |
+| Prüfung | `js/clean.js` | Prüft gespeicherte und importierte Werte, bevor das Spiel sie benutzt |
+| Laufende Partie | `js/resume.js` | Sichert die Partie nach jeder Aktion, lädt sie für „Weiterspielen“ |
 | Erfolge | `js/achievements.js` | Erfolge, XP, Ränge, Datei `truegames.progress` |
 | Story | `js/story.js` | 8 Kapitel mit Einstellungen, Hinweisen und Belohnungen |
 | Oberfläche | `js/main.js` | Bildschirme, Eingaben, Spielschleife, Grafikstufe, Zurück-Logik |
@@ -93,12 +95,13 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Ton | `js/audio.js` | Musik und Effekte mit Web Audio |
 | Sprachen | `js/i18n.js`, `js/lang/en.js` | Funktion `t()`, englische Übersetzung |
 | PWA | `sw.js`, `manifest.webmanifest`, `icons/` | Offline-Betrieb, Installation |
+| Kopfzeilen | `_headers` | CSP und weitere Kopfzeilen für alle ausgelieferten Dateien |
 | Worker | `cloudflare/index-route.js`, `wrangler.toml`, `.assetsignore` | Cloudflare liefert die Dateien direkt aus dem Repo aus. Der Worker leitet `POST /api/v1/diag` mit `handleDiag()` aus dem Kern an `truegames-diag` weiter und liefert für `/` die Datei `index.html`. |
-| Abhängigkeit des Workers | `package.json` | `truegames-core` 0.7.3. Wrangler bündelt daraus nur `handleDiag()`. Das Spiel selbst nutzt die Kopie unter `vendor/`. |
+| Abhängigkeit des Workers | `package.json` | `truegames-core` 0.8.1. Wrangler bündelt daraus nur `handleDiag()`. Das Spiel selbst nutzt die Kopie unter `vendor/`. |
 | Worker-Tests | `tests/worker.test.js` | Prüft die Weiterleitung mit nachgebauten Bindings, `npm test` |
 | Werkzeuge | `scripts/` | Balancing-Simulationen, Prüfung der Übersetzung |
 | Katalogbilder | `promo/de/`, `promo/en/` | Cover mit 1920 × 1080 px und je 5 Screenshots für Handy, Tablet und Desktop |
-| Kern-Auszug | `vendor/truegames-core/` | `createDiag()` und `redact()` aus `truegames-core` 0.6.0, unverändert kopiert |
+| Kern-Auszug | `vendor/truegames-core/` | `createDiag()`, `redact()` und `saveFile()` aus `truegames-core` 0.8.1, unverändert kopiert |
 | Drittcode | `vendor/`, `fonts/` | Three.js r170 (MIT-Lizenz), Schriften (SIL Open Font License) |
 
 ### Funktion für Tests
@@ -127,6 +130,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 
 1. `meta.js` schreibt den Spielstand nach `stacksiege-meta`.
 2. Danach schreibt `achievements.js` die Datei `truegames.progress`.
+3. `resume.js` schreibt die laufende Partie nach jeder Aktion und beim Start jeder Welle nach `stacksiege-game`. Am Ende der Partie löscht das Spiel den Eintrag.
 
 ## 7. Verteilungssicht
 
@@ -160,14 +164,29 @@ Alle Daten liegen im `localStorage` des Geräts:
 | `stacksiege-meta` | Gold, Sammlung, Deck, Freischaltungen, Statistik |
 | `stacksiege-progress` | Fortschritt der Story |
 | `stacksiege-records` | Rekorde der Endlosen Belagerung je Feld |
+| `stacksiege-game` | Laufende Partie: Format `v = 1`, Spielzustand, Nummer des Hinweises |
 | `stacksiege-lang` | Sprache |
 | `stacksiege-sound` | Ton |
 | `stacksiege-quality` | Grafikstufe |
 | `truegames.progress` | Fortschritt für den TrueGames-Katalog, Format v1 |
 
+### Prüfung gespeicherter Werte
+
+- `js/clean.js` prüft jedes Feld beim Start und beim Laden einer Sicherung.
+- Falsche Felder fallen einzeln auf den Standard zurück. Der übrige Spielstand bleibt.
+- Unbekannte Karten entfernt die Prüfung aus dem Deck. In der Sammlung bleiben sie unsichtbar erhalten.
+- Eine laufende Partie mit falschen Feldern verwirft das Spiel.
+
+### Schutz vor fremdem Code
+
+- `_headers` setzt eine CSP. Der Browser führt nur Skripte aus dem Repo und die Importmap aus.
+- Die CSP enthält die Prüfsumme der Importmap. Wenn du die Importmap in `index.html` änderst, erneuere die Prüfsumme. `npm test` meldet eine Abweichung.
+- `style-src` erlaubt `'unsafe-inline'`, weil die Oberfläche CSS-Variablen in `style`-Attributen setzt.
+
 ### Sicherung des Spielstands
 
-- Kriegskammer → „Spielstand“ sichert alle Schlüssel `stacksiege-…` außer der Diagnose.
+- Kriegskammer → „Spielstand“ sichert alle Schlüssel `stacksiege-…` außer der Diagnose und der laufenden Partie.
+- `saveFile()` aus dem Kern speichert die Datei. In der TrueGames-App ab Version 2 geht sie an die App. Das Spiel meldet Erfolg erst nach deren Antwort.
 - Code: `SS1z.<base64url>.<Prüfsumme>`. `z` heißt komprimiert mit `deflate-raw`, `p` heißt unkomprimiert, wenn der Browser `CompressionStream` nicht kennt.
 - Die Prüfsumme (FNV-1a, 32 Bit) erkennt Tippfehler und abgeschnittene Codes. Zeilenumbrüche im Code sind erlaubt.
 - Datei: JSON mit `app = "stack-td"`, `v = 1`, Zeitpunkt und den Einträgen.
@@ -204,7 +223,8 @@ Export:
 | Umgebung | Weg |
 | --- | --- |
 | Browser | Download der Datei `truegames-diag-stack-td-<Lauf-ID>.json` |
-| TrueGames-App | `createDiag()` übergibt die Einträge an `window.TrueGames`. |
+| TrueGames-App, Version 1 | `createDiag()` übergibt die Einträge an `window.TrueGames`. |
+| TrueGames-App ab Version 2 | `saveFile()` übergibt die Datei an die App. |
 
 Versand:
 
@@ -233,6 +253,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | E12 | 22.12.2026 | Static Assets direkt aus dem Repo, `html_handling = "none"` | Kein Build-Schritt. `index.html` ohne Weiterleitung, damit der Service Worker offline startet. | Build nach `dist/` |
 | E10 | 22.12.2026 | Kern-Module als Kopie unter `vendor/truegames-core/` | Kein Build-Schritt, keine Fremd-Hosts | npm-Paket, Laden von GitHub |
 | E13 | 23.12.2026 | Keine eigene Android-App. Ordner `android/`, Workflows und Release `android-latest` entfernt. | Die Web-App läuft als PWA und in der TrueGames-App. Eine zweite App doppelt Bau, Signierung und Tests. | Eigene App neben TrueGames |
+| E14 | 23.12.2026 | Nur eine laufende Partie sichern, nicht in der Sicherung des Spielstands | Ältere Fassungen lehnen Sicherungen mit unbekannten Schlüsseln ab. | Mehrere Partien, Teil der Sicherung |
 
 ## 10. Qualitätsanforderungen
 
@@ -241,6 +262,8 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | Eine Wertänderung macht keine Feldzug-Stufe unspielbar. | `node scripts/tiers.mjs` misst die Siegquote je Feldzug-Stufe. `node scripts/progress.mjs` simuliert den Fortschritt über Hunderte Partien. `node scripts/daily.mjs` misst die Tagesherausforderung. |
 | Jede sichtbare Zeichenkette hat eine Übersetzung. | `node scripts/i18n-keys.mjs en` meldet fehlende und unbenutzte Einträge. |
 | Der Worker leitet Diagnose-Einträge mit der Spiel-ID `stack-td` weiter und lehnt alles andere ab. | `npm test` |
+| Falsche oder alte Spielstände verhindern den Start nicht. Jede laufende Partie lässt sich fortsetzen. | `npm test` (`tests/save.test.js`) |
+| Die CSP passt zu `index.html`, die Dateiliste des Service Workers ist vollständig. | `npm test` (`tests/headers.test.js`) |
 | Die Diagnose ist anfangs aus und erzeugt gültige OTLP-Dateien. | Browser-Test mit Playwright: Ein- und Ausschalten, Export, Versand auf der Worker-Adresse |
 | Das Spiel läuft lokal ohne Server-Werkzeuge. | `python3 -m http.server 8000`, dann `http://localhost:8000` öffnen |
 
@@ -271,6 +294,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Belagerungsmüdigkeit | Ab Runde 25 verlieren beide Burgen in jedem Zug Leben. |
 | Booster | Pack „Kriegsbeute“ mit 5 Karten für 100 Gold |
 | Burg | Ziel der Wellen. Wenn ihre Leben 0 erreichen, ist die Partie verloren. |
+| CSP | Content Security Policy. Kopfzeile, die festlegt, welche Skripte und Quellen der Browser zulässt. |
 | Deck | Die 30 Karten, aus denen eine Person in der Partie zieht |
 | Diagnose | Freiwilliges Aufzeichnen technischer Einträge zur Fehlersuche, nach TrueGames-Standard |
 | Endlose Belagerung | Spielmodus: Die Person hält Welle für Welle gegen die Horde. |
@@ -282,6 +306,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Grafikstufe | Einstellung „hoch“ oder „niedrig“ für Effekte und Auflösung |
 | Halbfloat-Puffer | Grafikspeicher mit 16-Bit-Gleitkommawerten für die Nachbearbeitung |
 | Horde | Die feindlichen Monster der Endlosen Belagerung |
+| Importmap | Tabelle in `index.html`, die Modulnamen wie `three` Dateien zuordnet |
 | KI | Der Computergegner im Feldzug |
 | Königskarte | Karte, die im voll geladenen Stack den Spezialangriff des Königs auslöst |
 | Kriegskammer | Bildschirm für Sammlung, Deck, Booster, Schmiede und Erfolge |

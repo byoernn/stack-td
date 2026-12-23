@@ -5,8 +5,9 @@
 // Ausnahme: auf der Worker-Adresse sendet das Modul alle 10 s an /api/v1/diag (siehe ONLINE).
 // Nie an diag.log() übergeben: Namen, Freitext, Spielstände.
 import { createDiag } from '../vendor/truegames-core/client/diag.js';
+import { saveFile } from '../vendor/truegames-core/client/files.js';
 
-export const VERSION = '1.4.2';
+export const VERSION = '1.5.0';
 export const SERVICE = 'stack-td';
 window.STACKSIEGE_VERSION = VERSION;
 
@@ -58,11 +59,11 @@ export function startDiag() {
   return diag.run;
 }
 
-/** Datei speichern: über die TrueGames-App oder als Download im Browser. */
-export function exportDiag() {
+/** Datei speichern. App-Version 1 übernimmt die Einträge selbst ('app'), sonst gilt das Ergebnis von saveFile() aus dem Kern. */
+export async function exportDiag() {
   if (!diag.active) return null;
-  if (window.TrueGames?.apiVersion >= 1) return diag.exportFile();
-  return diag.exportFile();
+  if (window.TrueGames?.apiVersion === 1) return diag.exportFile();
+  return saveFile({ name: `truegames-diag-${SERVICE}-${diag.run}.json`, mime: 'application/json', data: JSON.stringify(diag.exportRequest(), null, 1) });
 }
 
 /** Lesbare Zusammenfassung des laufenden Laufs für die Anzeige. */

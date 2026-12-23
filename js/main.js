@@ -1,7 +1,10 @@
 // Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
-import { diag, startDiag, exportDiag, summary, SERVICE, ONLINE } from './diag.js';
+import { diag, startDiag, exportDiag, summary, ONLINE } from './diag.js';
 import * as Backup from './backup.js';
+import * as Resume from './resume.js';
 import * as Daily from './daily.js';
+import { cleanProgress, cleanQuality, cleanRecords } from './clean.js';
+import { saveFile } from '../vendor/truegames-core/client/files.js';
 import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER, ECON, FUSE, MAX_STAR, STAR_KEY, STAR_NAME, baseOf, starOf, starId } from './data.js';
 import { Meta, BASES, canStar } from './meta.js';
 import { CHAPTERS } from './story.js';
@@ -17,7 +20,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const scene = new Scene3D($('c'));
   const sound = new Sound();
-  let G = null, sel = null, choice = { map: 'kristall', king: 'aldric', mode: 'duel', diff: 'knappe' }, aiTimer = 0, lastLog = 0, dirty = true, toastT = 0, lastKey = '';
+  let G = null, sel = null, choice = { map: 'kristall', king: 'aldric', mode: 'duel', diff: 'knappe' }, aiTimer = 0, lastLog = 0, dirty = true, toastT = 0, lastKey = '', savedPhase = '';
   let PORT = {};
   const img = id => { const k = baseOf(id); return PORT[k] ? `<img src="${PORT[k]}" alt="">` : ''; };
   Meta.load();
@@ -36,14 +39,14 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('muteBtn').onclick = () => { sound.start(); const m = { all: 'sfx', sfx: 'off', off: 'all' }[sound.mode]; sound.setMode(m); muteIcon(); toast(MODES[m]); };
   // Grafikstufe: auf Touch-Geräten und kleinen Bildschirmen standardmäßig niedrig
   let quality = 'high';
-  try { quality = localStorage.getItem('stacksiege-quality') || (matchMedia('(pointer:coarse)').matches || innerWidth < 820 ? 'low' : 'high'); } catch { /* egal */ }
+  try { quality = cleanQuality(localStorage.getItem('stacksiege-quality')) || (matchMedia('(pointer:coarse)').matches || innerWidth < 820 ? 'low' : 'high'); } catch { /* egal */ }
   const applyQuality = () => { scene.setQuality(quality); const b = $('qualBtn'); b.textContent = quality === 'high' ? 'HQ' : 'LQ'; b.title = b.ariaLabel = quality === 'high' ? t('Grafik: hoch') : t('Grafik: niedrig'); };
   applyQuality();
   $('qualBtn').onclick = () => { autoQ.on = false; quality = quality === 'high' ? 'low' : 'high'; try { localStorage.setItem('stacksiege-quality', quality); } catch { /* egal */ } applyQuality(); toast(quality === 'high' ? t('Grafik: hoch') : t('Grafik: niedrig')); };
   // Automatisch: ruckelt es auf „hoch“ einige Sekunden lang (unter 25 fps), auf „niedrig“ wechseln.
   // Gilt nur, solange niemand die Stufe selbst gewählt hat.
   const autoQ = { on: true, n: 0, sum: 0 };
-  try { autoQ.on = !localStorage.getItem('stacksiege-quality'); } catch { /* egal */ }
+  try { autoQ.on = !cleanQuality(localStorage.getItem('stacksiege-quality')); } catch { /* egal */ }
   function autoQuality(dtMs) {
     if (!autoQ.on || quality !== 'high' || document.hidden || dtMs > 500) return;
     autoQ.sum += dtMs; autoQ.n++;
@@ -63,8 +66,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     get(k, d) { try { return JSON.parse(localStorage.getItem('stacksiege-' + k)) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem('stacksiege-' + k, JSON.stringify(v)); } catch { /* egal */ } },
   };
-  const progress = () => store.get('progress', -1);
-  const records = () => store.get('records', {});
+  const progress = () => cleanProgress(store.get('progress', -1));
+  const records = () => cleanRecords(store.get('records', {}));
   { const p = progress(); choice.diff = DIFF_ORDER[Math.min(DIFF_ORDER.length - 1, p + 1)]; }
 
   const MODES_UI = {
@@ -104,7 +107,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     const rec = records();
     $('mapChoice').innerHTML = Object.entries(MAPS).map(([id, m]) => `
       <button class="choice ${choice.map === id ? 'on' : ''}" data-map="${id}" aria-pressed="${choice.map === id}">
-        ${mapIcon(m.rows, m.lanes)}<div><b>${m.name}</b><em>${m.rows.join(' · ')}</em><br><span>${m.desc}${choice.mode === 'endless' ? ' ' + t('Rekord: {r}', { r: rec[id] ? t('Welle {n}', { n: rec[id] }) : '–' }) : ''}</span></div></button>`).join('');
+        ${mapIcon(m.rows, m.lanes)}<div><b>${m.name}</b><em>${m.rows.join(' · ')}</em><br><span>${m.desc}${choice.mode === 'endless' ? ' ' + t('Rekord: {r}', { r: rec[id] ? t('Welle {n}', { n: esc(rec[id]) }) : '–' }) : ''}</span></div></button>`).join('');
     $('kingChoice').innerHTML = Object.entries(KINGS).map(([id, k]) => `
       <button class="choice ${choice.king === id ? 'on' : ''}" data-king="${id}" aria-pressed="${choice.king === id}">
         <div class="kp">${img('k_' + id)}</div><div><b>${k.name}</b><em>${k.special}</em><br><span>${choice.mode === 'endless' ? KING_DEF[id] : k.desc}</span></div></button>`).join('');
@@ -118,7 +121,19 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     $('goldStart').textContent = num(Meta.s.gold);
     $('collBtn').hidden = story && Meta.s.story < 5 && !Meta.s.storyDone;
     $('packBtn').hidden = !U.booster;
+    renderResume();
   }
+  // ---------- Unterbrochene Partie (js/resume.js) ----------
+  function gameName(g) {
+    const where = g.story !== null ? t('Kapitel {n}: {title}', { n: g.story + 1, title: CHAPTERS[g.story].title }) : g.daily ? MODES_UI.daily.name : `${MODES_UI[g.mode].name}, ${MAPS[g.mapId].name}`;
+    return `${where} · ${g.mode === 'endless' ? t('Welle {n}', { n: Math.max(1, g.waveNo) }) : t('Runde {n}', { n: g.round })}`;
+  }
+  function renderResume() {
+    const s = Resume.loadGame();
+    $('resumeBox').hidden = !s;
+    if (s) $('resumeInfo').textContent = gameName(s.G);
+  }
+  $('resumeBtn').onclick = () => { const s = Resume.loadGame(); if (s) start(s.G, s.coach); else renderResume(); };
   // ---------- Tagesherausforderung (js/daily.js) ----------
   function renderDaily() {
     const c = Daily.challenge(), d = Meta.s.daily, best = d?.best?.[c.date], tries = d?.tries?.[c.date] || 0, streak = Daily.streakNow(Meta.s, c.date);
@@ -132,7 +147,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
       <p><b>${esc(c.rule.name)}:</b> ${esc(c.rule.desc)}</p>
       <p>${t('{map} · {king} gegen {foe} · Stufe {diff}', { map: MAPS[c.map].name, king: KINGS[c.king].name, foe: KINGS[c.eKing].name, diff: DIFFS[c.diff].name })}</p>
       <p>${t('Dein Deck heute (deine Sammlung zählt nicht):')}</p><ul class="dailydeck">${deck}</ul>
-      <p class="dailystat">${done ? t('Heute geschafft! Bestwert: Sieg in {n} Runden mit {hp} Leben.', { n: best.rounds, hp: best.hp }) : t('Erster Sieg heute: {gold} Gold.', { gold: Daily.DAILY.gold + Daily.DAILY.streakGold * Math.min(Daily.DAILY.streakMax, streak) })}
+      <p class="dailystat">${done && best ? t('Heute geschafft! Bestwert: Sieg in {n} Runden mit {hp} Leben.', { n: esc(best.rounds), hp: esc(best.hp) }) : t('Erster Sieg heute: {gold} Gold.', { gold: Daily.DAILY.gold + Daily.DAILY.streakGold * Math.min(Daily.DAILY.streakMax, streak) })}
         ${streak > 1 ? ' · ' + t('Serie: {n} Tage', { n: streak }) : ''}${tries ? ' · ' + t('Versuche heute: {n}', { n: tries }) : ''}</p>`;
   }
   function dailyGame() {
@@ -166,6 +181,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('startBtn').onclick = () => {
     const err = choice.mode !== 'daily' && (choice.mode !== 'story' || CHAPTERS[chapterSel].prep) && Meta.deckError();
     if (err) { toast(err + ' ' + t('Stell es in der Sammlung fertig.')); sound.play('deny'); openColl('deck'); return; }
+    if (Resume.loadGame() && !confirm(t('Neue Partie beginnen? Deine unterbrochene Partie geht dabei verloren.'))) return;
     start(newFromChoice());
   };
   $('againBtn').onclick = () => { $('over').classList.add('hidden'); $('start').classList.remove('hidden'); G = null; coachStop(); sound.setBattle(false); renderChoices(); };
@@ -190,11 +206,10 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   };
   const showRules = () => { $('leaveBtn').hidden = !G || G.phase === 'over' || !$('start').classList.contains('hidden'); $('rules').classList.remove('hidden'); };
   $('rulesBtn').onclick = $('helpBtn').onclick = showRules;
-  // Partie ohne Belohnung verlassen und zurück zum Startbildschirm
-  $('leaveBtn').onclick = () => { $('rules').classList.add('hidden'); $('log').classList.remove('on'); G = null; sel = null; coachStop(); sound.setBattle(false); $('start').classList.remove('hidden'); renderChoices(); };
+  // Partie verlassen: Sie bleibt gesichert, der Startbildschirm bietet „Weiterspielen“ an
+  $('leaveBtn').onclick = () => { Resume.saveGame(G, coachI); $('rules').classList.add('hidden'); $('log').classList.remove('on'); G = null; sel = null; coachStop(); sound.setBattle(false); $('start').classList.remove('hidden'); renderChoices(); };
   // ---------- Diagnose nach TrueGames-Standard (js/diag.js): einschalten, Band, Datei ----------
   const diagJson = () => JSON.stringify(diag.exportRequest(), null, 1);
-  const diagName = () => `truegames-diag-${SERVICE}-${diag.run}.json`;
   function diagRender() {
     const on = diag.active;
     $('diagBand').hidden = !on; document.body.classList.toggle('diagon', on);
@@ -214,11 +229,14 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     startDiag();
     diag.log('INFO', 'gfx.quality', `Grafik ${quality}${scene.floatRT ? '' : ', 8-Bit-Rückfall ohne Bloom'}`);
   };
-  const diagSaveFile = () => {
-    const how = exportDiag();
-    if (how === 'app') toast(t('An die TrueGames-App übergeben'));
-    else if (how === 'file') toast(t('Datei gespeichert'));
-  };
+  // Ergebnis von saveFile() aus dem Kern: Erfolg nur melden, wenn die Datei wirklich ankam
+  function fileToast(how) {
+    if (['saved', 'shared', 'download'].includes(how)) toast(t('Datei gespeichert'));
+    else if (how === 'app' || how === 'sent') toast(t('An die TrueGames-App übergeben'));
+    else if (how === 'cancelled') toast(t('Speichern abgebrochen'));
+    else if (how) toast(t('Die Datei wurde nicht gespeichert. Versuche es noch einmal.'));
+  }
+  const diagSaveFile = async () => fileToast(await exportDiag());
   const diagStop = () => { diag.stop(); toast(t('Diagnose beendet')); };
   $('diagBtn').onclick = () => { $('rules').classList.add('hidden'); $('diag').classList.remove('hidden'); diagRender(); };
   $('diagClose').onclick = () => $('diag').classList.add('hidden');
@@ -238,7 +256,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
 
   // Im Hintergrund (Tab gewechselt, App pausiert): Ton anhalten
   const pauseAudio = hidden => { try { if (sound.ctx) hidden ? sound.ctx.suspend() : sound.ctx.resume(); } catch { /* egal */ } };
-  document.addEventListener('visibilitychange', () => pauseAudio(document.hidden));
+  document.addEventListener('visibilitychange', () => { pauseAudio(document.hidden); if (document.hidden) Resume.saveGame(G, coachI); });
+  addEventListener('pagehide', () => Resume.saveGame(G, coachI));
   // Zurück-Schritt (auch für Tests): schließt Fenster der Reihe nach. false = nichts mehr offen
   window.__stackSiegeBack = () => {
     const open = id => !$(id).classList.contains('hidden');
@@ -267,7 +286,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     clearTimeout(royalT); royalT = setTimeout(() => { b.hidden = true; }, 2300);
   }
 
-  function start(g) {
+  function start(g, coachAt = 0) {
     G = g; sel = null; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
     diag.log('INFO', 'game.start', `${G.mode} ${G.mapId}${G.mode === 'duel' ? ' ' + G.diff : ''}${G.story !== null ? ' Kapitel ' + (G.story + 1) : ''}${G.daily ? ' Tagesherausforderung' : ''}`);
     if (G.phase === 'over') G.shownOver = false;
@@ -277,7 +296,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     $('over').classList.add('hidden');
     dirty = true;
     sound.play('turn');
-    if (G.story !== null && CHAPTERS[G.story]) coachStart(CHAPTERS[G.story].coach); else coachStop();
+    if (G.story !== null && CHAPTERS[G.story]) coachStart(CHAPTERS[G.story].coach, coachAt); else coachStop();
   }
 
   // ---------- Karten ----------
@@ -327,7 +346,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     const cnt = NW ? NW.kinds.reduce((a, k) => a + (CARDS[k].count || 1), 0) + (NW.boss ? 1 : 0) : 0;
     const rec = records()[G.mapId];
     return `<div class="num">${n}</div><div><div class="lbl">${G.phase === 'wave' ? t('Welle läuft') : t('Nächste Welle')}</div>
-      <div class="meta"><span>${t('<b>{n}</b> Monster', { n: cnt })}</span><span>${t('Leben')} <b>×${NW ? NW.hpMul.toFixed(2) : '1'}</b></span>${rec ? `<span>${t('Rekord')} <b>${rec}</b></span>` : ''}</div></div>`;
+      <div class="meta"><span>${t('<b>{n}</b> Monster', { n: cnt })}</span><span>${t('Leben')} <b>×${NW ? NW.hpMul.toFixed(2) : '1'}</b></span>${rec ? `<span>${t('Rekord')} <b>${esc(rec)}</b></span>` : ''}</div></div>`;
   }
   function nextWaveHtml() {
     const NW = G.nextWave; if (!NW) return '';
@@ -346,6 +365,9 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     dirty = false;
     if (key === lastKey) return;
     lastKey = key;
+    // Nach jeder Aktion sichern, während einer Welle nur ihren Start
+    if (G.phase === 'play' || savedPhase !== G.phase) Resume.saveGame(G, coachI);
+    savedPhase = G.phase;
     const endless = G.mode === 'endless';
     $('eKing').className = endless ? 'wavebox' : 'kingbox e';
     $('eKing').innerHTML = endless ? waveHtml() : kingHtml(e, 'e');
@@ -437,7 +459,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     coachEl = st.target ? document.querySelector(st.target) : null;
     if (coachEl) coachEl.classList.add('coach-target');
   }
-  function coachStart(steps) { TUT = steps || []; coachI = 0; coachShow(); }
+  function coachStart(steps, at = 0) { TUT = steps || []; coachI = at; coachShow(); }
   function coachStop() { coachI = -1; $('coach').hidden = true; if (coachEl) coachEl.classList.remove('coach-target'); coachEl = null; }
   function coachTick() {
     const st = TUT[coachI];
@@ -583,11 +605,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     try { await navigator.clipboard.writeText(code); toast(t('Code kopiert')); }
     catch { $('saveCode').select(); toast(t('Code markiert – jetzt kopieren')); }
   };
-  $('saveFile').onclick = () => {
-    const text = JSON.stringify(Backup.collect(), null, 1);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = saveName(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast(t('Datei gespeichert'));
-  };
+  $('saveFile').onclick = async () => fileToast(await saveFile({ name: saveName(), mime: 'application/json', data: JSON.stringify(Backup.collect(), null, 1) }));
   $('saveShare').onclick = async () => {
     const code = await showCode();
     try { await navigator.share({ title: t('Stack & Siege – Spielstand'), text: code }); } catch { /* abgebrochen */ }
@@ -716,6 +734,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
       if (coachI >= 0) coachTick();
       if (G.phase === 'over' && !G.shownOver) {
         G.shownOver = true;
+        Resume.clearGame();
         const won = G.winner === 'p';
         diag.log('INFO', 'game.end', `${won ? 'Sieg' : 'Niederlage'} nach ${G.round} Runden${G.mode === 'endless' ? ', Welle ' + G.waveNo : ''}`);
         const foe = KINGS[G.players.e.king].name;

@@ -3,6 +3,10 @@
 // Rekorde und Einstellungen. Keine Diagnose-Einträge und keine persönlichen Daten.
 // Code-Format: SS1<z|p>.<base64url>.<Prüfsumme>; z = deflate-raw komprimiert, p = unkomprimiert.
 
+import { cleanMeta, cleanProgress, cleanQuality, cleanRecords, cleanSound } from './clean.js';
+import { fresh } from './meta.js';
+import { GAME_KEY } from './resume.js';
+
 const PREFIX = 'stacksiege-';
 const KEYS = ['meta', 'progress', 'records', 'lang', 'sound', 'quality'];
 const MAX_CODE = 300 * 1024;
@@ -32,9 +36,19 @@ export function check(backup) {
   if (!backup || backup.app !== APP || backup.v !== 1 || typeof backup.d !== 'object' || !backup.d) return N('Das ist kein Spielstand von Stack & Siege.');
   let meta;
   try { meta = JSON.parse(backup.d.meta); } catch { return N('Der Spielstand ist beschädigt.'); }
-  if (!meta || typeof meta !== 'object' || typeof meta.coll !== 'object' || !Array.isArray(meta.deck) || typeof meta.gold !== 'number') return N('Der Spielstand ist beschädigt.');
+  if (!meta || typeof meta !== 'object' || !meta.coll || typeof meta.coll !== 'object' || !Array.isArray(meta.deck) || typeof meta.gold !== 'number') return N('Der Spielstand ist beschädigt.');
   for (const k of Object.keys(backup.d)) if (!KEYS.includes(k) || typeof backup.d[k] !== 'string') return N('Der Spielstand ist beschädigt.');
   return '';
+}
+
+/** Prüft eine Sicherung und ersetzt falsche Felder durch den Standard. Wirft einen Fehler mit Schlüssel für t(). */
+function accept(b) {
+  const err = check(b); if (err) throw new Error(err);
+  const json = (k, fn) => { if (k in b.d) { let v = null; try { v = JSON.parse(b.d[k]); } catch { /* Standard */ } b.d[k] = JSON.stringify(fn(v)); } };
+  json('meta', v => cleanMeta(v, fresh())); json('records', cleanRecords); json('progress', cleanProgress);
+  if ('sound' in b.d) b.d.sound = cleanSound(b.d.sound);
+  if ('quality' in b.d && !cleanQuality(b.d.quality)) delete b.d.quality;
+  return b;
 }
 
 /** Kurze Übersicht für die Rückfrage vor dem Laden. */
@@ -50,6 +64,7 @@ export function summarize(backup) {
 /** Ersetzt den Spielstand. Danach muss die Seite neu laden. */
 export function apply(backup, storage = localStorage) {
   for (const k of KEYS) storage.removeItem(PREFIX + k);
+  storage.removeItem(GAME_KEY);   // die laufende Partie gehört zum alten Spielstand
   for (const [k, v] of Object.entries(backup.d)) storage.setItem(PREFIX + k, v);
 }
 
@@ -69,8 +84,7 @@ export async function fromText(text) {
   if (s.length > MAX_CODE) throw new Error(N('Der Code ist zu lang.'));
   if (s.startsWith('{')) {
     let b; try { b = JSON.parse(s); } catch { throw new Error(N('Der Spielstand ist beschädigt.')); }
-    const err = check(b); if (err) throw new Error(err);
-    return b;
+    return accept(b);
   }
   const code = s.replace(/\s+/g, '');
   const m = /^(SS1[zp])\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})$/.exec(code);
@@ -82,6 +96,5 @@ export async function fromText(text) {
     bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
   }
   let b; try { b = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new Error(N('Der Spielstand ist beschädigt.')); }
-  const err = check(b); if (err) throw new Error(err);
-  return b;
+  return accept(b);
 }

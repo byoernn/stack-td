@@ -60,6 +60,7 @@
     <div class="panel">
       <h1>Stack &amp; Siege</h1>
       <p data-i18n class="lead">Errichte Türme auf den Runensockeln, lade deinen Stack mit Monstern und Zaubern und schick die Welle gegen die feindliche Burg. Sind alle sieben Plätze voll, schlägt sie mit voller Wucht zu.</p>
+      <div id="resumeBox" hidden><button data-i18n id="resumeBtn" class="primary big">Weiterspielen</button><span id="resumeInfo"></span></div>
       <h2 data-i18n>Spielmodus</h2>
       <div class="choices modes" id="modeChoice"></div>
       <div id="storyBox" hidden>
@@ -78,6 +79,7 @@
       <div class="choices" id="kingChoice"></div></div>
       <div class="startrow"><button data-i18n id="startBtn" class="primary big">In die Schlacht</button><button data-i18n id="collBtn">Sammlung &amp; Deck</button><button id="packBtn"><span data-i18n>Booster</span> <span class="goldchip" id="goldStart"></span></button><button data-i18n id="rulesBtn">Regeln</button><button data-i18n id="installBtn" hidden title="Als App auf dem Gerät installieren, auch offline spielbar" data-i18n-attr="title">App installieren</button></div>
       <label class="langsel"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Sprache" data-i18n-attr="aria-label"></select></label>
+      <p data-i18n class="age">Empfohlen ab 12 Jahren</p>
       <p data-i18n class="loading" id="loading">Schmiede Kartenbilder …</p>
     </div>
   </section>
@@ -97,6 +99,7 @@
         <li data-i18n><b>Königskarte:</b> Liegt sie in einem voll geladenen Stack, entfesselt dein König seinen Spezialangriff. Beim vorzeitigen Auslösen verpufft sie.</li>
       </ol>
       <p data-i18n class="hint">Datenschutz: Das Spiel hat keine Werbung, kein Tracking und lädt nichts von fremden Servern. Dein Spielstand bleibt auf diesem Gerät. Die Diagnose ist freiwillig und standardmäßig aus.</p>
+      <p data-i18n class="hint">Alter: Empfohlen ab 12 Jahren. Das Spiel zeigt Fantasy-Kämpfe ohne Blut. Booster enthalten zufällige Karten und kosten nur erspieltes Gold, nie echtes Geld.</p>
       <p data-i18n class="keys">Leertaste: Zug beenden · R: Stack auslösen · Esc: Auswahl abbrechen · Ziehen dreht die Kamera, Mausrad zoomt.</p>
       <div class="rulebtns"><button data-i18n id="diagBtn">Diagnose</button><button data-i18n id="rulesClose" class="primary">Verstanden</button></div>
     </div>

@@ -1,11 +1,13 @@
 // Prozeduraler Sound mit Web Audio: Atmosphäre, Kampftrommeln und Effekte – ohne Audiodateien.
+import { cleanSound } from './clean.js';
+
 const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
 const D_MINOR = [62, 65, 67, 69, 72, 74, 77]; // D4 F4 G4 A4 C5 D5 F5
 
 export class Sound {
   constructor() {
     this.ctx = null; this.last = {}; this.battle = false;
-    try { this.mode = localStorage.getItem('stacksiege-sound') || 'all'; } catch { this.mode = 'all'; }
+    try { this.mode = cleanSound(localStorage.getItem('stacksiege-sound')); } catch { this.mode = 'all'; }
   }
   get muted() { return this.mode === 'off'; }
 

@@ -1,0 +1,7 @@
+# Cloudflare Static Assets: Kopfzeilen für alle ausgelieferten Dateien.
+# script-src: Die Prüfsumme gehört zur Importmap in index.html. tests/headers.test.js prüft sie.
+# style-src 'unsafe-inline': Die Oberfläche setzt CSS-Variablen in style-Attributen.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-5wA3Z8E0Y0OTGN2sJH6JJETuF5CYTp6eGDxFbK0Gl1s='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

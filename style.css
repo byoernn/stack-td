@@ -307,6 +307,10 @@ button.forge.ready{background:#6a4410 var(--grain);border-color:#ffcf5a;color:#f
 .achlist small{color:var(--muted);font-size:12px}
 
 /* ---------- Sprache ---------- */
+#resumeBox{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0}
+#resumeBox[hidden]{display:none}
+#resumeInfo{color:var(--muted)}
+.age{color:var(--muted);font-size:14px;margin:8px 0 0}
 .langsel{display:inline-flex;align-items:center;gap:6px;margin-top:12px;color:var(--muted);font-size:14px}
 .langsel select{font:inherit;color:var(--ink);background:#1a1418;border:1px solid var(--edge);border-radius:6px;padding:6px 8px;min-height:36px}
 

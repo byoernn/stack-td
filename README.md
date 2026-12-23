@@ -1,6 +1,6 @@
 # Stack & Siege
 
-Stand: 23.12.2026 · Status: spielbar, Version 1.4.2
+Stand: 23.12.2026 · Status: spielbar, Version 1.5.0
 
 **[▶ Jetzt im Browser spielen](https://stack-td.byoernn.workers.dev)**: kostenlos, ohne Installation, auf Desktop und Handy.
 
@@ -12,7 +12,7 @@ Stack & Siege verbindet Tower Defense mit einem Kartenspiel. Du baust Türme auf
 - **Feldzug:** Duell gegen die KI in 7 Feldzug-Stufen, von Knappe bis Weltenende.
 - **Endlose Belagerung:** klassisches Tower Defense, Welle für Welle.
 - **Sammlung:** Karten mit 1 bis 5 Sternen, Booster für erspieltes Gold, Schmiede, freier Deckbau.
-- Deutsch und Englisch. Keine Werbung, keine Käufe, kein Tracking. Läuft offline.
+- Deutsch und Englisch. Keine Werbung, keine Käufe, kein Tracking. Läuft offline. Empfohlen ab 12 Jahren.
 
 ## Spielen
 

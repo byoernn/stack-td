@@ -18,7 +18,7 @@ run_worker_first = ["/api/*"]
 
 # Diagnose: weiter an truegames-diag (truegames-core/docs/diagnose.md, Kapitel 6.1).
 # Das optionale Secret TG_SALT (Salz für den Hash der IP-Adresse) liegt nur in Cloudflare.
-# Den Kern bündelt Wrangler aus node_modules (package.json, truegames-core 0.7.3).
+# Den Kern bündelt Wrangler aus node_modules (package.json, truegames-core 0.8.1).
 [[services]]
 binding = "DIAG"
 service = "truegames-diag"

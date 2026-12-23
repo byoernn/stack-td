@@ -1,6 +1,7 @@
 // Fortschritt außerhalb der Schlacht: Gold, Kartensammlung, Deck, Booster, Schmiede und Story-Freischaltungen.
 // Alles liegt im localStorage des Browsers.
 import { CARDS, DECK, ECON, FUSE, MAX_STAR, STARABLE, RULES, baseOf, starOf, starId } from './data.js';
+import { cleanMeta } from './clean.js';
 import { t } from './i18n.js';
 
 const KEY = 'stacksiege-meta';
@@ -13,7 +14,7 @@ export const BASES = Object.keys(CARDS).filter(id => !CARDS[id].base && id !== '
   .sort((a, b) => ORDER[CARDS[a].type] - ORDER[CARDS[b].type] || CARDS[a].cost - CARDS[b].cost);
 export const canStar = id => STARABLE.includes(baseOf(id));
 
-function fresh() {
+export function fresh() {
   // Startsammlung: das Grunddeck plus ein paar Reservekarten
   return {
     gold: ECON.startGold, coll: count([...DECK, 'goblin', 'bat', 'skeleton', 'archer', 'frosttower', 'haste']), deck: [...DECK],
@@ -28,13 +29,10 @@ export const Meta = {
   load() {
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(KEY)); } catch { raw = null; }
-    this.s = { ...fresh(), ...(raw || {}) };
-    if (!this.s.coll) this.s = fresh();
     // Alte Elite-Karten (5 gleiche) entsprechen jetzt 2 Sternen
+    if (Array.isArray(raw?.deck)) raw.deck = raw.deck.map(id => (typeof id === 'string' && id.endsWith('_e') ? id.slice(0, -2) + '_s2' : id));
+    this.s = cleanMeta(raw, fresh());
     for (const k of ['coll', 'seen']) for (const id of Object.keys(this.s[k])) if (id.endsWith('_e')) { const n = id.slice(0, -2) + '_s2'; this.s[k][n] = (this.s[k][n] || 0) + this.s[k][id]; delete this.s[k][id]; }
-    // Tatsächlich gewonnene Kapitel (Überspringen zählt nicht); ältere Spielstände: alle bisher abgeschlossenen
-    if (!Array.isArray(this.s.chaptersWon)) this.s.chaptersWon = Array.from({ length: Math.min(8, this.s.story) }, (_, i) => i);
-    this.s.deck = this.s.deck.map(id => (id.endsWith('_e') ? id.slice(0, -2) + '_s2' : id)).filter(id => CARDS[id]);
     return this;
   },
   onSave: null,   // z. B. Erfolge prüfen (js/achievements.js)

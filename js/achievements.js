@@ -3,11 +3,12 @@
 // Im Browser bleibt der Eintrag ungenutzt; das Spiel hängt nicht von TrueGames ab.
 import { CARDS, DIFF_ORDER, KINGS, MAPS, MAX_STAR, STARABLE, starId } from './data.js';
 import { Meta, BASES } from './meta.js';
+import { cleanRecords } from './clean.js';
 import { t } from './i18n.js';
 import EN from './lang/en.js';
 
 const store = k => { try { return JSON.parse(localStorage.getItem('stacksiege-' + k)); } catch { return null; } };
-const bestWave = () => Math.max(0, ...Object.values(store('records') || {}));
+const bestWave = () => Math.max(0, ...Object.values(cleanRecords(store('records'))));
 const owns = id => Meta.owned(id) > 0;
 const anyStar = st => STARABLE.some(b => owns(starId(b, st)));
 // N(): markiert deutsche Texte für die Übersetzung, ohne sie sofort zu übersetzen
