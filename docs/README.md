@@ -18,4 +18,3 @@ Stand: 22.12.2026 · Status: abgenommen
 | --- | --- | --- |
 | O1 | Das 3D-Feld auf echten Handys im Browser und in der TrueGames-App prüfen. Im Emulator blieb es schwarz. Der 8-Bit-Rückfall ist eingebaut, aber nicht auf einem Gerät bestätigt. | wartet auf Test des Inhabers |
 | O5 | Vorschlag: Sichtbare Texte in Sprachkataloge verschieben, wie es die TrueGames-Schreibregeln verlangen. Heute ist der deutsche Text der Schlüssel (Entscheidung E4). | offen, Inhaber entscheidet |
-| O6 | Vorschlag: eigenes Build-Token für Workers Builds von `stack-td`. Heute nutzt der Bau das Token „kaesekaestchen build token“. | offen, Inhaber entscheidet |

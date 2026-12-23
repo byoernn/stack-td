@@ -132,7 +132,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 
 | Ziel | Weg | Auslöser |
 | --- | --- | --- |
-| Worker `stack-td` | Cloudflare Workers Builds: Abhängigkeiten installieren, dann `npx wrangler deploy`. Static Assets aus dem Repo, ohne `.assetsignore`-Einträge. | Push auf `main` (verbunden seit 23.12.2026) |
+| Worker `stack-td` | Cloudflare Workers Builds: Abhängigkeiten installieren, dann `npx wrangler deploy`. Static Assets aus dem Repo, ohne `.assetsignore`-Einträge. | Push auf `main` (verbunden seit 23.12.2026, eigenes Build-Token „stack-td build token“) |
 | TrueGames-App | Katalog-Eintrag `promo/catalog.json` mit der Worker-Adresse | Pflege im Katalog `truegames-catalog` |
 
 ### Worker einrichten
