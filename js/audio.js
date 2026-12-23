@@ -178,6 +178,8 @@ export class Sound {
         A.noise({ dur: 0.18, gain: 0.12, type: 'bandpass', f: 900, f2: 300, q: 1.2 }); break;
       case 'poison': if (!A.ok('poison', 0.1)) break;
         for (let i = 0; i < 3; i++) A.tone({ type: 'sine', f: 220 + Math.random() * 200, f2: 500 + Math.random() * 300, dur: 0.08, gain: 0.04, at: i * 0.05 }); break;
+      case 'flame': if (!A.ok('flame', 0.12)) break;
+        A.noise({ dur: 0.3, gain: 0.12, type: 'bandpass', f: 600, f2: 1400, q: 0.8 }); break;
       case 'zap': if (!A.ok('zap', 0.15)) break;
         A.noise({ dur: 0.5, gain: 0.25, type: 'bandpass', f: 2400, f2: 600, q: 1.5, rev: 0.6 });
         A.tone({ type: 'sawtooth', f: 1800, f2: 90, dur: 0.35, gain: 0.06, filter: { f: 3000 }, rev: 0.6 }); break;

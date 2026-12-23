@@ -27,6 +27,7 @@ export const CARDS = {
   healer:   { name: t('Schamanin'),       type: 'monster', cost: 2, hp: 8,  atk: 1, spd: 1.1, heal: 1.6, desc: t('Heilt Monster in der Nähe.') },
   ram:      { name: t('Rammbock'),        type: 'monster', cost: 3, hp: 18, atk: 8, spd: 0.6, armor: 2, desc: t('Langsam, gepanzert, schwerer Schlag gegen die Burg.') },
   ghost:    { name: t('Spukgeist'),       type: 'monster', cost: 2, hp: 9,  atk: 3, spd: 1.25, dodge: 0.4, desc: t('Durchscheinend: weicht 40 % der Schüsse aus. Flächenschaden trifft immer.') },
+  golem:    { name: t('Steingolem'),      type: 'monster', cost: 5, hp: 30, atk: 5, spd: 0.6, armor: 0, unslow: true, desc: t('Riesig und zäh. Verlangsamung wirkt nicht.') },
   drake:    { name: t('Drachenwelpe'),    type: 'monster', cost: 4, hp: 24, atk: 5, spd: 0.95, fly: true, desc: t('Fliegt und hält viel aus.') },
   // Zauber – gehen in den Stack und wirken beim Auslösen auf die Welle
   fireball: { name: t('Feuerball'),   type: 'spell', cost: 2, desc: t('Stärkster Gegnerturm verliert 1 Stufe.') },
@@ -36,12 +37,14 @@ export const CARDS = {
   haste:    { name: t('Eile'),        type: 'spell', cost: 1, desc: t('Die Welle läuft 35 % schneller.') },
   lightning:{ name: t('Kettenblitz'), type: 'spell', cost: 2, desc: t('Gegnertürme sind zu Wellenbeginn 3,5 s gelähmt.') },
   fog:      { name: t('Nebelschleier'), type: 'spell', cost: 1, desc: t('Gegnertürme: −50 % Reichweite.') },
+  curse:    { name: t('Fluch'),       type: 'spell', cost: 2, desc: t('Gegnertürme: −40 % Schaden.') },
   // Türme – kommen aufs Feld; gleicher Turm auf gleichen Platz = Stufe +1
   archer:     { name: t('Bogenturm'),   type: 'tower', cost: 2, dmg: 2, rate: 1.25, range: 1.6,  air: true,  desc: t('Trifft Boden und Luft.') },
   cannon:     { name: t('Kanonenturm'), type: 'tower', cost: 3, dmg: 4, rate: 0.55, range: 1.45, air: false, splash: 0.6, desc: t('Flächenschaden, nur Bodenziele.') },
   frosttower: { name: t('Frostturm'),   type: 'tower', cost: 2, dmg: 1, rate: 1.0,  range: 1.35, air: true,  slow: 1.5, desc: t('Verlangsamt Ziele um 45 %.') },
   mage:       { name: t('Magierturm'),  type: 'tower', cost: 3, dmg: 4, rate: 0.7,  range: 1.5,  air: true,  pierce: true, desc: t('Ignoriert Rüstung.') },
   poison:     { name: t('Giftturm'),    type: 'tower', cost: 2, dmg: 1, rate: 0.9,  range: 1.4,  air: true,  poison: 1.2, desc: t('Vergiftet: Schaden über 3 s, ignoriert Rüstung.') },
+  flame:      { name: t('Flammenturm'), type: 'tower', cost: 2, dmg: 2, rate: 1.6,  range: 1.2,  air: false, splash: 0.5,  desc: t('Kurze Reichweite, Flammen treffen mehrere Bodenziele.') },
   ballista:   { name: t('Balliste'),    type: 'tower', cost: 3, dmg: 5, rate: 0.45, range: 2.1,  air: true,  heavy: 2, desc: t('Größte Reichweite. Doppelter Schaden gegen gepanzerte Ziele.') },
   // Königskarte – nötig für den Spezialangriff
   king: { name: t('Königskarte'), type: 'king', cost: 3, desc: t('Im vollen Stack: Spezialangriff deines Königs.') },
@@ -60,8 +63,8 @@ export const STAR_NAME = [t('Gewöhnlich'), t('Selten'), t('Einzigartig'), t('My
 // Legendäre Karten tragen einen eigenen Namen
 const LEGEND_NAMES = {
   goblin: t('Goblin-Häuptling'), bat: t('Vampirfürst'), skeleton: t('Knochenlegion'), orc: t('Ork-Kriegsherr'), knight: t('Todesritter'),
-  troll: t('Bergtroll'), healer: t('Hohepriesterin'), ram: t('Belagerungsturm'), ghost: t('Banshee'), drake: t('Urdrache'),
-  archer: t('Adlerhorst'), cannon: t('Donnerbastion'), frosttower: t('Eiszitadelle'), mage: t('Arkanspitze'), poison: t('Pestschlund'), ballista: t('Sturmspeer'),
+  troll: t('Bergtroll'), healer: t('Hohepriesterin'), ram: t('Belagerungsturm'), ghost: t('Banshee'), drake: t('Urdrache'), golem: t('Titan aus Stein'),
+  archer: t('Adlerhorst'), cannon: t('Donnerbastion'), frosttower: t('Eiszitadelle'), mage: t('Arkanspitze'), poison: t('Pestschlund'), ballista: t('Sturmspeer'), flame: t('Höllenschlund'),
 };
 export const STARABLE = Object.keys(LEGEND_NAMES);
 export const starId = (base, star) => (star > 1 ? `${base}_s${star}` : base);
@@ -99,6 +102,7 @@ export const KINGS = {
   aldric: { name: t('König Aldric'),    special: t('Schlachtruf'), desc: t('Angriff aller Monster der Welle ×2.') },
   mira:   { name: t('Königin Mira'),    special: t('Sternenfall'), desc: t('Alle gegnerischen Türme verlieren 1 Stufe.') },
   vorn:   { name: t('Nekrokönig Vorn'), special: t('Totenheer'),   desc: t('6 zusätzliche Skelette marschieren mit.') },
+  ysolde: { name: t('Königin Ysolde'),  special: t('Eisenwall'),   desc: t('Alle Monster der Welle: +3 Rüstung und 50 % mehr Leben. Deine Burg +4 Leben.') },
 };
 
 export const DECK = [
@@ -119,6 +123,7 @@ export const MASTER_DECK = [
 const mirror = lane => lane.map(([x, z]) => [-x, z]);
 const flankL = [[0, -2.5], [-1.5, -2], [-2.7, -1], [-2.7, 1], [-1.5, 2], [0, 2.5]];
 const cross = [[0, -2.5], [0, -2], [-2, -2], [-2, 0], [2, 0], [2, 2], [0, 2], [0, 2.5]];
+const forkL = [[0, -2.5], [-1.2, -2], [-2.2, -1], [-2.2, 1], [-1.2, 2], [0, 2.5]];
 const twinL = [[0, -2.5], [-0.6, -2.1], [-1.25, -1.5], [-1.25, 1.5], [-0.6, 2.1], [0, 2.5]];
 
 export const MAPS = {
@@ -142,6 +147,11 @@ export const MAPS = {
     desc: t('Zwei kurze Außenwege. Angreifer sind schnell am König.'), horde: 0.6,
     lanes: [flankL, mirror(flankL)],
   },
+  dreizack: {
+    name: t('Dreizack'), rows: [1, 2, 4, 4, 2, 1],
+    desc: t('Drei Wege: zwei Flanken und ein Pfad mitten durchs Feld.'), horde: 0.5,
+    lanes: [forkL, [[0, -2.5], [0, 2.5]], mirror(forkL)],
+  },
 };
 
 // Schwierigkeitsgrade der KI (Feldzug: in dieser Reihenfolge)
@@ -158,7 +168,7 @@ export const DIFFS = {
 export const DIFF_ORDER = ['knappe', 'ritter', 'kriegsherr', 'albtraum', 'blutmond', 'schatten', 'weltenende'];
 
 // Endlosmodus: Monster, ab welcher Welle sie kommen, und ihr Wellenpreis
-export const HORDE = [['goblin', 1, 1], ['orc', 2, 2], ['bat', 3, 1], ['skeleton', 4, 2], ['healer', 5, 2], ['knight', 6, 3], ['ghost', 7, 2], ['troll', 8, 4], ['ram', 10, 4], ['drake', 12, 4]];
+export const HORDE = [['goblin', 1, 1], ['orc', 2, 2], ['bat', 3, 1], ['skeleton', 4, 2], ['healer', 5, 2], ['knight', 6, 3], ['ghost', 7, 2], ['troll', 8, 4], ['ram', 10, 4], ['drake', 12, 4], ['golem', 16, 6]];
 
 // KI-Decks: [Anzahl, Sterne] – so viele Monster/Türme werden auf diese Stufe gehoben
 export const AI_STARS = { knappe: [], ritter: [[6, 2]], kriegsherr: [[12, 2], [2, 3]], albtraum: [[10, 3], [4, 4]],

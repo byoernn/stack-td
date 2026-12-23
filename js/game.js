@@ -159,6 +159,7 @@ function spawnHorde(G) {
     if (c.id === 'haste') m.towerRate *= 1.35;
     if (c.id === 'frost') m.spd *= 0.7;
     if (c.id === 'fog') m.spd *= 0.85, m.towerRangeP = 1.2;
+    if (c.id === 'curse') m.armorCut = (m.armorCut || 0) + 1;
     if (c.id === 'fireball') m.burn += 5;
     if (c.id === 'lightning') m.stun = (m.stun || 0) + 2.5;
     if (c.id === 'shield') { P.hp += 4; log(G, t('Schutzrune: Burg +4 Leben.')); }
@@ -169,6 +170,7 @@ function spawnHorde(G) {
       if (P.king === 'aldric') m.towerDmg *= 1.5;
       if (P.king === 'mira') m.hpCut = 0.65;
       if (P.king === 'vorn') for (let i = 0; i < 3 && P.stack.length < G.stackMax; i++) P.stack.push({ uid: G.nextUid++, id: 'skeleton', hp: 9, summoned: true });
+      if (P.king === 'ysolde') { P.hp += 6; m.towerRate *= 1.25; }
     }
     P.discard.push(c.id);
   }
@@ -190,7 +192,7 @@ function spawnHorde(G) {
     const d = CARDS[kind], star = boss ? 1 : hordeStar(), sm = starMul(star);
     const hp = Math.max(1, Math.round(d.hp * hpMul * sm * m.hpCut) - m.burn);
     units.push({ uid: G.nextUid++, kind, lane: units.length % nLanes, d: 0, state: 'wait', spawn: units.length * gap, hp, maxHp: Math.max(hp, 1),
-      star, atk: Math.round(d.atk * sm) + Math.floor(NW.n / 6) + (boss ? 6 : 0), spd: d.spd * m.spd * (boss ? 0.8 : 1), armor: (d.armor || 0) + (NW.n >= 12 ? 1 : 0) + (boss ? 2 : 0), fly: !!d.fly, slow: 0, x: 0, z: 0, boss: !!boss,
+      star, atk: Math.round(d.atk * sm) + Math.floor(NW.n / 6) + (boss ? 6 : 0), spd: d.spd * m.spd * (boss ? 0.8 : 1), armor: Math.max(0, (d.armor || 0) + (NW.n >= 12 ? 1 : 0) + (boss ? 2 : 0) - (m.armorCut || 0)), unslow: !!d.unslow, fly: !!d.fly, slow: 0, x: 0, z: 0, boss: !!boss,
       heal: (d.heal || 0) * NW.hpMul, stun: m.stun || 0, dodge: d.dodge || 0 });
   };
   for (const k of NW.kinds) for (let i = 0; i < (CARDS[k].count || 1); i++) add(k, NW.hpMul);
@@ -298,6 +300,7 @@ function releaseStack(G, pid, full) {
     if (c.id === 'haste') m.spd *= 1.35;
     if (c.id === 'frost') m.towerRate *= 0.5;
     if (c.id === 'fog') m.towerRange = (m.towerRange || 1) * 0.5;
+    if (c.id === 'curse') m.towerDmg = (m.towerDmg || 1) * 0.6;
     if (c.id === 'lightning') { m.stun = 3.5; enemyTowers().forEach(s => fx(G, { t: 'zap', x: s.x, z: s.z })); }
     if (c.id === 'fireball') {
       const t = enemyTowers().sort((a, b) => b.tower.level * CARDS[b.tower.kind].cost - a.tower.level * CARDS[a.tower.kind].cost)[0];
@@ -311,6 +314,7 @@ function releaseStack(G, pid, full) {
     if (P.king === 'aldric') m.atkMul *= 2;
     if (P.king === 'mira') enemyTowers().forEach(s => downgrade(G, s, KINGS.mira.special));
     if (P.king === 'vorn') m.extra = 6;
+    if (P.king === 'ysolde') { m.armor += 3; m.hpMul *= 1.5; P.hp += 4; }
   }
   const units = [];
   const nLanes = lanes(G.mapId).length;
@@ -320,7 +324,7 @@ function releaseStack(G, pid, full) {
       uid: G.nextUid++, kind, lane: units.length % nLanes, d: 0, state: 'wait', spawn: units.length * RULES.spawnGap,
       hp: Math.max(1, Math.round(d.hp * m.hpMul * scale)), maxHp: Math.max(1, Math.round(d.hp * m.hpMul)),
       atk: Math.round((d.atk + m.atk) * m.atkMul), spd: d.spd * m.spd, armor: (d.armor || 0) + m.armor, fly: !!d.fly, slow: 0, x: 0, z: 0,
-      kind: baseOf(kind), star: starOf(kind), heal: d.heal || 0, dodge: d.dodge || 0,
+      kind: baseOf(kind), star: starOf(kind), heal: d.heal || 0, dodge: d.dodge || 0, unslow: !!d.unslow,
     });
   };
   for (const c of cards) {
@@ -331,7 +335,7 @@ function releaseStack(G, pid, full) {
   }
   for (let i = 0; i < m.extra; i++) add('skeleton', 1);
   P.discard.push(...cards.map(c => c.id));
-  G.wave = { attacker: pid, defender: O.id, units, t: 0, shots: [], towerRate: m.towerRate, towerRange: m.towerRange || 1, full, royal, endsTurn: false, stun: m.stun || 0 };
+  G.wave = { attacker: pid, defender: O.id, units, t: 0, shots: [], towerRate: m.towerRate, towerRange: m.towerRange || 1, towerDmg: m.towerDmg || 1, full, royal, endsTurn: false, stun: m.stun || 0 };
   G.phase = 'wave';
   fx(G, { t: 'release', pid, full });
 }
@@ -413,7 +417,7 @@ function hit(G, sh, u) {
   if (!u || u.state !== 'walk') return;
   // Spukgeist: weicht Einzelschüssen aus
   if (u.dodge && Math.random() < u.dodge) { fx(G, { t: 'miss', x: u.x, z: u.z, fly: u.fly }); return; }
-  if (sh.slow) u.slow = sh.slow;
+  if (sh.slow && !u.unslow) u.slow = sh.slow;
   if (sh.poison) { u.pdps = u.poison > 0 ? Math.max(u.pdps, sh.poison) : sh.poison; u.poison = 3; }
   fx(G, { t: 'hit', x: u.x, z: u.z, kind: sh.kind });
   damage(G, u, sh.heavy && u.armor > 0 ? sh.dmg * sh.heavy : sh.dmg, sh.pierce);

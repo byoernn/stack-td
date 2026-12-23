@@ -375,7 +375,7 @@ export class Scene3D {
       const x = (e.x || 0) * S, z = (e.z || 0) * S;
       if (e.t === 'build') { this.puff(x, 0.3, z, 0x8a8070, 10, 0.7, 1.4, 0.6); this.sparks(x, 0.5, z, new THREE.Color(3, 2.2, 0.8), 18, 3, 0.8); this.shockwave(x, z, new THREE.Color(2.4, 1.8, 0.6), 1.3); }
       if (e.t === 'boom') { this.sparks(x, 0.5, z, new THREE.Color(4, 1.6, 0.4), e.big ? 30 : 12, e.big ? 5 : 3, 0.6, 0.16); this.puff(x, 0.4, z, 0x2a2622, e.big ? 12 : 6, 0.8, 1.6, 0.7); this.shockwave(x, z, new THREE.Color(3, 1.2, 0.3), e.big ? 2.4 : 1.2); }
-      if (e.t === 'hit') { const c = { frosttower: new THREE.Color(0.8, 2.4, 3.5), mage: new THREE.Color(2.6, 1, 4), archer: new THREE.Color(2, 1.6, 1), ballista: new THREE.Color(2.4, 1.8, 1.2), poison: new THREE.Color(0.8, 3.4, 0.5) }[e.kind] || new THREE.Color(2, 2, 2); this.sparks(x, 0.6, z, c, 6, 2, 0.35, 0.1); }
+      if (e.t === 'hit') { const c = { frosttower: new THREE.Color(0.8, 2.4, 3.5), mage: new THREE.Color(2.6, 1, 4), archer: new THREE.Color(2, 1.6, 1), flame: new THREE.Color(4, 1.6, 0.3), ballista: new THREE.Color(2.4, 1.8, 1.2), poison: new THREE.Color(0.8, 3.4, 0.5) }[e.kind] || new THREE.Color(2, 2, 2); this.sparks(x, 0.6, z, c, 6, 2, 0.35, 0.1); }
       if (e.t === 'die') { this.puff(x, e.fly ? 1 : 0.3, z, 0x4a4438, 6, 0.6, 1.2, 0.6); this.spawn({ x, y: e.fly ? 1.2 : 0.6, z, color: new THREE.Color(1.2, 1.8, 2.4), add: true, size: 0.35, life: 1.4, g: 1.5, v: new THREE.Vector3(0, 0.8, 0) }); }
       if (e.t === 'miss' && this.quality !== 'low') this.floatText('~', x, e.fly ? 1.9 : 1.4, z, '#b8c8ff', 0.5);
       if (e.t === 'shot' && e.kind === 'cannon') this.puff(x, 0.9, z, 0x5a5650, 4, 0.4, 0.9, 0.55);
@@ -464,7 +464,7 @@ export class Scene3D {
         if (sh.kind === 'archer') { o.add(mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.4, 4).rotateX(Math.PI / 2), M.woodDark)); o.add(mesh(new THREE.ConeGeometry(0.025, 0.07, 4).rotateX(Math.PI / 2).translate(0, 0, 0.22), M.iron)); }
         else if (sh.kind === 'ballista') { o.add(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.7, 5).rotateX(Math.PI / 2), M.woodDark)); o.add(mesh(new THREE.ConeGeometry(0.045, 0.14, 4).rotateX(Math.PI / 2).translate(0, 0, 0.4), M.iron)); }
         else if (sh.kind === 'cannon') o.add(mesh(new THREE.SphereGeometry(0.1, 10, 8), M.iron));
-        else { const c = sh.kind === 'frosttower' ? new THREE.Color(1, 3, 4.5) : sh.kind === 'poison' ? new THREE.Color(0.8, 4, 0.6) : new THREE.Color(3.5, 1.2, 5); o.add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }))); o.userData.trail = c; }
+        else { const c = sh.kind === 'frosttower' ? new THREE.Color(1, 3, 4.5) : sh.kind === 'poison' ? new THREE.Color(0.8, 4, 0.6) : sh.kind === 'flame' ? new THREE.Color(5, 1.8, 0.3) : new THREE.Color(3.5, 1.2, 5); o.add(new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), new THREE.MeshBasicMaterial({ color: c, toneMapped: false }))); o.userData.trail = c; }
         o.userData.start = { x: sh.x, z: sh.z };
         this.dyn.add(o); this.shots.set(sh.id, o);
       }
@@ -557,8 +557,8 @@ export class Scene3D {
 }
 
 export const PORTRAIT_SPECS = () => [
-  ...['goblin', 'bat', 'skeleton', 'orc', 'knight', 'troll', 'healer', 'ram', 'ghost', 'drake', 'recruit'].map(id => ({ id, make: () => { const g = unitModel(id, 'e'); g.userData.bar.visible = false; g.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(g, 0.4, true, false); if (id === 'skeleton') { const grp = new THREE.Group(); for (const x of [-0.3, 0, 0.3]) { const s = unitModel('skeleton', 'e'); s.userData.bar.visible = false; s.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(s, x * 3, true, false); s.position.set(x, 0, -Math.abs(x)); grp.add(s); } return grp; } return g; }, view: id === 'drake' || id === 'bat' ? { az: 0.5, el: 0.45, tight: true, zoom: 1.15 } : { az: 0.5, el: 0.12 } })),
-  ...['archer', 'cannon', 'frosttower', 'mage', 'poison', 'ballista'].map(id => ({ id, make: () => { const g = towerModel(id, 2, 'p'); g.userData.head.rotation.y = 0.6; return g; }, view: { az: 0.7, el: 0.25, zoom: id === 'ballista' ? 1.15 : 1 } })),
-  ...['fireball', 'frost', 'rage', 'shield', 'haste', 'lightning', 'fog', 'king'].map(id => ({ id, make: () => spellModel(id), view: { az: id === 'shield' || id === 'haste' || id === 'lightning' || id === 'fog' ? 0.3 : 0.5, el: 0.15, zoom: 1.1 } })),
-  ...['aldric', 'mira', 'vorn'].map(id => ({ id: 'k_' + id, make: () => kingModel(id), view: { az: 0.35, el: 0.1 } })),
+  ...['goblin', 'bat', 'skeleton', 'orc', 'knight', 'troll', 'healer', 'ram', 'ghost', 'drake', 'golem', 'recruit'].map(id => ({ id, make: () => { const g = unitModel(id, 'e'); g.userData.bar.visible = false; g.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(g, 0.4, true, false); if (id === 'skeleton') { const grp = new THREE.Group(); for (const x of [-0.3, 0, 0.3]) { const s = unitModel('skeleton', 'e'); s.userData.bar.visible = false; s.children.forEach(c => { if (c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); animateUnit(s, x * 3, true, false); s.position.set(x, 0, -Math.abs(x)); grp.add(s); } return grp; } return g; }, view: id === 'drake' || id === 'bat' ? { az: 0.5, el: 0.45, tight: true, zoom: 1.15 } : { az: 0.5, el: 0.12 } })),
+  ...['archer', 'cannon', 'frosttower', 'mage', 'poison', 'ballista', 'flame'].map(id => ({ id, make: () => { const g = towerModel(id, 2, 'p'); g.userData.head.rotation.y = 0.6; return g; }, view: { az: 0.7, el: 0.25, zoom: id === 'ballista' ? 1.15 : 1 } })),
+  ...['fireball', 'frost', 'rage', 'shield', 'haste', 'lightning', 'fog', 'curse', 'king'].map(id => ({ id, make: () => spellModel(id), view: { az: id === 'shield' || id === 'haste' || id === 'lightning' || id === 'fog' ? 0.3 : 0.5, el: 0.15, zoom: 1.1 } })),
+  ...['aldric', 'mira', 'vorn', 'ysolde'].map(id => ({ id: 'k_' + id, make: () => kingModel(id), view: { az: 0.35, el: 0.1 } })),
 ];

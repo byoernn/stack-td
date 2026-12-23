@@ -139,7 +139,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     const c = Daily.challenge();
     return Game.newGame(c.map, c.king, Daily.gameOpts(c, DIFFS[c.diff].kingHp));
   }
-  const KING_DEF = { aldric: t('Im Endlosmodus: Türme machen eine Welle lang 50 % mehr Schaden.'), mira: t('Im Endlosmodus: Die nächste Welle verliert 35 % Leben.'), vorn: t('Im Endlosmodus: 3 Skelette verstärken deine Garnison.') };
+  const KING_DEF = { aldric: t('Im Endlosmodus: Türme machen eine Welle lang 50 % mehr Schaden.'), mira: t('Im Endlosmodus: Die nächste Welle verliert 35 % Leben.'), vorn: t('Im Endlosmodus: 3 Skelette verstärken deine Garnison.'), ysolde: t('Im Endlosmodus: Burg +6 Leben, Türme feuern eine Welle lang 25 % schneller.') };
   $('modeChoice').addEventListener('click', e => {
     const b = e.target.closest('[data-mode]'); if (!b) return;
     if (b.classList.contains('locked')) { toast(t('Spiel zuerst die Story durch – oder überspring sie.')); sound.play('deny'); return; }
@@ -759,6 +759,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
           text = t('{foe} hat deine Burg erobert. Sammle dein Heer und versuch es erneut.', { foe });
           gold = ECON.duelLoss; why = t('Trostpreis');
         }
+        // Siege je König und Feld (Feldzug und Tagesherausforderung) für die Erfolge
+        if (won && G.mode === 'duel' && !story) { const w = Meta.s.wins ||= { kings: {}, maps: {} }; w.kings[G.players.p.king] = (w.kings[G.players.p.king] || 0) + 1; w.maps[G.mapId] = (w.maps[G.mapId] || 0) + 1; }
         if (gold) Meta.earn(gold); else Meta.save();
         const U = Meta.unlocks();
         $('overGold').innerHTML = gold ? `<span class="goldchip big">+${num(gold)}</span> ${why}${U.booster ? ` · <button id="overPacks" class="linkish">${t('Booster öffnen ({n} Gold)', { n: num(Meta.s.gold) })}</button>` : ''}` : '';

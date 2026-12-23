@@ -230,6 +230,21 @@ export function towerModel(kind, level, pid) {
     const f = flag(pid, 0.3, 0.18); f.position.set(0.5, h + 0.5, -0.2); g.add(f); g.userData.cloths.push(f);
     teamRing(g, pid, 0.56, 0.12);
     gems(g, L, 0.6, 0.08);
+  } else if (kind === 'flame') {
+    // Flammenturm: gedrungener Stein mit eiserner Feuerschale und glühenden Spalten
+    const h = 0.7 + 0.16 * (L - 1);
+    g.add(mesh(roughen(lathe([[0.62, 0], [0.62, 0.08], [0.54, 0.14], [0.5, h * 0.6], [0.56, h], [0, h]], 10), 0.025, 7), M.stoneD));
+    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + 0.3, c = mesh(box(0.05, h * 0.5, 0.02), glow(4, 1.4, 0.2), Math.cos(a) * 0.53, h * 0.45, Math.sin(a) * 0.53); c.rotation.y = -a + Math.PI / 2; g.add(c); }
+    head.position.y = h;
+    head.add(mesh(lathe([[0, 0], [0.24, 0.02], [0.4, 0.16], [0.44, 0.26], [0.4, 0.27], [0.36, 0.18], [0.2, 0.1], [0, 0.1]], 14), M.iron));
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, c = mesh(cone(0.045, 0.16, 4), M.iron, Math.cos(a) * 0.42, 0.32, Math.sin(a) * 0.42); head.add(c); }
+    for (let i = 0; i < 3 + L; i++) { const a = i * 2.2, f = mesh(cone(0.08 + (i % 2) * 0.04, 0.34 + (i % 3) * 0.12, 6), glow(5, 1.3 + (i % 3) * 0.5, 0.2), Math.cos(a) * 0.14 * (i % 2), 0.32, Math.sin(a) * 0.14 * (i % 2)); head.add(f); }
+    head.add(mesh(sphere(0.1, 8, 6), glow(6, 3.5, 1.2), 0, 0.22));
+    g.add(head);
+    const pole = mesh(cyl(0.012, 0.012, 0.6, 4), M.woodDark, 0.55, h + 0.2, 0.25); g.add(pole);
+    const f = flag(pid, 0.3, 0.18); f.position.set(0.55, h + 0.42, 0.25); g.add(f); g.userData.cloths.push(f);
+    teamRing(g, pid, 0.6, 0.12);
+    gems(g, L, 0.64, 0.08);
   }
   return g;
 }
@@ -417,6 +432,21 @@ export function unitModel(kind, pid) {
       body.add(w); A.wings.push(w);
     }
     g.scale.setScalar(1.25);
+  } else if (kind === 'golem') {
+    // Steingolem: grobe Felsbrocken mit glühendem Runenkern
+    for (const s of [-1, 1]) A.legs.push(limb(roughen(cyl(0.12, 0.1, 0.32, 6), 0.03, 2), M.stone, 0.32, s * 0.17, 0.34));
+    const torso = new THREE.Group(); torso.position.y = 0.34; torso.rotation.x = 0.2; body.add(torso);
+    const b = mesh(roughen(new THREE.DodecahedronGeometry(0.34, 1), 0.07, 9), M.stone, 0, 0.3, 0); b.scale.set(1.15, 1, 0.85); torso.add(b);
+    torso.add(mesh(new THREE.OctahedronGeometry(0.08), M.rune.e, 0, 0.32, 0.3));
+    for (const s of [-1, 1]) torso.add(mesh(roughen(new THREE.DodecahedronGeometry(0.16, 0), 0.04, 4 + s), M.stoneD, s * 0.38, 0.5, 0));
+    const head = new THREE.Group(); head.position.set(0, 0.66, 0.08); torso.add(head);
+    head.add(mesh(roughen(box(0.22, 0.17, 0.2), 0.03, 6), M.stoneD));
+    eyes(head, M.eyeO, 0.01, 0.1, 0.055, 0.024);
+    for (let i = 0; i < 3; i++) torso.add(mesh(roughen(new THREE.IcosahedronGeometry(0.05, 0), 0.02, i), M.mossStone, -0.2 + i * 0.18, 0.62 - (i % 2) * 0.1, -0.22));
+    for (const s of [-1, 1]) A.arms.push(limb(roughen(cyl(0.1, 0.12, 0.52, 6), 0.03, 3 + s), M.stone, 0.52, s * 0.44, 0.5));
+    A.arms.forEach(a => torso.add(a));
+    for (const a of A.arms) a.add(mesh(roughen(new THREE.DodecahedronGeometry(0.13, 0), 0.03, 8), M.stoneD, 0, -0.56, 0));
+    A.gait = 4.5; A.swing = 0.35; g.scale.setScalar(1.3);
   } else if (kind === 'recruit') {
     // Rekrut: Milizbauer mit Lederwams, Kappe und Speer
     for (const s of [-1, 1]) A.legs.push(limb(cyl(0.04, 0.035, 0.24, 6), M.leather, 0.24, s * 0.07, 0.26));
@@ -442,7 +472,7 @@ export function unitModel(kind, pid) {
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.06), new THREE.MeshBasicMaterial({ color: 0x0a0808, depthTest: false, transparent: true, opacity: 0.8 }));
   const fg = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.04), new THREE.MeshBasicMaterial({ color: pid === 'p' ? 0x8fc8ff : 0xff5a46, depthTest: false }));
   fg.position.z = 0.001; bg.renderOrder = 10; fg.renderOrder = 11;
-  bar.add(bg, fg); bar.position.y = A.fly ? 1.4 : kind === 'troll' ? 1.25 : 0.95;
+  bar.add(bg, fg); bar.position.y = A.fly ? 1.4 : kind === 'troll' || kind === 'golem' ? 1.3 : 0.95;
   g.add(bar);
   g.userData = { A, bar, fg };
   return g;
@@ -508,7 +538,7 @@ export function castleModel(pid) {
 export function kingModel(id) {
   initMaterials();
   const g = new THREE.Group();
-  g.add(mesh(lathe([[0, 0], [0.5, 0], [0.55, 0.2], [0.42, 0.45], [0.2, 0.6], [0, 0.62]], 16), id === 'mira' ? M.robeMira : id === 'vorn' ? M.darkSteel : M.iron));
+  g.add(mesh(lathe([[0, 0], [0.5, 0], [0.55, 0.2], [0.42, 0.45], [0.2, 0.6], [0, 0.62]], 16), id === 'mira' ? M.robeMira : id === 'vorn' ? M.darkSteel : id === 'ysolde' ? M.clothTeam.p : M.iron));
   const head = new THREE.Group(); head.position.y = 0.85; g.add(head);
   if (id === 'aldric') {
     head.add(mesh(sphere(0.2, 16, 12), M.skin));
@@ -526,6 +556,18 @@ export function kingModel(id) {
     const circ = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.015, 6, 24), M.gold); circ.position.y = 0.1; circ.rotation.x = Math.PI / 2 - 0.2; head.add(circ);
     head.add(mesh(new THREE.OctahedronGeometry(0.05), M.orb, 0, 0.14, 0.19));
     g.add(mesh(sphere(0.09, 12, 8), M.orb, 0.36, 0.7, 0.2));
+  } else if (id === 'ysolde') {
+    // Königin Ysolde: Plattenrüstung, Flügelhelm, Turmschild
+    head.add(mesh(sphere(0.19, 16, 12), M.skin));
+    head.add(mesh(sphere(0.215, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), M.iron, 0, 0.02, -0.01));
+    head.add(mesh(box(0.05, 0.16, 0.05), M.iron, 0, -0.02, 0.2));
+    eyes(head, M.eyeB, 0.03, 0.17, 0.065, 0.02);
+    for (const s of [-1, 1]) { const w = mesh(cone(0.06, 0.3, 4), M.gold, s * 0.22, 0.14, -0.02); w.rotation.z = -s * 0.9; head.add(w); }
+    const braid = mesh(cyl(0.035, 0.02, 0.36, 6), M.gold, 0, -0.14, -0.2); braid.rotation.x = 0.3; head.add(braid);
+    for (const s of [-1, 1]) g.add(mesh(sphere(0.17, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.iron, s * 0.42, 0.45, 0));
+    const sh = new THREE.Shape(); sh.moveTo(-0.2, 0.3); sh.lineTo(0.2, 0.3); sh.lineTo(0.2, -0.15); sh.lineTo(0, -0.32); sh.lineTo(-0.2, -0.15);
+    const shield = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 }), M.clothTeam.p, -0.45, 0.42, 0.3); shield.rotation.y = -0.5; g.add(shield);
+    const boss = mesh(sphere(0.06, 8, 6), M.gold, -0.43, 0.44, 0.36); g.add(boss);
   } else {
     head.add(mesh(sphere(0.19, 14, 10), M.bone));
     head.add(mesh(box(0.2, 0.1, 0.14), M.boneDark, 0, -0.15, 0.04));
@@ -578,6 +620,13 @@ export function spellModel(id) {
     }
     for (let i = 0; i < 3; i++) { const w = new THREE.Mesh(new THREE.TorusGeometry(0.42 + i * 0.1, 0.012, 4, 40, Math.PI * 1.2), M.fog); w.rotation.set(Math.PI / 2 + 0.25, 0, i * 2); w.position.y = -0.05 + i * 0.07; g.add(w); }
     g.add(mesh(sphere(0.07, 10, 8), M.eyeGhost, 0.05, 0.02, 0.18));
+  } else if (id === 'curse') {
+    // Fluch: Totenschädel in violettem Rauchring
+    const skull = mesh(sphere(0.24, 14, 10), M.bone); skull.scale.set(1, 1.05, 1.1); g.add(skull);
+    g.add(mesh(box(0.2, 0.1, 0.16), M.bone, 0, -0.2, 0.08));
+    for (const s of [-1, 1]) g.add(mesh(sphere(0.06, 8, 6), glow(3, 0.6, 4.5), s * 0.09, 0.02, 0.22));
+    for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.38 + i * 0.08, 0.02, 5, 40, Math.PI * 1.5), glow(1.6 + i * 0.4, 0.3, 2.6)); r.rotation.set(Math.PI / 2 + 0.3 - i * 0.2, 0, i * 2.1); g.add(r); }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; g.add(mesh(sphere(0.03, 6, 4), glow(3, 0.6, 4.5), Math.cos(a) * 0.5, Math.sin(a * 2) * 0.1, Math.sin(a) * 0.5)); }
   } else if (id === 'king') {
     g.add(mesh(cyl(0.42, 0.38, 0.22, 24, 1, true), M.gold));
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.add(mesh(cone(0.07, 0.3, 4), M.gold, Math.cos(a) * 0.4, 0.25, Math.sin(a) * 0.4)); g.add(mesh(sphere(0.04, 6, 4), M.gold, Math.cos(a) * 0.4, 0.42, Math.sin(a) * 0.4)); }

@@ -1,7 +1,7 @@
 // Erfolge, Erfahrung (XP) und Rang. Nach jedem Speichern wird zusätzlich
 // localStorage['truegames.progress'] geschrieben (Format v1 des TrueGames-Katalogs).
 // Im Browser bleibt der Eintrag ungenutzt; das Spiel hängt nicht von TrueGames ab.
-import { CARDS, DIFF_ORDER, MAX_STAR, STARABLE, starId } from './data.js';
+import { CARDS, DIFF_ORDER, KINGS, MAPS, MAX_STAR, STARABLE, starId } from './data.js';
 import { Meta, BASES } from './meta.js';
 import { t } from './i18n.js';
 import EN from './lang/en.js';
@@ -26,6 +26,8 @@ export const ACHIEVEMENTS = [
   { id: 'all_cards', title: N('Alle Grundkarten gesammelt'), done: () => BASES.every(owns) },
   { id: 'endless_10', title: N('10 Wellen gehalten'), done: () => bestWave() >= 10 },
   { id: 'endless_25', title: N('25 Wellen gehalten'), done: () => bestWave() >= 25 },
+  { id: 'all_kings', title: N('Mit allen Königen gesiegt'), done: s => Object.keys(KINGS).every(k => s.wins?.kings?.[k]) },
+  { id: 'all_maps', title: N('Auf allen Feldern gesiegt'), done: s => Object.keys(MAPS).every(m => s.wins?.maps?.[m]) },
   { id: 'daily_first', title: N('Erste Tagesherausforderung gemeistert'), done: s => (s.daily?.wins || 0) >= 1 },
   { id: 'daily_streak_7', title: N('7 Tage in Folge gemeistert'), done: s => (s.daily?.streak || 0) >= 7 },
 ];

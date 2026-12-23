@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 22.12.2026 · Status: abgenommen · Version 1.3.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 23.12.2026 · Status: abgenommen · Version 1.4.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -66,6 +66,7 @@ Wenn das Deck leer ist, mischt das Spiel den Ablagestapel neu. Das Deck geht nie
 | König Aldric | Schlachtruf | Angriff aller Monster der Welle ×2 |
 | Königin Mira | Sternenfall | Alle gegnerischen Türme verlieren 1 Turmstufe. |
 | Nekrokönig Vorn | Totenheer | 6 zusätzliche Skelette marschieren mit. |
+| Königin Ysolde | Eisenwall | Alle Monster der Welle: +3 Rüstung und 50 % mehr Leben. Eigene Burg +4 Leben. |
 
 ### Belagerungsmüdigkeit
 
@@ -97,6 +98,7 @@ Neue Monster der Horde:
 | 8 | Höhlentroll |
 | 10 | Rammbock |
 | 12 | Drachenwelpe |
+| 16 | Steingolem |
 
 ## 4a. Tagesherausforderung
 
@@ -161,6 +163,7 @@ Die KI wählt pro Zug Aktionen nach festen Regeln in dieser Reihenfolge. Der Cod
 | Rammbock | 3 | 18 | 8 | Rüstung 2, langsam |
 | Höhlentroll | 4 | 28 | 5 | langsam |
 | Drachenwelpe | 4 | 24 | 5 | fliegt |
+| Steingolem | 5 | 30 | 5 | sehr langsam, Verlangsamung wirkt nicht |
 | Rekrut | 1 | 5 | 1 | füllt fehlende Plätze im Deck auf |
 
 Rüstung zieht von jedem Treffer 1 Schaden pro Punkt ab. Kanonen treffen keine fliegenden Monster.
@@ -174,6 +177,7 @@ Rüstung zieht von jedem Treffer 1 Schaden pro Punkt ab. Kanonen treffen keine f
 | Giftturm | 2 | 1 | 1,4 | Gift über 3 s, ignoriert Rüstung |
 | Kanonenturm | 3 | 4 | 1,45 | Flächenschaden, nur Bodenziele |
 | Magierturm | 3 | 4 | 1,5 | ignoriert Rüstung |
+| Flammenturm | 2 | 2 | 1,2 | 1,6 Schuss/s, Flächenschaden, nur Bodenziele |
 | Balliste | 3 | 5 | 2,1 | doppelter Schaden gegen Ziele mit Rüstung |
 
 Reichweite in Feldern. Jede Turmstufe erhöht Schaden, Reichweite und Schussrate.
@@ -189,6 +193,7 @@ Reichweite in Feldern. Jede Turmstufe erhöht Schaden, Reichweite und Schussrate
 | Eissturm | 2 | Gegnertürme feuern halb so schnell. |
 | Schutzrune | 2 | Alle Monster der Welle: +40 % Leben, +1 Rüstung |
 | Kettenblitz | 2 | Gegnertürme sind zu Wellenbeginn 3,5 s gelähmt. |
+| Fluch | 2 | Gegnertürme: −40 % Schaden. In der Endlosen Belagerung: Horde −1 Rüstung |
 | Königskarte | 3 | Im voll geladenen Stack: Spezialangriff des Königs |
 
 ## 7. Sterne, Booster und Schmiede
@@ -234,6 +239,7 @@ Deckbau: Das Deck hat 30 Karten. Du kannst so viele gleiche Karten nehmen, wie d
 | Zwillingspfad | 1 · 2 · 1 · 1 · 2 · 1 | 2 Wege, schmales Feld |
 | Ödland | 1 · 4 · 4 · 4 · 4 · 1 | 2 Wege, die sich in der Mitte kreuzen |
 | Doppelflanke | 1 · 3 · 5 · 5 · 3 · 1 | 2 kurze Außenwege |
+| Dreizack | 1 · 2 · 4 · 4 · 2 · 1 | 3 Wege: 2 Flanken und 1 gerader Weg durch die Mitte |
 
 Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Sockel.
 
@@ -275,7 +281,7 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 
 ## 12. Erfolge und Ränge
 
-- 25 Erfolge: Story-Kapitel, Feldzug-Stufen und Meisterstufen, Booster, Schmiede, Sternkarten, Sammlung, Wellen der Endlosen Belagerung, Tagesherausforderung (erster Sieg, 7 Tage Serie).
+- 27 Erfolge: Story-Kapitel, Feldzug-Stufen und Meisterstufen, Booster, Schmiede, Sternkarten, Sammlung, Wellen der Endlosen Belagerung, Siege mit allen Königen und auf allen Feldern, Tagesherausforderung (erster Sieg, 7 Tage Serie).
 - 14 Ränge von Rekrut bis Legende der Grenze.
 - XP: 1 XP je verdientem Gold, 100 XP je Erfolg.
 - Das Spiel hat keine Werbung, keine Käufe und kein Tracking. Booster gibt es nur für erspieltes Gold.
