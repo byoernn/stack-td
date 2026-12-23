@@ -90,6 +90,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Daten | `js/data.js` | Karten, Könige, Felder, Feldzug-Stufen, Wirtschaft, Sternkurve. Hier wird balanciert. |
 | Spiellogik | `js/game.js` | Züge, Wellensimulation, Endlose Belagerung, KI |
 | Meta | `js/meta.js` | Gold, Sammlung, Deck, Booster, Schmiede, Freischaltungen |
+| Sicherung | `js/backup.js` | Spielstand als Code oder Datei sichern und wiederherstellen |
 | Erfolge | `js/achievements.js` | Erfolge, XP, Ränge, Datei `truegames.progress` |
 | Story | `js/story.js` | 8 Kapitel mit Einstellungen, Hinweisen und Belohnungen |
 | Oberfläche | `js/main.js` | Bildschirme, Eingaben, Spielschleife, Grafikstufe, Zurück-Logik |
@@ -206,6 +207,15 @@ Alle Daten liegen im `localStorage` des Geräts:
 | `stacksiege-quality` | Grafikstufe |
 | `truegames.progress` | Fortschritt für den TrueGames-Katalog, Format v1 |
 
+### Sicherung des Spielstands
+
+- Kriegskammer → „Spielstand“ sichert alle Schlüssel `stacksiege-…` außer der Diagnose.
+- Code: `SS1z.<base64url>.<Prüfsumme>`. `z` heißt komprimiert mit `deflate-raw`, `p` heißt unkomprimiert, wenn der Browser `CompressionStream` nicht kennt.
+- Die Prüfsumme (FNV-1a, 32 Bit) erkennt Tippfehler und abgeschnittene Codes. Zeilenumbrüche im Code sind erlaubt.
+- Datei: JSON mit `app = "stack-td"`, `v = 1`, Zeitpunkt und den Einträgen.
+- Vor dem Laden zeigt das Spiel Gold, Karten, Story und Erfolge der Sicherung und fragt nach. Danach lädt die Seite neu.
+- In der Android-App gibt es nur den Code zum Laden, weil die WebView keine Dateiauswahl öffnet. Speichern geht dort nach „Downloads“.
+
 ### Sprachen
 
 - Deutsch und Englisch. Die Sprache folgt dem Browser, sonst Deutsch.
@@ -292,7 +302,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Risiko | Folge | Gegenmaßnahme |
 | --- | --- | --- |
 | Schwache oder ungewöhnliche GPUs | 3D-Feld schwarz oder langsam | 8-Bit-Rückfall, automatische Grafikstufe, Diagnose. Auf echten Geräten noch nicht bestätigt. |
-| `localStorage` wird gelöscht | Spielstand weg | Vorschlag: Export und Import des Spielstands |
+| `localStorage` wird gelöscht | Spielstand weg | Kriegskammer → „Spielstand“: als Code oder Datei sichern |
 | Release-APK ist unsigniert | Kein Play-Store-Upload möglich | Secrets für den Schlüssel anlegen, siehe Kapitel 7 |
 | `truegames-diag` kennt `stack-td` nicht mehr | Sammeldienst lehnt die Einträge ab. | `stack-td` muss in `SERVICES` von `truegames-diag` stehen (Stand 23.12.2026: eingetragen). |
 | Wrangler lädt Static Assets aus einer Cloud-Session nicht hoch | Ausrollen von Hand scheitert mit 401. | Ausrollen nur über Workers Builds. Der Proxy ersetzt den Upload-Schlüssel durch den API-Schlüssel. |

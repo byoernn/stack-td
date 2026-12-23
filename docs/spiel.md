@@ -234,7 +234,7 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 | Bildschirm | Inhalt |
 | --- | --- |
 | Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln |
-| Kriegskammer | Sammlung, Deckbau, Booster, Schmiede, Erfolge |
+| Kriegskammer | Sammlung, Deckbau, Booster, Schmiede, Erfolge, Spielstand sichern und wiederherstellen |
 | Partie | 3D-Feld, Hand, Stack, Glut, Burg-Leben, Protokoll |
 | Regeln | Kurzregeln, Datenschutz. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |
 | Diagnose | Datenschutztext, Schalter „Diagnose einschalten“ oder „Beenden“, Lauf-ID, letzte Einträge. Knöpfe: Datei speichern, Teilen, Kopieren. |

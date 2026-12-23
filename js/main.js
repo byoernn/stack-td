@@ -1,5 +1,6 @@
 // Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
 import { diag, startDiag, exportDiag, summary, SERVICE, ONLINE } from './diag.js';
+import * as Backup from './backup.js';
 import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER, ECON, FUSE, MAX_STAR, STAR_KEY, STAR_NAME, baseOf, starOf, starId } from './data.js';
 import { Meta, BASES, canStar } from './meta.js';
 import { CHAPTERS } from './story.js';
@@ -497,10 +498,11 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     const U = Meta.unlocks();
     $('coll').querySelector('[data-tab=packs]').hidden = !U.booster;
     for (const b of $('coll').querySelectorAll('[data-tab]')) { const on = b.dataset.tab === collTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
-    $('tabDeck').hidden = collTab !== 'deck'; $('tabPacks').hidden = collTab !== 'packs'; $('tabAch').hidden = collTab !== 'ach';
+    $('tabDeck').hidden = collTab !== 'deck'; $('tabPacks').hidden = collTab !== 'packs'; $('tabAch').hidden = collTab !== 'ach'; $('tabSave').hidden = collTab !== 'save';
     $('goldN').textContent = num(Meta.s.gold);
     if (collTab === 'packs') return renderPacks();
     if (collTab === 'ach') return renderAch();
+    if (collTab === 'save') return renderSave();
     const dc = Meta.deckCounts(), deck = Meta.s.deck, rec = Meta.recruits();
     const types = { monster: 0, spell: 0, tower: 0 }, curve = Array(8).fill(0);
     for (const id of deck) { types[CARDS[id].type]++; curve[Math.min(7, CARDS[id].cost)]++; }
@@ -531,6 +533,45 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
         </div>${forge}</div>`;
     }).join('');
   }
+  // ---------- Spielstand sichern und wiederherstellen (js/backup.js) ----------
+  const saveName = () => `stack-siege-spielstand-${new Date().toISOString().slice(0, 10)}.json`;
+  function renderSave() {
+    $('saveShare').hidden = !(window.StackSiegeApp || navigator.share);
+    // In der Android-App öffnet die WebView keine Dateiauswahl: dort nur der Code
+    $('loadFileBtn').hidden = !!window.StackSiegeApp;
+  }
+  async function showCode() { const code = await Backup.toCode(); $('saveCode').value = code; $('saveCode').hidden = false; return code; }
+  $('saveCopy').onclick = async () => {
+    const code = await showCode();
+    try { if (window.StackSiegeApp) window.StackSiegeApp.copy(code); else await navigator.clipboard.writeText(code); toast(t('Code kopiert')); }
+    catch { $('saveCode').select(); toast(t('Code markiert – jetzt kopieren')); }
+  };
+  $('saveFile').onclick = () => {
+    const text = JSON.stringify(Backup.collect(), null, 1);
+    if (window.StackSiegeApp) { window.StackSiegeApp.save(saveName(), text); return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = saveName(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast(t('Datei gespeichert'));
+  };
+  $('saveShare').onclick = async () => {
+    const code = await showCode();
+    if (window.StackSiegeApp) { window.StackSiegeApp.share(saveName(), code); return; }
+    try { await navigator.share({ title: t('Stack & Siege – Spielstand'), text: code }); } catch { /* abgebrochen */ }
+  };
+  async function restore(text) {
+    let b;
+    try { b = await Backup.fromText(text); } catch (e) { toast(t(e.message)); return; }
+    const s = Backup.summarize(b);
+    const when = s.at ? new Date(s.at).toLocaleString(LANG) : '?';
+    const msg = t('Spielstand vom {when} laden? Gold {gold}, {cards} Karten, Story {story}/8, {ach} Erfolge. Dein aktueller Spielstand wird ersetzt.', { when, gold: num(s.gold), cards: s.cards, story: s.story, ach: s.ach });
+    if (!confirm(msg)) return;
+    Backup.apply(b);
+    diag.log('INFO', 'save.restore', 'Spielstand wiederhergestellt');
+    location.reload();
+  }
+  $('loadBtn').onclick = () => { if ($('loadCode').value.trim()) restore($('loadCode').value); else toast(t('Füge zuerst einen Code ein.')); };
+  $('loadFileBtn').onclick = () => $('loadFile').click();
+  $('loadFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(await f.text()); };
+
   $('collGrid').addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const id = b.dataset.id, act = b.dataset.act;

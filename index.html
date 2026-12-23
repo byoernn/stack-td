@@ -103,7 +103,7 @@
     <div class="panel wide">
       <div class="collhead">
         <h2 data-i18n>Kriegskammer</h2>
-        <div class="tabs" role="tablist"><button data-i18n data-tab="deck" class="on" role="tab">Deck &amp; Sammlung</button><button data-i18n data-tab="packs" role="tab">Booster</button><button data-i18n data-tab="ach" role="tab">Erfolge</button></div>
+        <div class="tabs" role="tablist"><button data-i18n data-tab="deck" class="on" role="tab">Deck &amp; Sammlung</button><button data-i18n data-tab="packs" role="tab">Booster</button><button data-i18n data-tab="ach" role="tab">Erfolge</button><button data-i18n data-tab="save" role="tab">Spielstand</button></div>
         <span class="goldchip big" id="goldN"></span>
         <button id="collClose" class="icon" aria-label="Schließen" data-i18n-attr="aria-label">✕</button>
       </div>
@@ -128,6 +128,20 @@
           </div>
         </div>
         <div id="packOut" class="packout" aria-live="polite"></div>
+      </div>
+      <div id="tabSave" hidden>
+        <p data-i18n class="hint">Sichere deinen Fortschritt: Gold, Sammlung, Deck, Story, Erfolge, Rekorde und Einstellungen. So ziehst du auf ein anderes Gerät oder einen anderen Browser um. Der Code enthält keine persönlichen Daten.</p>
+        <div class="savebox">
+          <h3 data-i18n>Sichern</h3>
+          <div class="rulebtns"><button data-i18n id="saveCopy" class="primary">Code kopieren</button><button data-i18n id="saveFile">Datei speichern</button><button data-i18n id="saveShare">Teilen</button></div>
+          <textarea id="saveCode" readonly rows="3" aria-label="Dein Spielstand als Code" data-i18n-attr="aria-label" hidden></textarea>
+        </div>
+        <div class="savebox">
+          <h3 data-i18n>Wiederherstellen</h3>
+          <p data-i18n class="hint">Füge einen Code ein oder lade eine Datei. Achtung: Dein aktueller Spielstand wird dabei ersetzt.</p>
+          <textarea id="loadCode" rows="3" placeholder="Code hier einfügen" data-i18n-attr="placeholder,aria-label" aria-label="Code hier einfügen"></textarea>
+          <div class="rulebtns"><button data-i18n id="loadBtn" class="primary">Code laden</button><button data-i18n id="loadFileBtn">Datei laden</button><input type="file" id="loadFile" accept=".json,.txt,application/json,text/plain" hidden></div>
+        </div>
       </div>
       <div id="tabAch" hidden><div id="achHead"></div><ul id="achList" class="achlist"></ul></div>
       <div id="forgeShow" aria-live="polite"></div>
