@@ -23,6 +23,7 @@ const CORE = [
   "icons/maskable-512.png",
   "js/achievements.js",
   "js/backup.js",
+  "js/daily.js",
   "js/audio.js",
   "js/data.js",
   "js/game.js",

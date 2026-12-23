@@ -1,6 +1,7 @@
 // Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
 import { diag, startDiag, exportDiag, summary, SERVICE, ONLINE } from './diag.js';
 import * as Backup from './backup.js';
+import * as Daily from './daily.js';
 import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER, ECON, FUSE, MAX_STAR, STAR_KEY, STAR_NAME, baseOf, starOf, starId } from './data.js';
 import { Meta, BASES, canStar } from './meta.js';
 import { CHAPTERS } from './story.js';
@@ -69,6 +70,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const MODES_UI = {
     story: { name: t('Story'), icon: '✦', desc: t('Die Grenzwacht: acht Kapitel, die dir Schritt für Schritt alles zeigen und freischalten.') },
     duel: { name: t('Feldzug'), icon: '⚔', desc: t('Duell gegen den feindlichen König. Jeder Sieg schaltet die nächste Stufe frei.') },
+    daily: { name: t('Tagesherausforderung'), icon: '☀', desc: t('Jeden Tag ein neues Rätsel: festes Deck, feste Gegner, eine Sonderregel. Gleich für alle.') },
     endless: { name: t('Endlose Belagerung'), icon: '∞', desc: t('Welle für Welle stürmt die Horde. Baue das ganze Feld aus und halte durch.') },
   };
   if (!Meta.s.storyDone) choice.mode = 'story';
@@ -106,13 +108,36 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     $('kingChoice').innerHTML = Object.entries(KINGS).map(([id, k]) => `
       <button class="choice ${choice.king === id ? 'on' : ''}" data-king="${id}" aria-pressed="${choice.king === id}">
         <div class="kp">${img('k_' + id)}</div><div><b>${k.name}</b><em>${k.special}</em><br><span>${choice.mode === 'endless' ? KING_DEF[id] : k.desc}</span></div></button>`).join('');
+    const daily = choice.mode === 'daily';
+    $('dailyBox').hidden = !daily;
+    if (daily) renderDaily();
     $('diffBox').hidden = choice.mode !== 'duel';
-    $('mapChoice').previousElementSibling.hidden = $('mapChoice').hidden = story;
-    $('kingBox').hidden = story && chapterSel < 4;
-    $('startBtn').textContent = story ? t('Kapitel {n} spielen', { n: chapterSel + 1 }) : choice.mode === 'endless' ? t('Belagerung beginnen') : t('In die Schlacht');
+    $('mapHead').hidden = $('mapChoice').hidden = story || daily;
+    $('kingBox').hidden = (story && chapterSel < 4) || daily;
+    $('startBtn').textContent = story ? t('Kapitel {n} spielen', { n: chapterSel + 1 }) : daily ? t('Herausforderung annehmen') : choice.mode === 'endless' ? t('Belagerung beginnen') : t('In die Schlacht');
     $('goldStart').textContent = num(Meta.s.gold);
     $('collBtn').hidden = story && Meta.s.story < 5 && !Meta.s.storyDone;
     $('packBtn').hidden = !U.booster;
+  }
+  // ---------- Tagesherausforderung (js/daily.js) ----------
+  function renderDaily() {
+    const c = Daily.challenge(), d = Meta.s.daily, best = d?.best?.[c.date], tries = d?.tries?.[c.date] || 0, streak = Daily.streakNow(Meta.s, c.date);
+    const counts = {};
+    for (const id of c.deck) counts[id] = (counts[id] || 0) + 1;
+    const order = { monster: 0, spell: 1, tower: 2 };
+    const deck = Object.keys(counts).sort((a, b) => order[CARDS[a].type] - order[CARDS[b].type] || CARDS[a].cost - CARDS[b].cost)
+      .map(id => `<li class="s${starOf(id)}">${counts[id]}× ${esc(CARDS[id].name)}${starOf(id) > 1 ? ' ★★' : ''}</li>`).join('');
+    const done = d?.last === c.date;
+    $('dailyIntro').innerHTML = `<h3>${t('Herausforderung vom {date}', { date: new Date(c.date + 'T12:00:00').toLocaleDateString(LANG, { weekday: 'long', day: 'numeric', month: 'long' }) })}</h3>
+      <p><b>${esc(c.rule.name)}:</b> ${esc(c.rule.desc)}</p>
+      <p>${t('{map} · {king} gegen {foe} · Stufe {diff}', { map: MAPS[c.map].name, king: KINGS[c.king].name, foe: KINGS[c.eKing].name, diff: DIFFS[c.diff].name })}</p>
+      <p>${t('Dein Deck heute (deine Sammlung zählt nicht):')}</p><ul class="dailydeck">${deck}</ul>
+      <p class="dailystat">${done ? t('Heute geschafft! Bestwert: Sieg in {n} Runden mit {hp} Leben.', { n: best.rounds, hp: best.hp }) : t('Erster Sieg heute: {gold} Gold.', { gold: Daily.DAILY.gold + Daily.DAILY.streakGold * Math.min(Daily.DAILY.streakMax, streak) })}
+        ${streak > 1 ? ' · ' + t('Serie: {n} Tage', { n: streak }) : ''}${tries ? ' · ' + t('Versuche heute: {n}', { n: tries }) : ''}</p>`;
+  }
+  function dailyGame() {
+    const c = Daily.challenge();
+    return Game.newGame(c.map, c.king, Daily.gameOpts(c, DIFFS[c.diff].kingHp));
   }
   const KING_DEF = { aldric: t('Im Endlosmodus: Türme machen eine Welle lang 50 % mehr Schaden.'), mira: t('Im Endlosmodus: Die nächste Welle verliert 35 % Leben.'), vorn: t('Im Endlosmodus: 3 Skelette verstärken deine Garnison.') };
   $('modeChoice').addEventListener('click', e => {
@@ -134,17 +159,19 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   }
   function newFromChoice() {
     if (choice.mode === 'story') return storyGame(chapterSel);
+    if (choice.mode === 'daily') return dailyGame();
     const U = Meta.unlocks();
     return Game.newGame(choice.map, choice.king, { mode: choice.mode, diff: choice.diff, deck: Meta.playDeck(), maxLevel: U.maxLevel, stackMax: U.stackMax });
   }
   $('startBtn').onclick = () => {
-    const err = (choice.mode !== 'story' || CHAPTERS[chapterSel].prep) && Meta.deckError();
+    const err = choice.mode !== 'daily' && (choice.mode !== 'story' || CHAPTERS[chapterSel].prep) && Meta.deckError();
     if (err) { toast(err + ' ' + t('Stell es in der Sammlung fertig.')); sound.play('deny'); openColl('deck'); return; }
     start(newFromChoice());
   };
   $('againBtn').onclick = () => { $('over').classList.add('hidden'); $('start').classList.remove('hidden'); G = null; coachStop(); sound.setBattle(false); renderChoices(); };
   $('retryBtn').onclick = () => {
     if (G.story !== null) return start(storyGame(G.story));
+    if (G.daily) return start(dailyGame());
     const U = Meta.unlocks();
     start(Game.newGame(G.mapId, G.players.p.king, { mode: G.mode, diff: G.diff, deck: Meta.playDeck(), maxLevel: U.maxLevel, stackMax: U.stackMax }));
   };
@@ -231,7 +258,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
 
   function start(g) {
     G = g; sel = null; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
-    diag.log('INFO', 'game.start', `${G.mode} ${G.mapId}${G.mode === 'duel' ? ' ' + G.diff : ''}${G.story !== null ? ' Kapitel ' + (G.story + 1) : ''}`);
+    diag.log('INFO', 'game.start', `${G.mode} ${G.mapId}${G.mode === 'duel' ? ' ' + G.diff : ''}${G.story !== null ? ' Kapitel ' + (G.story + 1) : ''}${G.daily ? ' Tagesherausforderung' : ''}`);
     if (G.phase === 'over') G.shownOver = false;
     scene.build(G);
     scene.resetView();
@@ -705,6 +732,13 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
             title = G.mode === 'endless' ? t('Die Grenze ist gefallen') : t('Gefallen');
             text = t('Versuch es gleich noch einmal – du hast alles, was du brauchst.');
           }
+        } else if (G.daily) {
+          const me = G.players.p, r = Daily.record(Meta.s, G.daily, won, G.round, me.hp);
+          title = won ? t('Herausforderung gemeistert!') : t('Gefallen');
+          if (won) {
+            text = t('Sieg in {n} Runden mit {hp} Leben.', { n: G.round, hp: me.hp }) + ' ' + (r.better ? t('Neuer Bestwert für heute!') : t('Bestwert heute: {n} Runden mit {hp} Leben.', { n: r.best.rounds, hp: r.best.hp }));
+            if (r.first) { gold = r.gold; why = r.streak > 1 ? t('Tagessieg, Serie {n}', { n: r.streak }) : t('Tagessieg'); }
+          } else text = t('{foe} hat deine Burg erobert. Die Herausforderung gilt bis Mitternacht – versuch es erneut.', { foe });
         } else if (G.mode === 'endless') {
           const rec = records(), best = rec[G.mapId] || 0, survived = Math.max(0, G.waveNo - 1);
           if (survived > best) { rec[G.mapId] = survived; store.set('records', rec); }

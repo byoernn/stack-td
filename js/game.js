@@ -3,7 +3,9 @@ import { CARDS, KINGS, MAPS, DECK, MASTER_DECK, RULES, DIFFS, HORDE, AI_STARS, S
 import { t } from './i18n.js';
 
 const other = pid => (pid === 'p' ? 'e' : 'p');
-const rnd = n => Math.floor(Math.random() * n);
+// Zufall: normal Math.random. Mit opts.seed (Tagesherausforderung) ist das Mischen beim Start reproduzierbar.
+let rand = Math.random;
+const rnd = n => Math.floor(rand() * n);
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 // ---------- Wege ----------
@@ -54,9 +56,13 @@ function mkPlayer(G, id, king, cards) {
 //         rig: { p: [...], e: [...] } (feste erste Karten), stackMax, maxLevel, eHp, pHp,
 //         waves (Endlos: nach so vielen Wellen gewonnen), story: Kapitelnummer }
 export function newGame(mapId, kingId, opts = {}) {
+  if (opts.seed != null) { let a = opts.seed >>> 0; rand = () => { a = (a + 0x6d2b79f5) >>> 0; let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
+  try { return setup(mapId, kingId, opts); } finally { rand = Math.random; }
+}
+function setup(mapId, kingId, opts) {
   const map = MAPS[mapId], mode = opts.mode || 'duel', diff = opts.diff || 'ritter';
   const others = Object.keys(KINGS).filter(k => k !== kingId);
-  const G = { mapId, mode, diff, nextUid: 1, turn: 'p', phase: 'play', round: 0, winner: null, speed: 2, log: [], fx: [], wave: null, slots: [], waveNo: 0, nextWave: null, tutorial: !!opts.tutorial, story: opts.story ?? null,
+  const G = { mapId, mode, diff, nextUid: 1, turn: 'p', phase: 'play', round: 0, winner: null, speed: 2, log: [], fx: [], wave: null, slots: [], waveNo: 0, nextWave: null, tutorial: !!opts.tutorial, story: opts.story ?? null, daily: opts.daily || null,
     stackMax: opts.stackMax || RULES.stackMax, maxLevel: opts.maxLevel || RULES.maxLevel, waveLimit: opts.waves || 0, hordeStars: opts.hordeStars ?? true };
   const last = map.rows.length - 1;
   map.rows.forEach((n, r) => {

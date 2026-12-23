@@ -45,6 +45,7 @@ ES-Module brauchen einen Webserver. Ein Doppelklick auf `index.html` funktionier
 | Befehl | Zweck |
 | --- | --- |
 | `node scripts/tiers.mjs` | Siegquote je Feldzug-Stufe nach 25, 75, 150 und 300 Partien |
+| `node scripts/daily.mjs` | Siegquote in der Tagesherausforderung über 28 Tage |
 | `node scripts/progress.mjs` | Fortschritt eines simulierten Spielers über Hunderte Partien |
 | `node scripts/balance.mjs` | Vergleich von Sternkurven |
 | `node scripts/i18n-keys.mjs en` | Fehlende und unbenutzte Übersetzungen |

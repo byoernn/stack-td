@@ -15,6 +15,7 @@ Stack & Siege verbindet Tower Defense mit einem Kartenspiel. Die Grafik ist ein 
 | Story | 8 Kapitel. Jedes Kapitel erklärt eine Funktion und schaltet die nächste frei. | von Anfang an |
 | Feldzug | Duell gegen die KI in 7 Feldzug-Stufen | nach der Story |
 | Endlose Belagerung | Klassisches Tower Defense, Welle für Welle | nach der Story |
+| Tagesherausforderung | Jeden Tag ein Duell mit festem Deck, festen Königen und einer Sonderregel, gleich für alle | nach der Story |
 
 Wer die Story nicht spielen will, kann sie im Startbildschirm überspringen.
 
@@ -96,6 +97,26 @@ Neue Monster der Horde:
 | 8 | Höhlentroll |
 | 10 | Rammbock |
 | 12 | Drachenwelpe |
+
+## 4a. Tagesherausforderung
+
+- Das Datum (Ortszeit des Geräts) legt fest: Feld, eigenen König, feindlichen König, Sonderregel, Feldzug-Stufe und Deck. Alle Personen haben am selben Tag dieselbe Partie.
+- Deck: 30 Karten (14 Monster, 7 Zauber, 9 Türme), je Grundkarte höchstens 3, etwa jede vierte Karte mit ★★. Die eigene Sammlung zählt nicht. Die KI spielt mit demselben Deck.
+- Die Startreihenfolge des Decks ist für alle gleich. Nach dem ersten Mischen des Ablagestapels ist sie zufällig.
+- Feldzug-Stufe nach Wochentag: Ritter oder Kriegsherr. Mit „Festung“ oder „Gläserne Krone“ immer Ritter.
+- Versuche sind unbegrenzt. Der erste Sieg des Tages bringt 80 Gold, plus 15 Gold je Tag Serie (höchstens +105).
+- Serie: Siege an aufeinanderfolgenden Tagen. Ein Tag ohne Sieg beendet sie.
+- Bestwert des Tages: wenigste Runden, bei Gleichstand die meisten Leben.
+- Prüfskript: `node scripts/daily.mjs` (Siegquote der KI-Testspielerin über 28 Tage, Ziel 30 bis 70 %).
+
+| Sonderregel | Wirkung |
+| --- | --- |
+| Offene Feldschlacht | keine |
+| Kurzer Stack | Beide Stacks fassen 5 Karten. |
+| Langer Stack | Beide Stacks fassen 9 Karten. |
+| Flache Türme | Türme höchstens Turmstufe 2 |
+| Festung | Feindliche Burg mit 25 % mehr Leben |
+| Gläserne Krone | Eigene Burg mit 22 Leben |
 
 ## 5. Feldzug-Stufen und KI
 
@@ -254,7 +275,7 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 
 ## 12. Erfolge und Ränge
 
-- 23 Erfolge: Story-Kapitel, Feldzug-Stufen und Meisterstufen, Booster, Schmiede, Sternkarten, Sammlung, Wellen der Endlosen Belagerung.
+- 25 Erfolge: Story-Kapitel, Feldzug-Stufen und Meisterstufen, Booster, Schmiede, Sternkarten, Sammlung, Wellen der Endlosen Belagerung, Tagesherausforderung (erster Sieg, 7 Tage Serie).
 - 14 Ränge von Rekrut bis Legende der Grenze.
 - XP: 1 XP je verdientem Gold, 100 XP je Erfolg.
 - Das Spiel hat keine Werbung, keine Käufe und kein Tracking. Booster gibt es nur für erspieltes Gold.

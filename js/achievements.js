@@ -26,6 +26,8 @@ export const ACHIEVEMENTS = [
   { id: 'all_cards', title: N('Alle Grundkarten gesammelt'), done: () => BASES.every(owns) },
   { id: 'endless_10', title: N('10 Wellen gehalten'), done: () => bestWave() >= 10 },
   { id: 'endless_25', title: N('25 Wellen gehalten'), done: () => bestWave() >= 25 },
+  { id: 'daily_first', title: N('Erste Tagesherausforderung gemeistert'), done: s => (s.daily?.wins || 0) >= 1 },
+  { id: 'daily_streak_7', title: N('7 Tage in Folge gemeistert'), done: s => (s.daily?.streak || 0) >= 7 },
 ];
 
 // Ränge: benötigte XP und Titel

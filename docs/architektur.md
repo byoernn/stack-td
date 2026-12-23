@@ -90,6 +90,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Daten | `js/data.js` | Karten, Könige, Felder, Feldzug-Stufen, Wirtschaft, Sternkurve. Hier wird balanciert. |
 | Spiellogik | `js/game.js` | Züge, Wellensimulation, Endlose Belagerung, KI |
 | Meta | `js/meta.js` | Gold, Sammlung, Deck, Booster, Schmiede, Freischaltungen |
+| Tagesherausforderung | `js/daily.js` | Partie des Tages aus dem Datum, Serie und Bestwert in `Meta.s.daily` |
 | Sicherung | `js/backup.js` | Spielstand als Code oder Datei sichern und wiederherstellen |
 | Erfolge | `js/achievements.js` | Erfolge, XP, Ränge, Datei `truegames.progress` |
 | Story | `js/story.js` | 8 Kapitel mit Einstellungen, Hinweisen und Belohnungen |
@@ -281,7 +282,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 
 | Szenario | Prüfung |
 | --- | --- |
-| Eine Wertänderung macht keine Feldzug-Stufe unspielbar. | `node scripts/tiers.mjs` misst die Siegquote je Feldzug-Stufe. `node scripts/progress.mjs` simuliert den Fortschritt über Hunderte Partien. |
+| Eine Wertänderung macht keine Feldzug-Stufe unspielbar. | `node scripts/tiers.mjs` misst die Siegquote je Feldzug-Stufe. `node scripts/progress.mjs` simuliert den Fortschritt über Hunderte Partien. `node scripts/daily.mjs` misst die Tagesherausforderung. |
 | Jede sichtbare Zeichenkette hat eine Übersetzung. | `node scripts/i18n-keys.mjs en` meldet fehlende und unbenutzte Einträge. |
 | Der Worker leitet Diagnose-Einträge mit der Spiel-ID `stack-td` weiter und lehnt alles andere ab. | `npm test` |
 | Die Diagnose ist anfangs aus und erzeugt gültige OTLP-Dateien. | Emulator-Test: Schritt „Diagnose“, Dateien `diagnose.json` und `diagnose.txt` |
@@ -344,11 +345,14 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Rekrut | Schwache Monsterkarte, die freie Plätze im Deck füllt |
 | Runde | Ein Zug der Person und ein Zug der KI |
 | Schmiede | Macht aus 5 gleichen Karten 1 Karte mit 1 Stern mehr. |
+| Serie | Anzahl der Tage in Folge mit einem Sieg in der Tagesherausforderung |
 | Service Binding | Direkte Verbindung zwischen 2 Workern in Cloudflare, ohne öffentliches Netz |
 | Service Worker | Skript des Browsers, das Dateien für den Offline-Betrieb vorhält |
 | Sockel | Feld, auf das eine Person einen Turm baut |
+| Sonderregel | Regel, die eine Tagesherausforderung ändert, zum Beispiel „Kurzer Stack“ |
 | Stack | Ablage für Monster, Zauber und Königskarte, höchstens 7 Karten |
 | Stern | Seltenheit einer Karte von ★ bis ★★★★★. Mehr Sterne heißt stärker und teurer. |
+| Tagesherausforderung | Spielmodus: Ein Duell pro Tag, für alle gleich |
 | Turmstufe | Ausbau eines Turms von 1 bis 5 durch Stapeln gleicher Türme |
 | Voll geladen | Zustand des Stacks, wenn ein Zug mit 7 Karten im Stack endet |
 | WebView | Android-Baustein, der Webseiten in einer App zeigt |
