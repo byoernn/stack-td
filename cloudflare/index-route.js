@@ -5,7 +5,7 @@
 // - Pfade auf "/": index.html aus dem Ordner.
 import { handleDiag } from 'truegames-core/server';
 
-export const SERVICE = 'stack-td';
+const SERVICE = 'stack-td';
 
 export default {
   async fetch(request, env) {
