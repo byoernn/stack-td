@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 23.12.2026 · Status: abgenommen · Version 1.4.1 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 23.12.2026 · Status: abgenommen · Version 1.4.2 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -282,7 +282,6 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 
 - Maus, Touch und Tastatur funktionieren. Karten sind mit Tab erreichbar.
 - Hoch- und Querformat funktionieren, auch auf Geräten mit Notch.
-- Die Zurück-Taste von Android schließt zuerst offene Fenster. In der Partie öffnet sie die Regeln. Auf dem Startbildschirm beendet sie die App.
 - Grafik „hoch“ oder „niedrig“ stellst du oben rechts um. Wenn die Bildrate 5 s lang unter 25 Bildern pro Sekunde liegt, stellt das Spiel selbst auf „niedrig“.
 
 ## 12. Erfolge und Ränge

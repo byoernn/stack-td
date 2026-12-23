@@ -205,7 +205,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     $('diagToggle').textContent = on ? t('Beenden') : t('Diagnose einschalten');
     $('diagToggle').classList.toggle('primary', !on);
     for (const id of ['diagSave', 'diagCopy']) $(id).hidden = !on;
-    $('diagShare').hidden = !on || !(window.StackSiegeApp || navigator.share);
+    $('diagShare').hidden = !on || !navigator.share;
     $('diagText').textContent = summary();
   }
   diag.on(diagRender);
@@ -226,11 +226,10 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('diagSave').onclick = $('diagBandSave').onclick = diagSaveFile;
   $('diagBandStop').onclick = diagStop;
   $('diagShare').onclick = async () => {
-    if (window.StackSiegeApp) { window.StackSiegeApp.share(diagName(), diagJson()); return; }
     try { await navigator.share({ title: 'Stack & Siege – Diagnose ' + diag.run, text: diagJson() }); } catch { /* abgebrochen */ }
   };
   $('diagCopy').onclick = async () => {
-    try { if (window.StackSiegeApp) window.StackSiegeApp.copy(diagJson()); else await navigator.clipboard.writeText(diagJson()); toast(t('Einträge kopiert')); }
+    try { await navigator.clipboard.writeText(diagJson()); toast(t('Einträge kopiert')); }
     catch { toast(t('Kopieren nicht möglich. Speichere die Datei.')); }
   };
   // ?diag=1 in der Adresse: einmal nachfragen
@@ -240,8 +239,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   // Im Hintergrund (Tab gewechselt, App pausiert): Ton anhalten
   const pauseAudio = hidden => { try { if (sound.ctx) hidden ? sound.ctx.suspend() : sound.ctx.resume(); } catch { /* egal */ } };
   document.addEventListener('visibilitychange', () => pauseAudio(document.hidden));
-  window.__stackSiegePause = () => pauseAudio(true);
-  // Zurück-Taste (Android-App, Browser-Verlauf): schließt Fenster der Reihe nach. false = nichts mehr offen
+  // Zurück-Schritt (auch für Tests): schließt Fenster der Reihe nach. false = nichts mehr offen
   window.__stackSiegeBack = () => {
     const open = id => !$(id).classList.contains('hidden');
     if (open('diag')) { $('diag').classList.add('hidden'); return true; }
@@ -577,25 +575,21 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   // ---------- Spielstand sichern und wiederherstellen (js/backup.js) ----------
   const saveName = () => `stack-siege-spielstand-${new Date().toISOString().slice(0, 10)}.json`;
   function renderSave() {
-    $('saveShare').hidden = !(window.StackSiegeApp || navigator.share);
-    // In der Android-App öffnet die WebView keine Dateiauswahl: dort nur der Code
-    $('loadFileBtn').hidden = !!window.StackSiegeApp;
+    $('saveShare').hidden = !navigator.share;
   }
   async function showCode() { const code = await Backup.toCode(); $('saveCode').value = code; $('saveCode').hidden = false; return code; }
   $('saveCopy').onclick = async () => {
     const code = await showCode();
-    try { if (window.StackSiegeApp) window.StackSiegeApp.copy(code); else await navigator.clipboard.writeText(code); toast(t('Code kopiert')); }
+    try { await navigator.clipboard.writeText(code); toast(t('Code kopiert')); }
     catch { $('saveCode').select(); toast(t('Code markiert – jetzt kopieren')); }
   };
   $('saveFile').onclick = () => {
     const text = JSON.stringify(Backup.collect(), null, 1);
-    if (window.StackSiegeApp) { window.StackSiegeApp.save(saveName(), text); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = saveName(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     toast(t('Datei gespeichert'));
   };
   $('saveShare').onclick = async () => {
     const code = await showCode();
-    if (window.StackSiegeApp) { window.StackSiegeApp.share(saveName(), code); return; }
     try { await navigator.share({ title: t('Stack & Siege – Spielstand'), text: code }); } catch { /* abgebrochen */ }
   };
   async function restore(text) {
@@ -799,7 +793,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
 
   // ---------- Als App installierbar und offline spielbar ----------
   // In der Android-App liegen alle Dateien schon lokal, dort braucht es keinen Service Worker
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window && location.hostname !== 'appassets.androidplatform.net') {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline-Modus nicht verfügbar', err)));
   }
   let installEvt = null;

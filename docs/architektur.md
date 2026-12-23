@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 23.12.2026 · Status: abgenommen · Version 1.4.1 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 23.12.2026 · Status: abgenommen · Version 1.4.2 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -8,13 +8,13 @@ Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, K
 
 ### Aufgabe
 
-Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Webseite auf einem eigenen Cloudflare Worker, als installierbare Progressive Web App (PWA) und als Android-App. Eine Person spielt allein gegen die KI oder gegen die Horde. Es gibt keine Anmeldung. Der Worker liefert die Dateien aus und leitet nur Diagnose-Einträge weiter.
+Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Webseite auf einem eigenen Cloudflare Worker, als installierbare Progressive Web App (PWA) und in der TrueGames-App. Eine Person spielt allein gegen die KI oder gegen die Horde. Es gibt keine Anmeldung. Der Worker liefert die Dateien aus und leitet nur Diagnose-Einträge weiter.
 
 ### Qualitätsziele
 
 | Priorität | Ziel | Bedeutung |
 | --- | --- | --- |
-| 1 | Läuft überall | Desktop und Handy, Hoch- und Querformat, Browser und Android-WebView |
+| 1 | Läuft überall | Desktop und Handy, Hoch- und Querformat, Browser und WebView der TrueGames-App |
 | 2 | Offline und datensparsam | Keine Fremd-Hosts, kein Tracking, keine Werbung, keine Käufe |
 | 3 | Flüssig auf schwachen Geräten | Grafikstufe „niedrig“, automatische Umstellung bei niedriger Bildrate |
 | 4 | Balanciert | Simulationen ohne Grafik prüfen jede Änderung an den Werten. |
@@ -24,8 +24,8 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 
 | Rolle | Erwartung |
 | --- | --- |
-| Inhaber | Entscheidet über Inhalte, Commits, Releases und Signierschlüssel |
-| Spielende | Spielen kostenlos ohne Installation oder als App, auch offline |
+| Inhaber | Entscheidet über Inhalte, Commits und Cloudflare |
+| Spielende | Spielen kostenlos im Browser, als PWA oder in der TrueGames-App, auch offline |
 | TrueGames-App | Kann die Webseite in einer WebView zeigen und `truegames.progress` lesen |
 
 ## 2. Randbedingungen
@@ -35,14 +35,13 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 - Reines HTML, CSS und JavaScript mit ES-Modulen. Kein Build-Schritt, kein npm-Paket zur Laufzeit.
 - Three.js r170 liegt im Repo unter `vendor/`. Schriften liegen als Dateien unter `fonts/`.
 - Das Spiel darf zur Laufzeit nichts von fremden Servern laden.
-- Hosting: Cloudflare Worker `stack-td` im Free-Plan, Adresse `https://stack-td.byoernn.workers.dev`. GitHub Pages ist seit 23.12.2026 abgeschaltet. Die Android-App lädt dieselben Dateien aus ihren App-Daten.
-- Android ab Version 7 (API 24). Ziel-API 35.
+- Hosting: Cloudflare Worker `stack-td` im Free-Plan, Adresse `https://stack-td.byoernn.workers.dev`. GitHub Pages ist seit 23.12.2026 abgeschaltet.
+- Eine eigene Android-App gibt es seit 23.12.2026 nicht mehr. Auf Android läuft das Spiel im Browser, als PWA oder in der TrueGames-App.
 
 ### Organisatorisch
 
 - Repo: `byoernn/stack-td`, öffentlich, Branch `main`.
-- Committen, pushen und Releases nur auf ausdrückliche Anweisung des Inhabers.
-- Die Android-App ist eigenständig. Sie setzt die TrueGames-App nicht voraus.
+- Committen und pushen nur auf ausdrückliche Anweisung des Inhabers.
 
 ### Konventionen
 
@@ -54,10 +53,6 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 
 ```
  Person ── Browser ────────────────► Worker stack-td (Dateien, POST /api/v1/diag) ──Service Binding──► truegames-diag
-   │
-   └──── Android-App (WebView) ────────┘ nur beim Bau: Dateien liegen in der App
-                │
-                └─► Android: Teilen, Downloads, Zwischenablage (nur Diagnose)
 
  TrueGames-App (WebView) ◄── window.TrueGames.postMessage ── Spiel (nur bei laufender Diagnose)
 ```
@@ -68,11 +63,10 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 | `truegames-diag` | Service Binding `DIAG`, Entrypoint `DiagService` | Worker leitet Diagnose-Einträge weiter |
 | Browser-Speicher | `localStorage` | Spielstand, Einstellungen |
 | TrueGames-App | `localStorage['truegames.progress']`, Format v1 | Spiel schreibt, App liest |
-| Android-System | JavaScript-Brücke `StackSiegeApp` | Spiel ruft auf |
 | TrueGames-App, Diagnose | `window.TrueGames.postMessage()` mit OTLP-LogRecords | Spiel sendet, nur wenn die App das Objekt bereitstellt |
 | GitHub Actions | Workflows unter `.github/workflows/` | baut und prüft |
 
-Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender Diagnose auf der Worker-Adresse. In der Android-App und lokal verlassen die Einträge das Gerät nur, wenn die Person die Datei selbst speichert oder teilt. In der TrueGames-App gehen sie an das Protokoll der App.
+Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender Diagnose auf der Worker-Adresse. Lokal verlassen die Einträge das Gerät nur, wenn die Person die Datei selbst speichert oder teilt. In der TrueGames-App gehen sie an das Protokoll der App.
 
 ## 4. Lösungsstrategie
 
@@ -80,7 +74,6 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 - Die Grafik in `js/scene.js` liest `G` und die Effekt-Liste `G.fx`. Sie ändert den Spielzustand nicht.
 - Alle Modelle, Texturen, Kartenbilder, Musik und Effekte entstehen beim Start im Code. Als Bilddateien enthält das Repo nur Icons, Katalogbilder und Screenshots der Doku.
 - Ein Service Worker hält die Dateien für den Offline-Betrieb vor.
-- Die Android-App ist eine dünne WebView-Hülle ohne Berechtigungen.
 
 ## 5. Bausteinsicht
 
@@ -100,7 +93,6 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Ton | `js/audio.js` | Musik und Effekte mit Web Audio |
 | Sprachen | `js/i18n.js`, `js/lang/en.js` | Funktion `t()`, englische Übersetzung |
 | PWA | `sw.js`, `manifest.webmanifest`, `icons/` | Offline-Betrieb, Installation |
-| Android-App | `android/` | WebView-Hülle, Brücke `StackSiegeApp` |
 | Worker | `cloudflare/index-route.js`, `wrangler.toml`, `.assetsignore` | Cloudflare liefert die Dateien direkt aus dem Repo aus. Der Worker leitet `POST /api/v1/diag` mit `handleDiag()` aus dem Kern an `truegames-diag` weiter und liefert für `/` die Datei `index.html`. |
 | Abhängigkeit des Workers | `package.json` | `truegames-core` 0.7.3. Wrangler bündelt daraus nur `handleDiag()`. Das Spiel selbst nutzt die Kopie unter `vendor/`. |
 | Worker-Tests | `tests/worker.test.js` | Prüft die Weiterleitung mit nachgebauten Bindings, `npm test` |
@@ -109,21 +101,9 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Kern-Auszug | `vendor/truegames-core/` | `createDiag()` und `redact()` aus `truegames-core` 0.6.0, unverändert kopiert |
 | Drittcode | `vendor/`, `fonts/` | Three.js r170 (MIT-Lizenz), Schriften (SIL Open Font License) |
 
-### Schnittstelle `StackSiegeApp` (nur Android-App)
+### Funktion für Tests
 
-| Methode | Wirkung |
-| --- | --- |
-| `info()` | JSON mit App-Version, Versionscode, Android-Version und Gerät |
-| `share(name, text)` | Öffnet das Teilen-Menü von Android. |
-| `save(name, text)` | Speichert eine Textdatei unter „Downloads“. Ab Android 10 über MediaStore, darunter über Teilen. |
-| `copy(text)` | Kopiert Text in die Zwischenablage. |
-
-Die App ruft diese Funktionen im Spiel auf:
-
-| Funktion | Anlass |
-| --- | --- |
-| `window.__stackSiegeBack()` | Zurück-Taste. Wenn das Ergebnis `false` ist, beendet sich die App. |
-| `window.__stackSiegePause()` | Die App geht in den Hintergrund. Das Spiel hält den Ton an. |
+`window.__stackSiegeBack()` schließt offene Fenster der Reihe nach. Das Ergebnis `false` heißt: Es ist nichts mehr offen. Die Browser-Tests nutzen die Funktion.
 
 ## 6. Laufzeitsicht
 
@@ -153,12 +133,7 @@ Die App ruft diese Funktionen im Spiel auf:
 | Ziel | Weg | Auslöser |
 | --- | --- | --- |
 | Worker `stack-td` | Cloudflare Workers Builds: Abhängigkeiten installieren, dann `npx wrangler deploy`. Static Assets aus dem Repo, ohne `.assetsignore`-Einträge. | Push auf `main` (verbunden seit 23.12.2026) |
-| Android-App | Workflow `android.yml` baut Debug-APK, Release-APK und AAB. | Push auf `main` mit Änderungen an Spiel- oder App-Dateien, Tag `v*`, Hand |
-| Release `android-latest` | `android.yml` ersetzt die Dateien im Release. | jeder Bau auf `main` |
-| Emulator-Test | Workflow `android-emulator.yml` legt Ergebnisse im Branch `emulator-results` ab. | Push auf `main`, Hand |
-
-Feste Download-Adresse der Debug-APK:
-`https://github.com/byoernn/stack-td/releases/download/android-latest/stack-siege-debug.apk`
+| TrueGames-App | Katalog-Eintrag `promo/catalog.json` mit der Worker-Adresse | Pflege im Katalog `truegames-catalog` |
 
 ### Worker einrichten
 
@@ -173,24 +148,6 @@ Achtung: Cloudflare ändern nur der Inhaber oder eine Session mit seiner ausdrü
 5. Kann: Lege im Worker das Secret `TG_SALT` an, ein Zufallswert ab 32 Zeichen. Es salzt den Hash der IP-Adresse für die Ratenbegrenzung.
 
 Zum Prüfen sende `POST /api/v1/diag` mit `content-type: application/json`. Ohne Binding antwortet der Worker mit `404 diag_disabled`.
-
-### Android-App
-
-- Paket: `io.github.byoernn.stacksiege`.
-- Die Aufgabe `copyWeb` kopiert die Spieldateien vor dem Bau nach `android/app/src/main/assets/www`.
-- Die WebView lädt `https://appassets.androidplatform.net/assets/www/index.html` über den WebViewAssetLoader.
-- Die App braucht keine Berechtigung, auch kein Internet.
-- Debugging der WebView ist nur in der Debug-APK aktiv.
-
-### Release signieren
-
-Ohne Schlüssel ist das Release unsigniert. So hinterlegst du einen Schlüssel:
-
-1. Erzeuge den Schlüssel: `keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias stacksiege`.
-2. Wandle ihn um: `base64 -w0 release.jks`.
-3. Lege diese Repository-Secrets an: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
-
-Achtung: Wenn der Schlüssel verloren geht, kann niemand die App im Play Store aktualisieren. Bewahre `release.jks` sicher außerhalb des Repos auf.
 
 ## 8. Querschnittliche Konzepte
 
@@ -215,7 +172,6 @@ Alle Daten liegen im `localStorage` des Geräts:
 - Die Prüfsumme (FNV-1a, 32 Bit) erkennt Tippfehler und abgeschnittene Codes. Zeilenumbrüche im Code sind erlaubt.
 - Datei: JSON mit `app = "stack-td"`, `v = 1`, Zeitpunkt und den Einträgen.
 - Vor dem Laden zeigt das Spiel Gold, Karten, Story und Erfolge der Sicherung und fragt nach. Danach lädt die Seite neu.
-- In der Android-App gibt es nur den Code zum Laden, weil die WebView keine Dateiauswahl öffnet. Speichern geht dort nach „Downloads“.
 
 ### Sprachen
 
@@ -248,13 +204,12 @@ Export:
 | Umgebung | Weg |
 | --- | --- |
 | Browser | Download der Datei `truegames-diag-stack-td-<Lauf-ID>.json` |
-| Android-App von Stack & Siege | `StackSiegeApp.save()` legt die Datei unter „Downloads“ ab. „Teilen“ nutzt `StackSiegeApp.share()`. |
 | TrueGames-App | `createDiag()` übergibt die Einträge an `window.TrueGames`. |
 
 Versand:
 
 - Wenn die Seite auf `*.workers.dev` läuft, sendet `createDiag()` alle 10 s an `/api/v1/diag`. Der Worker setzt `service.name` auf `stack-td` und leitet an `truegames-diag` weiter.
-- In der Android-App und lokal sendet das Spiel nichts. Es gibt dort nur den Export.
+- Lokal sendet das Spiel nichts. Es gibt dort nur den Export.
 - Der Datenschutztext in der Diagnose passt sich an: Auf der Worker-Adresse nennt er den Versand und die Frist von höchstens 7 Tagen bei Cloudflare.
 
 ### Datenschutz
@@ -270,13 +225,14 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | E3 | 12.2026 | Spielzustand als reines JSON, Logik ohne Grafik | Simulationen in Node.js, einfache Tests | Logik in Szene-Objekten |
 | E4 | 12.2026 | Deutscher Text als Übersetzungsschlüssel in `t()` | Code bleibt lesbar. Ein Skript findet fehlende Einträge. | Sprachkataloge `de.json`, `en.json` |
 | E5 | 12.2026 | Deck bleibt bei 30 Karten, keine Reserve | Simulation: Decks mit 45, 60 und 90 Karten waren in allen Phasen schwächer. | größere Decks, Reserve-Stapel |
-| E6 | 12.2026 | Android als WebView-Hülle mit WebViewAssetLoader | Ein Code für Web und App, keine Berechtigungen | Capacitor, Cordova, TWA |
-| E7 | 21.12.2026 | Rollendes Release `android-latest` statt Tag-Releases | Feste Download-Adresse für Tests | nur Tags |
+| E6 | 12.2026 | Android als WebView-Hülle mit WebViewAssetLoader (abgelöst durch E13) | Ein Code für Web und App, keine Berechtigungen | Capacitor, Cordova, TWA |
+| E7 | 21.12.2026 | Rollendes Release `android-latest` statt Tag-Releases (abgelöst durch E13) | Feste Download-Adresse für Tests | nur Tags |
 | E8 | 21.12.2026 | 8-Bit-Nachbearbeitung, wenn Halbfloat-Puffer fehlen | Im Emulator blieb das 3D-Feld schwarz. | Nachbearbeitung abschalten |
 | E9 | 22.12.2026 | Diagnose nach TrueGames-Standard | Gemeinsames Format für alle Spiele | Eigener Diagnosebericht |
 | E11 | 22.12.2026 | Eigener Worker `stack-td` auf workers.dev. GitHub Pages abgeschaltet am 23.12.2026. | Der TrueGames-Katalog verlangt eine eigene Origin je Spiel. Unter `byoernn.github.io` teilen sich alle Spiele den Speicher. Der Worker leitet die Diagnose weiter. | Nur GitHub Pages |
 | E12 | 22.12.2026 | Static Assets direkt aus dem Repo, `html_handling = "none"` | Kein Build-Schritt. `index.html` ohne Weiterleitung, damit der Service Worker offline startet. | Build nach `dist/` |
 | E10 | 22.12.2026 | Kern-Module als Kopie unter `vendor/truegames-core/` | Kein Build-Schritt, keine Fremd-Hosts | npm-Paket, Laden von GitHub |
+| E13 | 23.12.2026 | Keine eigene Android-App. Ordner `android/`, Workflows und Release `android-latest` entfernt. | Die Web-App läuft als PWA und in der TrueGames-App. Eine zweite App doppelt Bau, Signierung und Tests. | Eigene App neben TrueGames |
 
 ## 10. Qualitätsanforderungen
 
@@ -285,8 +241,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | Eine Wertänderung macht keine Feldzug-Stufe unspielbar. | `node scripts/tiers.mjs` misst die Siegquote je Feldzug-Stufe. `node scripts/progress.mjs` simuliert den Fortschritt über Hunderte Partien. `node scripts/daily.mjs` misst die Tagesherausforderung. |
 | Jede sichtbare Zeichenkette hat eine Übersetzung. | `node scripts/i18n-keys.mjs en` meldet fehlende und unbenutzte Einträge. |
 | Der Worker leitet Diagnose-Einträge mit der Spiel-ID `stack-td` weiter und lehnt alles andere ab. | `npm test` |
-| Die Diagnose ist anfangs aus und erzeugt gültige OTLP-Dateien. | Emulator-Test: Schritt „Diagnose“, Dateien `diagnose.json` und `diagnose.txt` |
-| Die App startet auf Android 14 und übersteht Drehen, Zurück-Taste und Neustart. | `android-emulator.yml` mit Pixel-7-Emulator, Ergebnisse im Branch `emulator-results` |
+| Die Diagnose ist anfangs aus und erzeugt gültige OTLP-Dateien. | Browser-Test mit Playwright: Ein- und Ausschalten, Export, Versand auf der Worker-Adresse |
 | Das Spiel läuft lokal ohne Server-Werkzeuge. | `python3 -m http.server 8000`, dann `http://localhost:8000` öffnen |
 
 Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein Mensch.
@@ -304,17 +259,14 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | --- | --- | --- |
 | Schwache oder ungewöhnliche GPUs | 3D-Feld schwarz oder langsam | 8-Bit-Rückfall, automatische Grafikstufe, Diagnose. Auf echten Geräten noch nicht bestätigt. |
 | `localStorage` wird gelöscht | Spielstand weg | Kriegskammer → „Spielstand“: als Code oder Datei sichern |
-| Release-APK ist unsigniert | Kein Play-Store-Upload möglich | Secrets für den Schlüssel anlegen, siehe Kapitel 7 |
 | `truegames-diag` kennt `stack-td` nicht mehr | Sammeldienst lehnt die Einträge ab. | `stack-td` muss in `SERVICES` von `truegames-diag` stehen (Stand 23.12.2026: eingetragen). |
 | Wrangler lädt Static Assets aus einer Cloud-Session nicht hoch | Ausrollen von Hand scheitert mit 401. | Ausrollen nur über Workers Builds. Der Proxy ersetzt den Upload-Schlüssel durch den API-Schlüssel. |
-| Emulator mit Software-Grafik ist sehr langsam (2 Bilder pro Sekunde) | Emulator-Test bricht im Duell ab. | Test auf echten Geräten mit Diagnose |
+| Browser-Tests mit Software-Grafik sind sehr langsam (2 bis 3 Bilder pro Sekunde) | Partien laufen im Test nicht bis zum Ende. | Test auf echten Geräten mit Diagnose |
 
 ## 12. Glossar
 
 | Begriff | Bedeutung |
 | --- | --- |
-| AAB | Android App Bundle. Format für den Google Play Store. |
-| APK | Android-Paket zum direkten Installieren |
 | Auslösen | Der Stack startet als Welle. Beendet den Zug. |
 | Belagerungsmüdigkeit | Ab Runde 25 verlieren beide Burgen in jedem Zug Leben. |
 | Booster | Pack „Kriegsbeute“ mit 5 Karten für 100 Gold |
@@ -355,7 +307,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Tagesherausforderung | Spielmodus: Ein Duell pro Tag, für alle gleich |
 | Turmstufe | Ausbau eines Turms von 1 bis 5 durch Stapeln gleicher Türme |
 | Voll geladen | Zustand des Stacks, wenn ein Zug mit 7 Karten im Stack endet |
-| WebView | Android-Baustein, der Webseiten in einer App zeigt |
+| WebView | Baustein, der Webseiten in einer App zeigt, zum Beispiel in der TrueGames-App |
 | Welle | Monster, die zur gegnerischen Burg laufen |
 | Worker | Programm in Cloudflare Workers. Hier: `stack-td`, liefert das Spiel aus und leitet die Diagnose weiter. |
 | Workers Builds | Dienst von Cloudflare, der einen Worker bei jedem Push aus dem Repo baut und ausrollt |

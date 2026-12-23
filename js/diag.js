@@ -1,24 +1,19 @@
 // Diagnose nach dem TrueGames-Standard (truegames-core, docs/diagnose.md).
 // Standardmäßig aus. Nur die Person schaltet sie ein: Regeln → Diagnose, oder ?diag=1 in der Adresse.
-// Einträge im Format OTLP-JSON. In der Android-App und lokal gibt es keinen Versand an einen Server,
+// Einträge im Format OTLP-JSON. Lokal gibt es keinen Versand an einen Server,
 // nur den Datei-Export und, in der TrueGames-App, die Übergabe an window.TrueGames.
 // Ausnahme: auf der Worker-Adresse sendet das Modul alle 10 s an /api/v1/diag (siehe ONLINE).
 // Nie an diag.log() übergeben: Namen, Freitext, Spielstände.
 import { createDiag } from '../vendor/truegames-core/client/diag.js';
 
-export const VERSION = '1.4.1';
+export const VERSION = '1.4.2';
 export const SERVICE = 'stack-td';
 window.STACKSIEGE_VERSION = VERSION;
 
 // Auf der Worker-Adresse (*.workers.dev) gibt es /api/v1/diag: Der Worker leitet an truegames-diag weiter.
-// Die Android-App und lokale Server haben keinen Worker: nur Datei-Export und TrueGames-App.
+// Lokale Server haben keinen Worker: nur Datei-Export und TrueGames-App.
 export const ONLINE = /\.workers\.dev$/.test(location.hostname);
 export const diag = createDiag({ service: SERVICE, version: VERSION, endpoint: ONLINE ? '/api/v1/diag' : null });
-
-/** Daten der Android-App von Stack & Siege, falls vorhanden. */
-export function appInfo() {
-  try { return window.StackSiegeApp ? JSON.parse(window.StackSiegeApp.info()) : null; } catch { return null; }
-}
 
 /** Grafikchip und größte Textur, ohne Daten der Person. */
 export function glInfo() {
@@ -32,8 +27,7 @@ export function glInfo() {
 
 // Beim Einschalten einmal Gerät und Grafik festhalten
 function startInfo() {
-  const app = appInfo();
-  diag.log('INFO', 'app.info', app ? `App ${app.version} (${app.code}), Android ${app.android}, ${app.device}` : 'Browser');
+  diag.log('INFO', 'app.info', window.TrueGames ? 'TrueGames-App' : 'Browser');
   diag.log('INFO', 'device.info', `Bildschirm ${innerWidth}×${innerHeight} @${devicePixelRatio}x, Kerne ${navigator.hardwareConcurrency || '?'}, Speicher ${navigator.deviceMemory || '?'} GB`);
   diag.log('INFO', 'gfx.info', glInfo());
 }
@@ -64,22 +58,17 @@ export function startDiag() {
   return diag.run;
 }
 
-/** Datei speichern: TrueGames-App, eigene Android-App oder Download im Browser. */
+/** Datei speichern: über die TrueGames-App oder als Download im Browser. */
 export function exportDiag() {
   if (!diag.active) return null;
   if (window.TrueGames?.apiVersion >= 1) return diag.exportFile();
-  if (window.StackSiegeApp) {
-    window.StackSiegeApp.save(`truegames-diag-${SERVICE}-${diag.run}.json`, JSON.stringify(diag.exportRequest(), null, 1));
-    return 'android';
-  }
   return diag.exportFile();
 }
 
 /** Lesbare Zusammenfassung des laufenden Laufs für die Anzeige. */
 export function summary() {
-  const app = appInfo();
   const lines = [
-    `Stack & Siege ${VERSION}${app ? ` · App ${app.version}, Android ${app.android}, ${app.device}` : ' · Browser'}`,
+    `Stack & Siege ${VERSION} · ${window.TrueGames ? 'TrueGames-App' : 'Browser'}`,
     `Grafik: ${glInfo()}`,
   ];
   const req = diag.exportRequest();

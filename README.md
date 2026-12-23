@@ -1,6 +1,6 @@
 # Stack & Siege
 
-Stand: 23.12.2026 · Status: spielbar, Version 1.4.1
+Stand: 23.12.2026 · Status: spielbar, Version 1.4.2
 
 **[▶ Jetzt im Browser spielen](https://stack-td.byoernn.workers.dev)**: kostenlos, ohne Installation, auf Desktop und Handy.
 
@@ -20,14 +20,14 @@ Stack & Siege verbindet Tower Defense mit einem Kartenspiel. Du baust Türme auf
 | --- | --- |
 | Browser | https://stack-td.byoernn.workers.dev öffnen |
 | Als App (PWA) | Im Browser „App installieren“ oder „Zum Home-Bildschirm“ wählen |
-| Android-App | [Debug-APK herunterladen](https://github.com/byoernn/stack-td/releases/download/android-latest/stack-siege-debug.apk) und installieren. Android fragt einmal, ob du Apps aus dieser Quelle erlaubst. |
+| TrueGames-App | Stack & Siege im Katalog der TrueGames-App wählen |
 
 Wenn etwas nicht funktioniert, nutze die Diagnose:
 
 1. Tippe auf **?** und dann auf **Diagnose**.
 2. Tippe auf **Diagnose einschalten**. Oben erscheint ein Band mit der Lauf-ID.
 3. Spiele, bis der Fehler auftritt.
-4. Tippe im Band auf **Datei speichern**. In der Android-App liegt die Datei dann unter „Downloads“.
+4. Tippe im Band auf **Datei speichern**.
 5. Schicke die Datei weiter und tippe auf **Beenden**.
 
 Die Diagnose ist anfangs aus. Nur auf der Worker-Adresse sendet das Spiel die Einträge bei laufender Diagnose an den Diagnosedienst von TrueGames.
@@ -56,7 +56,7 @@ ES-Module brauchen einen Webserver. Ein Doppelklick auf `index.html` funktionier
 | Datei | Inhalt |
 | --- | --- |
 | [docs/README.md](docs/README.md) | Übersicht und offene Punkte |
-| [docs/architektur.md](docs/architektur.md) | Technik nach arc42, Build, Android-App, Glossar |
+| [docs/architektur.md](docs/architektur.md) | Technik nach arc42, Worker, Diagnose, Glossar |
 | [docs/spiel.md](docs/spiel.md) | Regeln, Karten, KI, Bildschirme, Bedienung |
 | [docs/schreibregeln.md](docs/schreibregeln.md) | Schreibregeln der Doku |
 
