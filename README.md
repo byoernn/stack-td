@@ -2,9 +2,9 @@
 
 Stand: 22.12.2026 · Status: spielbar, Version 1.3.0
 
-**[▶ Jetzt im Browser spielen](https://byoernn.github.io/stack-td/)**: kostenlos, ohne Installation, auf Desktop und Handy.
+**[▶ Jetzt im Browser spielen](https://stack-td.byoernn.workers.dev)**: kostenlos, ohne Installation, auf Desktop und Handy.
 
-[![Stack & Siege – Spielszene](docs/screenshot.jpg)](https://byoernn.github.io/stack-td/)
+[![Stack & Siege – Spielszene](docs/screenshot.jpg)](https://stack-td.byoernn.workers.dev)
 
 Stack & Siege verbindet Tower Defense mit einem Kartenspiel. Du baust Türme auf Runensockeln und lädst deinen Stack mit Monstern und Zaubern. Dann schickst du die Welle gegen die feindliche Burg. In der Endlosen Belagerung hältst du so viele Wellen wie möglich.
 
@@ -18,7 +18,7 @@ Stack & Siege verbindet Tower Defense mit einem Kartenspiel. Du baust Türme auf
 
 | Weg | So geht es |
 | --- | --- |
-| Browser | https://stack-td.byoernn.workers.dev öffnen, sobald der Worker eingerichtet ist. Sonst https://byoernn.github.io/stack-td/ |
+| Browser | https://stack-td.byoernn.workers.dev öffnen. Weiterhin erreichbar: https://byoernn.github.io/stack-td/ |
 | Als App (PWA) | Im Browser „App installieren“ oder „Zum Home-Bildschirm“ wählen |
 | Android-App | [Debug-APK herunterladen](https://github.com/byoernn/stack-td/releases/download/android-latest/stack-siege-debug.apk) und installieren. Android fragt einmal, ob du Apps aus dieser Quelle erlaubst. |
 

@@ -152,7 +152,7 @@ Die App ruft diese Funktionen im Spiel auf:
 
 | Ziel | Weg | Auslöser |
 | --- | --- | --- |
-| Worker `stack-td` | Cloudflare Workers Builds: Abhängigkeiten installieren, dann `npx wrangler deploy`. Static Assets aus dem Repo, ohne `.assetsignore`-Einträge. | Push auf `main`, sobald das Repo in Cloudflare verbunden ist |
+| Worker `stack-td` | Cloudflare Workers Builds: Abhängigkeiten installieren, dann `npx wrangler deploy`. Static Assets aus dem Repo, ohne `.assetsignore`-Einträge. | Push auf `main` (verbunden seit 23.12.2026) |
 | GitHub Pages | Workflow `pages.yml` lädt das ganze Repo hoch. | Push auf `main` |
 | Android-App | Workflow `android.yml` baut Debug-APK, Release-APK und AAB. | Push auf `main` mit Änderungen an Spiel- oder App-Dateien, Tag `v*`, Hand |
 | Release `android-latest` | `android.yml` ersetzt die Dateien im Release. | jeder Bau auf `main` |
@@ -163,7 +163,9 @@ Feste Download-Adresse der Debug-APK:
 
 ### Worker einrichten
 
-Achtung: Nur der Inhaber ändert Cloudflare. Wenn das Repo schon verbunden ist, entfallen die Schritte 1 bis 4. Wenn `truegames-diag` die Spiel-ID `stack-td` nicht in `SERVICES` hat, lehnt der Sammeldienst alle Einträge ab. Das Spiel läuft trotzdem.
+Stand 23.12.2026: Der Worker läuft und ist mit dem Repo verbunden. Die Schritte gelten für eine neue Einrichtung.
+
+Achtung: Cloudflare ändern nur der Inhaber oder eine Session mit seiner ausdrücklichen Freigabe. Wenn `truegames-diag` die Spiel-ID `stack-td` nicht in `SERVICES` hat, lehnt der Sammeldienst alle Einträge ab. Das Spiel läuft trotzdem.
 
 1. Öffne das Cloudflare-Dashboard → Workers & Pages → Create → Import a repository.
 2. Wähle `byoernn/stack-td`. Projektname: `stack-td`.
@@ -296,7 +298,8 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | `localStorage` wird gelöscht | Spielstand weg | Vorschlag: Export und Import des Spielstands |
 | Release-APK ist unsigniert | Kein Play-Store-Upload möglich | Secrets für den Schlüssel anlegen, siehe Kapitel 7 |
 | Zwei Pages-Deploys pro Push | Ein Deploy kann fehlschlagen. | In den Pages-Einstellungen „GitHub Actions“ als Quelle wählen. |
-| `truegames-diag` kennt `stack-td` nicht | Sammeldienst lehnt die Einträge ab. | Spiel-ID in `SERVICES` von `truegames-diag` eintragen, siehe Kapitel 7 |
+| `truegames-diag` kennt `stack-td` nicht mehr | Sammeldienst lehnt die Einträge ab. | `stack-td` muss in `SERVICES` von `truegames-diag` stehen (Stand 23.12.2026: eingetragen). |
+| Wrangler lädt Static Assets aus einer Cloud-Session nicht hoch | Ausrollen von Hand scheitert mit 401. | Ausrollen nur über Workers Builds. Der Proxy ersetzt den Upload-Schlüssel durch den API-Schlüssel. |
 | Emulator mit Software-Grafik ist sehr langsam (2 Bilder pro Sekunde) | Emulator-Test bricht im Duell ab. | Test auf echten Geräten mit Diagnose |
 
 ## 12. Glossar

@@ -21,5 +21,5 @@ Stand: 22.12.2026 · Status: abgenommen
 | O3 | In den Pages-Einstellungen „GitHub Actions“ als Quelle wählen. Sonst laufen 2 Deploys pro Push. | wartet auf Inhaber |
 | O4 | Vorschlag: Export und Import des Spielstands, damit ein gelöschter Browser-Speicher keinen Fortschritt kostet | offen |
 | O5 | Vorschlag: Sichtbare Texte in Sprachkataloge verschieben, wie es die TrueGames-Schreibregeln verlangen. Heute ist der deutsche Text der Schlüssel (Entscheidung E4). | offen, Inhaber entscheidet |
-| O6 | Worker `stack-td` in Cloudflare anlegen, siehe [architektur.md](architektur.md), Kapitel 7 | wartet auf Inhaber |
-| O7 | `stack-td` in `SERVICES` von `truegames-diag` eintragen und den Sammeldienst neu ausrollen | Anfrage an die Session des Kerns |
+| O6 | Vorschlag: eigenes Build-Token für Workers Builds von `stack-td`. Heute nutzt der Bau das Token „kaesekaestchen build token“. | offen, Inhaber entscheidet |
+| O7 | Vorschlag: GitHub Pages auf `https://stack-td.byoernn.workers.dev` umleiten | offen, Inhaber entscheidet |

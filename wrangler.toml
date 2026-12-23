@@ -4,6 +4,8 @@ name = "stack-td"
 main = "cloudflare/index-route.js"
 compatibility_date = "2025-12-01"
 workers_dev = true
+# Keine öffentlichen Vorschau-Adressen für einzelne Versionen
+preview_urls = false
 
 [assets]
 directory = "."
