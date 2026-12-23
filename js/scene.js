@@ -15,6 +15,14 @@ import { M, TEAM, initMaterials, mesh, towerModel, eliteHalo, unitModel, animate
 
 const S = 2.2; // Welt-Einheiten pro Rasterfeld
 const FOG = 0x1d1a22;
+// Wetter je Feld: Farbe, Größe, Fallgeschwindigkeit (negativ = steigt), seitliches Treiben, Nebeldichte
+const WEATHER = {
+  kristall: { color: [1.6, 2.8, 5], size: 0.45, vy: -0.25, sway: 0.25, fog: 0.03 },   // Kristallfunken
+  zwilling: { color: [1.2, 1.4, 1.9], size: 0.32, vy: 7, sway: 0.05, fog: 0.036 },  // Regen
+  oedland:  { color: [0.75, 0.62, 0.5], size: 0.4, vy: 0.5, sway: 0.6, fog: 0.034 },  // Asche
+  flanke:   { color: [3, 1.3, 0.4], size: 0.3, vy: -0.45, sway: 0.15, fog: 0.03 },   // Glut
+  dreizack: { color: [2, 2.1, 2.4], size: 0.6, vy: 0.9, sway: 0.35, fog: 0.033 },   // Schnee
+};
 
 const VignetteShader = {
   uniforms: { tDiffuse: { value: null }, time: { value: 0 } },
@@ -134,7 +142,7 @@ export class Scene3D {
     const d = Math.min(dist, 40);
     const dir = this.camera.position.clone().sub(this.controls.target).normalize();
     this.camera.position.copy(this.controls.target).addScaledVector(dir, d);
-    this.scene.fog.density = 0.03 * 21 / (d + 4);
+    this.scene.fog.density = (this.fogBase || 0.03) * 21 / (d + 4);
     const shift = Math.round(h * (w < 820 ? 0.1 : 0.12));
     this.camera.setViewOffset(w, h, 0, shift, w, h);
     this.camera.updateProjectionMatrix();
@@ -148,7 +156,7 @@ export class Scene3D {
     this.renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.5));
     const size = low ? 1024 : 2048;
     if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
-    this.emberPts.geometry.setDrawRange(0, low ? 90 : 260);
+    this.emberPts.geometry.setDrawRange(0, low ? 180 : 420);
     this.resize();
   }
 
@@ -178,10 +186,10 @@ export class Scene3D {
   }
 
   embers() {
-    const n = 260, pos = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 30; pos[i * 3 + 1] = Math.random() * 8; pos[i * 3 + 2] = (Math.random() - 0.5) * 30; }
+    const n = 420, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 22; pos[i * 3 + 1] = Math.random() * 8; pos[i * 3 + 2] = (Math.random() - 0.5) * 22; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const m = new THREE.PointsMaterial({ color: new THREE.Color(3, 1.3, 0.4), size: 0.09, map: this.soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const m = new THREE.PointsMaterial({ color: new THREE.Color(3, 1.3, 0.4), size: 0.09, map: this.soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
     this.emberPts = new THREE.Points(g, m); this.scene.add(this.emberPts);
   }
 
@@ -193,6 +201,9 @@ export class Scene3D {
     this.slotMeshes = new Map();
     const map = MAPS[G.mapId];
     const rnd = T.rng(7 + G.mapId.length * 13);
+    this.weather = WEATHER[G.mapId] || WEATHER.flanke;
+    this.emberPts.material.color.setRGB(...this.weather.color); this.emberPts.material.size = this.weather.size;
+    this.fogBase = this.weather.fog;
     // Steinplateau
     const sh = new THREE.Shape(), RX = 7.4, RZ = 8.4;
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const x = Math.sin(a) * RX, z = Math.cos(a) * RZ; i ? sh.lineTo(x, z) : sh.moveTo(x, z); }
@@ -390,9 +401,34 @@ export class Scene3D {
         else { this.sparks(0, 1.2, cz, new THREE.Color(4, 1, 0.4), 20, 4, 0.7, 0.15); this.puff(0, 1, cz, 0x2a2420, 8, 1, 1.6, 0.7); }
       }
       if (e.t === 'release') this.shockwave(0, castleZ(e.pid), e.full ? new THREE.Color(3, 2, 0.6) : new THREE.Color(1.6, 1.6, 1.8), e.full ? 5 : 3, 1);
+      if (e.t === 'spell') this.spellFx(G, e, castleZ);
       if (e.t === 'royal') { const cz = castleZ(e.pid); this.shockwave(0, cz, new THREE.Color(4, 2.8, 0.8), 9, 1.6); this.sparks(0, 2, cz, new THREE.Color(4, 3, 1), 60, 7, 1.4, 0.18); }
       if (e.t === 'charged') { const cz = castleZ(e.pid); this.shockwave(0, cz, new THREE.Color(3, 2, 0.6), 3.5, 1.4); this.sparks(0, 1.5, cz, new THREE.Color(4, 2.6, 0.8), 30, 3, 1.2); }
     }
+  }
+
+  // Sichtbare Wirkung eines Zaubers beim Auslösen
+  spellFx(G, e, castleZ) {
+    const C = { frost: [0.9, 2.4, 4], fog: [1.6, 1.7, 1.9], curse: [2.6, 0.5, 3.8], rage: [4, 0.8, 0.4], shield: [1, 2, 4.4], haste: [4, 3.2, 0.6], fireball: [4.5, 1.6, 0.3], lightning: [1.6, 2.6, 5] }[e.id];
+    if (!C) return;
+    const col = new THREE.Color(...C);
+    const foe = e.defend ? null : (e.pid === 'p' ? 'e' : 'p');
+    const own = castleZ(e.pid);
+    // Zauber gegen Türme: Wirkung an jedem gegnerischen Turm
+    if (foe && ['frost', 'fog', 'curse'].includes(e.id)) {
+      for (const s of G.slots) {
+        if (s.side !== foe || !s.tower) continue;
+        const x = s.x * S, z = s.z * S;
+        if (e.id === 'fog') this.puff(x, 0.9, z, 0x9aa4b4, 8, 1.1, 2.2, 0.35);
+        else { this.sparks(x, 1.2, z, col, 14, 2.2, 0.9, 0.12); this.shockwave(x, z, col, 1.1, 0.8); }
+        if (e.id === 'frost') this.puff(x, 0.6, z, 0xbfe4ff, 4, 0.7, 1.4, 0.3);
+      }
+      return;
+    }
+    // Stärkungen der eigenen Welle und Verteidigungszauber: Wirkung an der eigenen Burg
+    this.shockwave(0, own, col, e.id === 'shield' ? 3.2 : 2.4, 0.9);
+    this.sparks(0, 1.2, own, col, e.id === 'rage' ? 36 : 22, e.id === 'haste' ? 5 : 3, 0.9, 0.14);
+    if (e.id === 'fog' || e.id === 'frost') this.puff(0, 1, castleZ(e.pid === 'p' ? 'e' : 'p'), e.id === 'fog' ? 0x9aa4b4 : 0xbfe4ff, 10, 1.4, 2.4, 0.35);
   }
 
   clothWave(f, t) {
@@ -493,10 +529,11 @@ export class Scene3D {
     });
     // Glut steigt auf
     const ep = this.emberPts.geometry.attributes.position;
+    const WX = this.weather || WEATHER.flanke;
     for (let i = 0; i < ep.count; i++) {
-      let y = ep.getY(i) + dt * (0.3 + (i % 7) * 0.06);
-      if (y > 8) y = 0;
-      ep.setY(i, y); ep.setX(i, ep.getX(i) + Math.sin(t * 0.7 + i) * dt * 0.15);
+      let y = ep.getY(i) - dt * WX.vy * (0.7 + (i % 7) * 0.1);
+      if (y > 8) y = 0; else if (y < 0) y = 8;
+      ep.setY(i, y); ep.setX(i, ep.getX(i) + Math.sin(t * 0.7 + i) * dt * WX.sway);
     }
     ep.needsUpdate = true;
 

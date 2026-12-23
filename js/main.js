@@ -256,6 +256,19 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('rulesClose').onclick = () => $('rules').classList.add('hidden');
   $('logBtn').onclick = () => $('log').classList.toggle('on');
 
+  // Banner beim Spezialangriff eines Königs
+  let royalT = 0;
+  function royalBanner(e) {
+    const k = KINGS[e.king]; if (!k) return;
+    const b = $('royalBanner');
+    b.querySelector('.rb-port').innerHTML = img('k_' + e.king);
+    b.querySelector('.rb-name').textContent = k.special + '!';
+    b.querySelector('.rb-special').textContent = k.name;
+    b.classList.toggle('e', e.pid === 'e');
+    b.hidden = true; void b.offsetWidth; b.hidden = false;
+    clearTimeout(royalT); royalT = setTimeout(() => { b.hidden = true; }, 2300);
+  }
+
   function start(g) {
     G = g; sel = null; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
     diag.log('INFO', 'game.start', `${G.mode} ${G.mapId}${G.mode === 'duel' ? ' ' + G.diff : ''}${G.story !== null ? ' Kapitel ' + (G.story + 1) : ''}${G.daily ? ' Tagesherausforderung' : ''}`);
@@ -405,7 +418,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   function revealEnemy(id) {
     const d = CARDS[id], el = $('reveal');
     el.innerHTML = `<span class="who">${t('Der Feind spielt')}</span>` + cardHtml({ uid: 0, id }, { energy: 99, stack: [], charged: false }, 0, 1).replace('class="card', 'class="card big');
-    clearTimeout(revealT); revealT = setTimeout(() => { el.innerHTML = ''; }, 1700);
+    document.body.classList.add('revealing');
+    clearTimeout(revealT); revealT = setTimeout(() => { el.innerHTML = ''; document.body.classList.remove('revealing'); }, 1700);
     sound.play('card', { type: d.type });
   }
 
@@ -774,6 +788,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
         setTimeout(() => $('over').classList.remove('hidden'), 1400);
       }
       if (dirty) render();
+      for (const e of G.fx) if (e.t === 'royal') royalBanner(e);
       sound.handle(G.fx);
     }
     document.body.classList.toggle('nogame', !G);

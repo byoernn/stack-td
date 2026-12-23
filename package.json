@@ -1,6 +1,6 @@
 {
   "name": "stack-td",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "type": "module",
   "description": "Stack & Siege: Worker für die Webseite auf workers.dev (Auslieferung und Diagnose-Weiterleitung)",

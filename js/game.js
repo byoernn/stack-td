@@ -155,6 +155,7 @@ function spawnHorde(G) {
   const used = P.stack.filter(c => CARDS[c.id].type !== 'monster');
   P.stack = P.stack.filter(c => CARDS[c.id].type === 'monster');
   for (const c of used) {
+    if (CARDS[c.id].type === 'spell') fx(G, { t: 'spell', id: c.id, pid: 'p', defend: true });
     if (c.id === 'rage') m.towerDmg *= 1.4;
     if (c.id === 'haste') m.towerRate *= 1.35;
     if (c.id === 'frost') m.spd *= 0.7;
@@ -295,6 +296,7 @@ function releaseStack(G, pid, full) {
   const m = { atk: 0, atkMul: full ? RULES.fullBonus : 1, hpMul: full ? RULES.fullBonus : 1, armor: 0, spd: 1, towerRate: 1, extra: 0 };
   const enemyTowers = () => G.slots.filter(s => s.side === O.id && s.tower);
   for (const c of cards) {
+    if (CARDS[c.id].type === 'spell') fx(G, { t: 'spell', id: c.id, pid });
     if (c.id === 'rage') m.atk += 2;
     if (c.id === 'shield') { m.hpMul *= 1.4; m.armor += 1; }
     if (c.id === 'haste') m.spd *= 1.35;

@@ -538,7 +538,8 @@ export function castleModel(pid) {
 export function kingModel(id) {
   initMaterials();
   const g = new THREE.Group();
-  g.add(mesh(lathe([[0, 0], [0.5, 0], [0.55, 0.2], [0.42, 0.45], [0.2, 0.6], [0, 0.62]], 16), id === 'mira' ? M.robeMira : id === 'vorn' ? M.darkSteel : id === 'ysolde' ? M.clothTeam.p : M.iron));
+  g.add(mesh(lathe([[0, 0], [0.5, 0], [0.55, 0.2], [0.42, 0.45], [0.2, 0.6], [0, 0.62]], 16), id === 'mira' ? M.robeMira : id === 'vorn' ? M.darkSteel : id === 'ysolde' ? M.darkSteel : M.iron));
+  if (id === 'ysolde') { const cape = mesh(cyl(0.3, 0.52, 0.55, 14, 1, true, Math.PI * 0.6, Math.PI * 0.8), M.clothTeam.p, 0, 0.3, -0.05); g.add(cape); const sash = mesh(box(0.7, 0.08, 0.05), M.gold, 0, 0.42, 0.36); sash.rotation.x = -0.3; g.add(sash); }
   const head = new THREE.Group(); head.position.y = 0.85; g.add(head);
   if (id === 'aldric') {
     head.add(mesh(sphere(0.2, 16, 12), M.skin));
@@ -559,11 +560,12 @@ export function kingModel(id) {
   } else if (id === 'ysolde') {
     // Königin Ysolde: Plattenrüstung, Flügelhelm, Turmschild
     head.add(mesh(sphere(0.19, 16, 12), M.skin));
-    head.add(mesh(sphere(0.215, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), M.iron, 0, 0.02, -0.01));
-    head.add(mesh(box(0.05, 0.16, 0.05), M.iron, 0, -0.02, 0.2));
+    head.add(mesh(sphere(0.215, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.4), M.iron, 0, 0.03, -0.01));
+    head.add(mesh(box(0.035, 0.09, 0.03), M.iron, 0, 0.1, 0.205));
+    head.add(mesh(sphere(0.2, 14, 10, Math.PI * 0.7, Math.PI * 1.6, Math.PI * 0.35, Math.PI * 0.45), M.hair, 0, -0.02, -0.02));
     eyes(head, M.eyeB, 0.03, 0.17, 0.065, 0.02);
     for (const s of [-1, 1]) { const w = mesh(cone(0.06, 0.3, 4), M.gold, s * 0.22, 0.14, -0.02); w.rotation.z = -s * 0.9; head.add(w); }
-    const braid = mesh(cyl(0.035, 0.02, 0.36, 6), M.gold, 0, -0.14, -0.2); braid.rotation.x = 0.3; head.add(braid);
+    for (const s of [-1, 1]) { const braid = mesh(cyl(0.035, 0.02, 0.36, 6), M.hair, s * 0.15, -0.16, -0.08); braid.rotation.z = s * 0.15; head.add(braid); }
     for (const s of [-1, 1]) g.add(mesh(sphere(0.17, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.iron, s * 0.42, 0.45, 0));
     const sh = new THREE.Shape(); sh.moveTo(-0.2, 0.3); sh.lineTo(0.2, 0.3); sh.lineTo(0.2, -0.15); sh.lineTo(0, -0.32); sh.lineTo(-0.2, -0.15);
     const shield = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 }), M.clothTeam.p, -0.45, 0.42, 0.3); shield.rotation.y = -0.5; g.add(shield);

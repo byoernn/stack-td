@@ -101,6 +101,7 @@ body.nogame #speed,body.nogame #logBtn{display:none}
 .card .tp{position:absolute;bottom:3px;left:0;right:0;text-align:center;font-size:10px;font-weight:800;color:#6a5638;letter-spacing:.04em}
 
 #banner{position:absolute;top:104px;left:50%;transform:translateX(-50%);font-family:"Grenze Gotisch",serif;font-weight:700;font-size:24px;padding:6px 26px;color:var(--gold-hi);background:linear-gradient(90deg,transparent,#0b090dd9 18%,#0b090dd9 82%,transparent);pointer-events:none;white-space:nowrap;text-shadow:0 2px 6px #000}
+body.revealing #banner{opacity:0;transition:opacity .15s}
 #banner.warn{color:var(--ember);text-shadow:0 0 14px #ff7a2f88,0 2px 6px #000}
 #toast{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%) scale(.92);font-family:"Grenze Gotisch",serif;font-weight:800;font-size:clamp(28px,5vw,56px);color:var(--gold-hi);text-shadow:0 0 24px #ff9a3a99,0 3px 10px #000,0 0 40px #000;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;text-align:center;max-width:92vw}
 #toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
@@ -322,6 +323,15 @@ button.forge.ready{background:#6a4410 var(--grain);border-color:#ffcf5a;color:#f
 .chapintro h3{margin:0 0 6px;font-family:"Grenze Gotisch",serif;font-size:22px;color:var(--gold-hi)}
 .chapintro p{margin:4px 0;font-size:15px}
 .chapintro .prep{color:#ffcf5a}
+#royalBanner{position:fixed;left:50%;top:26%;z-index:25;display:flex;align-items:center;gap:14px;padding:10px 26px 10px 12px;transform:translateX(-50%);background:linear-gradient(90deg,#1a0f0acc,#3a1d0ee6 30%,#3a1d0ee6 70%,#1a0f0acc);border:1px solid var(--gold);border-radius:40px;box-shadow:0 0 40px #ff9a3c55;pointer-events:none;animation:rbIn 2.2s ease forwards}
+#royalBanner[hidden]{display:none}
+#royalBanner.e{border-color:#ff5a46;box-shadow:0 0 40px #ff3a2a55}
+#royalBanner .rb-port{width:64px;height:64px;border-radius:50%;overflow:hidden;border:2px solid var(--gold);background:#0a090c}
+#royalBanner .rb-port img{width:100%;height:100%;object-fit:cover}
+#royalBanner b{display:block;font-family:"Grenze Gotisch",serif;font-size:30px;color:var(--gold-hi);text-shadow:0 0 12px #ff9a3c}
+#royalBanner span{font-size:14px;color:var(--ink)}
+@keyframes rbIn{0%{opacity:0;transform:translateX(-50%) scale(.6)}12%{opacity:1;transform:translateX(-50%) scale(1.08)}20%{transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-20px)}}
+@media (prefers-reduced-motion: reduce){#royalBanner{animation:none}}
 .dailydeck{display:flex;flex-wrap:wrap;gap:4px 6px;margin:8px 0 2px;padding:0;list-style:none;font-size:13px}
 .dailydeck li{padding:2px 8px;border:1px solid var(--edge);border-radius:12px;background:#0a090c99}
 .dailydeck li.s2{border-color:#6fb4ff;color:#bcdcff}

@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 23.12.2026 · Status: abgenommen · Version 1.4.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 23.12.2026 · Status: abgenommen · Version 1.4.1 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -233,13 +233,13 @@ Deckbau: Das Deck hat 30 Karten. Du kannst so viele gleiche Karten nehmen, wie d
 
 ## 8. Felder
 
-| Feld | Reihen | Wege |
-| --- | --- | --- |
-| Kristall | 1 · 3 · 5 · 5 · 3 · 1 | 1 langer Schlangenpfad |
-| Zwillingspfad | 1 · 2 · 1 · 1 · 2 · 1 | 2 Wege, schmales Feld |
-| Ödland | 1 · 4 · 4 · 4 · 4 · 1 | 2 Wege, die sich in der Mitte kreuzen |
-| Doppelflanke | 1 · 3 · 5 · 5 · 3 · 1 | 2 kurze Außenwege |
-| Dreizack | 1 · 2 · 4 · 4 · 2 · 1 | 3 Wege: 2 Flanken und 1 gerader Weg durch die Mitte |
+| Feld | Reihen | Wege | Wetter |
+| --- | --- | --- | --- |
+| Kristall | 1 · 3 · 5 · 5 · 3 · 1 | 1 langer Schlangenpfad | Kristallfunken |
+| Zwillingspfad | 1 · 2 · 1 · 1 · 2 · 1 | 2 Wege, schmales Feld | Regen |
+| Ödland | 1 · 4 · 4 · 4 · 4 · 1 | 2 Wege, die sich in der Mitte kreuzen | Asche |
+| Doppelflanke | 1 · 3 · 5 · 5 · 3 · 1 | 2 kurze Außenwege | Glut |
+| Dreizack | 1 · 2 · 4 · 4 · 2 · 1 | 3 Wege: 2 Flanken und 1 gerader Weg durch die Mitte | Schnee |
 
 Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Sockel.
 
@@ -267,6 +267,12 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 | Diagnose | Datenschutztext, Schalter „Diagnose einschalten“ oder „Beenden“, Lauf-ID, letzte Einträge. Knöpfe: Datei speichern, Teilen, Kopieren. |
 | Diagnose-Band | Oben, nur bei laufender Diagnose: „Diagnose aktiv · Lauf-ID“, „Datei speichern“, „Beenden“ |
 | Partie-Ende | Ergebnis, Gold, neue Erfolge, „Nochmal“ |
+
+### Effekte
+
+- Zauber zeigen beim Auslösen ihre Wirkung: Eissturm, Nebelschleier und Fluch an jedem gegnerischen Turm, Stärkungen an der eigenen Burg.
+- Beim Spezialangriff eines Königs erscheint ein Banner mit Bild und Namen des Angriffs. Rot umrandet heißt: Der Feind greift an.
+- Bei „Bewegung reduzieren“ im System erscheint das Banner ohne Animation.
 
 ## 11. Bedienung
 
