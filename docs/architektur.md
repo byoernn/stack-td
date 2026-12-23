@@ -8,7 +8,7 @@ Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, K
 
 ### Aufgabe
 
-Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Webseite auf einem eigenen Cloudflare Worker und auf GitHub Pages, als installierbare Progressive Web App (PWA) und als Android-App. Eine Person spielt allein gegen die KI oder gegen die Horde. Es gibt keine Anmeldung. Der Worker liefert die Dateien aus und leitet nur Diagnose-Einträge weiter.
+Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Webseite auf einem eigenen Cloudflare Worker, als installierbare Progressive Web App (PWA) und als Android-App. Eine Person spielt allein gegen die KI oder gegen die Horde. Es gibt keine Anmeldung. Der Worker liefert die Dateien aus und leitet nur Diagnose-Einträge weiter.
 
 ### Qualitätsziele
 
@@ -35,7 +35,7 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 - Reines HTML, CSS und JavaScript mit ES-Modulen. Kein Build-Schritt, kein npm-Paket zur Laufzeit.
 - Three.js r170 liegt im Repo unter `vendor/`. Schriften liegen als Dateien unter `fonts/`.
 - Das Spiel darf zur Laufzeit nichts von fremden Servern laden.
-- Hosting: Cloudflare Worker `stack-td` im Free-Plan, Adresse `https://stack-td.byoernn.workers.dev`. Zusätzlich GitHub Pages. Die Android-App lädt dieselben Dateien aus ihren App-Daten.
+- Hosting: Cloudflare Worker `stack-td` im Free-Plan, Adresse `https://stack-td.byoernn.workers.dev`. GitHub Pages ist seit 23.12.2026 abgeschaltet. Die Android-App lädt dieselben Dateien aus ihren App-Daten.
 - Android ab Version 7 (API 24). Ziel-API 35.
 
 ### Organisatorisch
@@ -53,9 +53,8 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 ## 3. Kontextabgrenzung
 
 ```
- Person ── Browser ──┬────────────► Worker stack-td (Dateien, POST /api/v1/diag) ──Service Binding──► truegames-diag
-   │                 └────────────► GitHub Pages (statische Dateien)
-   │                                   ▲
+ Person ── Browser ────────────────► Worker stack-td (Dateien, POST /api/v1/diag) ──Service Binding──► truegames-diag
+   │
    └──── Android-App (WebView) ────────┘ nur beim Bau: Dateien liegen in der App
                 │
                 └─► Android: Teilen, Downloads, Zwischenablage (nur Diagnose)
@@ -67,14 +66,13 @@ Stack & Siege ist ein Tower-Defense-Kartenspiel im Browser. Es läuft als Websei
 | --- | --- | --- |
 | Worker `stack-td` | HTTPS, statische Dateien und `POST /api/v1/diag` | liefert das Spiel, nimmt Diagnose-Einträge an |
 | `truegames-diag` | Service Binding `DIAG`, Entrypoint `DiagService` | Worker leitet Diagnose-Einträge weiter |
-| GitHub Pages | HTTPS, statische Dateien | liefert das Spiel |
 | Browser-Speicher | `localStorage` | Spielstand, Einstellungen |
 | TrueGames-App | `localStorage['truegames.progress']`, Format v1 | Spiel schreibt, App liest |
 | Android-System | JavaScript-Brücke `StackSiegeApp` | Spiel ruft auf |
 | TrueGames-App, Diagnose | `window.TrueGames.postMessage()` mit OTLP-LogRecords | Spiel sendet, nur wenn die App das Objekt bereitstellt |
 | GitHub Actions | Workflows unter `.github/workflows/` | baut und prüft |
 
-Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender Diagnose auf der Worker-Adresse. Auf GitHub Pages und in der Android-App verlassen die Einträge das Gerät nur, wenn die Person die Datei selbst speichert oder teilt. In der TrueGames-App gehen sie an das Protokoll der App.
+Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender Diagnose auf der Worker-Adresse. In der Android-App und lokal verlassen die Einträge das Gerät nur, wenn die Person die Datei selbst speichert oder teilt. In der TrueGames-App gehen sie an das Protokoll der App.
 
 ## 4. Lösungsstrategie
 
@@ -153,7 +151,6 @@ Die App ruft diese Funktionen im Spiel auf:
 | Ziel | Weg | Auslöser |
 | --- | --- | --- |
 | Worker `stack-td` | Cloudflare Workers Builds: Abhängigkeiten installieren, dann `npx wrangler deploy`. Static Assets aus dem Repo, ohne `.assetsignore`-Einträge. | Push auf `main` (verbunden seit 23.12.2026) |
-| GitHub Pages | Workflow `pages.yml` lädt das ganze Repo hoch. | Push auf `main` |
 | Android-App | Workflow `android.yml` baut Debug-APK, Release-APK und AAB. | Push auf `main` mit Änderungen an Spiel- oder App-Dateien, Tag `v*`, Hand |
 | Release `android-latest` | `android.yml` ersetzt die Dateien im Release. | jeder Bau auf `main` |
 | Emulator-Test | Workflow `android-emulator.yml` legt Ergebnisse im Branch `emulator-results` ab. | Push auf `main`, Hand |
@@ -246,7 +243,7 @@ Export:
 Versand:
 
 - Wenn die Seite auf `*.workers.dev` läuft, sendet `createDiag()` alle 10 s an `/api/v1/diag`. Der Worker setzt `service.name` auf `stack-td` und leitet an `truegames-diag` weiter.
-- Auf GitHub Pages, in der Android-App und lokal sendet das Spiel nichts. Es gibt dort nur den Export.
+- In der Android-App und lokal sendet das Spiel nichts. Es gibt dort nur den Export.
 - Der Datenschutztext in der Diagnose passt sich an: Auf der Worker-Adresse nennt er den Versand und die Frist von höchstens 7 Tagen bei Cloudflare.
 
 ### Datenschutz
@@ -257,7 +254,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 
 | Nr. | Datum | Entscheidung | Begründung | Verworfen |
 | --- | --- | --- | --- | --- |
-| E1 | 12.2026 | Kein Build-Schritt, ES-Module direkt im Browser | GitHub Pages liefert das Repo unverändert. Änderungen brauchen kein Werkzeug. | Vite, Webpack |
+| E1 | 12.2026 | Kein Build-Schritt, ES-Module direkt im Browser | Cloudflare liefert das Repo unverändert aus. Änderungen brauchen kein Werkzeug. | Vite, Webpack |
 | E2 | 12.2026 | Three.js im Repo statt von einem CDN | Offline-Betrieb, keine Fremd-Hosts | CDN |
 | E3 | 12.2026 | Spielzustand als reines JSON, Logik ohne Grafik | Simulationen in Node.js, einfache Tests | Logik in Szene-Objekten |
 | E4 | 12.2026 | Deutscher Text als Übersetzungsschlüssel in `t()` | Code bleibt lesbar. Ein Skript findet fehlende Einträge. | Sprachkataloge `de.json`, `en.json` |
@@ -266,7 +263,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | E7 | 21.12.2026 | Rollendes Release `android-latest` statt Tag-Releases | Feste Download-Adresse für Tests | nur Tags |
 | E8 | 21.12.2026 | 8-Bit-Nachbearbeitung, wenn Halbfloat-Puffer fehlen | Im Emulator blieb das 3D-Feld schwarz. | Nachbearbeitung abschalten |
 | E9 | 22.12.2026 | Diagnose nach TrueGames-Standard | Gemeinsames Format für alle Spiele | Eigener Diagnosebericht |
-| E11 | 22.12.2026 | Eigener Worker `stack-td` auf workers.dev, GitHub Pages bleibt | Der TrueGames-Katalog verlangt eine eigene Origin je Spiel. Unter `byoernn.github.io` teilen sich alle Spiele den Speicher. Der Worker leitet die Diagnose weiter. | Nur GitHub Pages |
+| E11 | 22.12.2026 | Eigener Worker `stack-td` auf workers.dev. GitHub Pages abgeschaltet am 23.12.2026. | Der TrueGames-Katalog verlangt eine eigene Origin je Spiel. Unter `byoernn.github.io` teilen sich alle Spiele den Speicher. Der Worker leitet die Diagnose weiter. | Nur GitHub Pages |
 | E12 | 22.12.2026 | Static Assets direkt aus dem Repo, `html_handling = "none"` | Kein Build-Schritt. `index.html` ohne Weiterleitung, damit der Service Worker offline startet. | Build nach `dist/` |
 | E10 | 22.12.2026 | Kern-Module als Kopie unter `vendor/truegames-core/` | Kein Build-Schritt, keine Fremd-Hosts | npm-Paket, Laden von GitHub |
 
@@ -297,7 +294,6 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Schwache oder ungewöhnliche GPUs | 3D-Feld schwarz oder langsam | 8-Bit-Rückfall, automatische Grafikstufe, Diagnose. Auf echten Geräten noch nicht bestätigt. |
 | `localStorage` wird gelöscht | Spielstand weg | Vorschlag: Export und Import des Spielstands |
 | Release-APK ist unsigniert | Kein Play-Store-Upload möglich | Secrets für den Schlüssel anlegen, siehe Kapitel 7 |
-| Zwei Pages-Deploys pro Push | Ein Deploy kann fehlschlagen. | In den Pages-Einstellungen „GitHub Actions“ als Quelle wählen. |
 | `truegames-diag` kennt `stack-td` nicht mehr | Sammeldienst lehnt die Einträge ab. | `stack-td` muss in `SERVICES` von `truegames-diag` stehen (Stand 23.12.2026: eingetragen). |
 | Wrangler lädt Static Assets aus einer Cloud-Session nicht hoch | Ausrollen von Hand scheitert mit 401. | Ausrollen nur über Workers Builds. Der Proxy ersetzt den Upload-Schlüssel durch den API-Schlüssel. |
 | Emulator mit Software-Grafik ist sehr langsam (2 Bilder pro Sekunde) | Emulator-Test bricht im Duell ab. | Test auf echten Geräten mit Diagnose |

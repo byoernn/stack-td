@@ -18,7 +18,7 @@ Stack & Siege verbindet Tower Defense mit einem Kartenspiel. Du baust Türme auf
 
 | Weg | So geht es |
 | --- | --- |
-| Browser | https://stack-td.byoernn.workers.dev öffnen. Weiterhin erreichbar: https://byoernn.github.io/stack-td/ |
+| Browser | https://stack-td.byoernn.workers.dev öffnen |
 | Als App (PWA) | Im Browser „App installieren“ oder „Zum Home-Bildschirm“ wählen |
 | Android-App | [Debug-APK herunterladen](https://github.com/byoernn/stack-td/releases/download/android-latest/stack-siege-debug.apk) und installieren. Android fragt einmal, ob du Apps aus dieser Quelle erlaubst. |
 

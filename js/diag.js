@@ -1,6 +1,6 @@
 // Diagnose nach dem TrueGames-Standard (truegames-core, docs/diagnose.md).
 // Standardmäßig aus. Nur die Person schaltet sie ein: Regeln → Diagnose, oder ?diag=1 in der Adresse.
-// Einträge im Format OTLP-JSON. Auf GitHub Pages und in der Android-App gibt es keinen Versand an einen Server,
+// Einträge im Format OTLP-JSON. In der Android-App und lokal gibt es keinen Versand an einen Server,
 // nur den Datei-Export und, in der TrueGames-App, die Übergabe an window.TrueGames.
 // Ausnahme: auf der Worker-Adresse sendet das Modul alle 10 s an /api/v1/diag (siehe ONLINE).
 // Nie an diag.log() übergeben: Namen, Freitext, Spielstände.
@@ -11,7 +11,7 @@ export const SERVICE = 'stack-td';
 window.STACKSIEGE_VERSION = VERSION;
 
 // Auf der Worker-Adresse (*.workers.dev) gibt es /api/v1/diag: Der Worker leitet an truegames-diag weiter.
-// GitHub Pages und die Android-App haben keinen Worker: nur Datei-Export und TrueGames-App.
+// Die Android-App und lokale Server haben keinen Worker: nur Datei-Export und TrueGames-App.
 export const ONLINE = /\.workers\.dev$/.test(location.hostname);
 export const diag = createDiag({ service: SERVICE, version: VERSION, endpoint: ONLINE ? '/api/v1/diag' : null });
 
