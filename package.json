@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Stack & Siege: Worker für die Webseite auf workers.dev (Auslieferung und Diagnose-Weiterleitung)",
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-only",
   "scripts": {
     "test": "node --import ./tests/cf-stub.mjs --test tests/*.test.js"
   },

@@ -62,5 +62,7 @@ ES-Module brauchen einen Webserver. Ein Doppelklick auf `index.html` funktionier
 
 ## Lizenzen
 
+© 2026 byoernn. Der Code und die eigenen Inhalte stehen unter der [GNU General Public License 3.0](LICENSE). Ausgenommen sind:
+
 - Three.js r170: MIT-Lizenz, siehe `vendor/THREE-LICENSE`.
 - Schriften Grenze Gotisch und Alegreya Sans: SIL Open Font License, siehe `fonts/OFL.txt`.
