@@ -1,7 +1,5 @@
 # Hinweise für Claude
 
-- Antworte auf Deutsch.
-- Doku nach arc42 auf Deutsch. Die Schreibregeln stehen in `docs/schreibregeln.md`. Neue Fachbegriffe kommen zuerst ins Glossar (`docs/architektur.md`, Kapitel 12).
 - Architektur: `docs/architektur.md`. Spielregeln, Bildschirme, KI und Inhalte: `docs/spiel.md`. Offene Punkte: `docs/README.md`.
 - Committen und pushen nur auf ausdrückliche Anweisung des Inhabers. Geheimnisse nie ins Repo.
 - Kein Build-Schritt: Das Spiel läuft direkt aus den Dateien im Repo. Keine Laufzeit-Abhängigkeiten von fremden Servern.
