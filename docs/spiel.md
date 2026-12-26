@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 23.12.2026 · Status: abgenommen · Version 1.4.2 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 26.12.2026 · Status: abgenommen · Version 1.5.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -260,7 +260,7 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 
 | Bildschirm | Inhalt |
 | --- | --- |
-| Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln |
+| Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln. „Schlacht fortsetzen“, solange eine Schlacht offen ist |
 | Kriegskammer | Sammlung, Deckbau, Booster, Schmiede, Erfolge, Spielstand sichern und wiederherstellen |
 | Partie | 3D-Feld, Hand, Stack, Glut, Burg-Leben, Protokoll |
 | Regeln | Kurzregeln, Datenschutz. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |

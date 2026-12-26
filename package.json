@@ -1,17 +1,18 @@
 {
   "name": "stack-td",
-  "version": "1.4.2",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "Stack & Siege: Worker für die Webseite auf workers.dev (Auslieferung und Diagnose-Weiterleitung)",
   "license": "GPL-3.0-only",
   "scripts": {
+    "e2e": "node tests/navigation.mjs",
     "test": "node --import ./tests/cf-stub.mjs --test tests/*.test.js"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
-    "truegames-core": "github:byoernn/truegames-core#v0.7.3"
+    "truegames-core": "github:byoernn/truegames-core#v0.13.0"
   }
 }

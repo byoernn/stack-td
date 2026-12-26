@@ -32,6 +32,8 @@ const CORE = [
   "js/i18n.js",
   "js/diag.js",
   "vendor/truegames-core/client/diag.js",
+  "vendor/truegames-core/client/files.js",
+  "vendor/truegames-core/client/navigation.js",
   "vendor/truegames-core/shared/diag.js",
   "vendor/truegames-core/shared/engine.js",
   "js/icons.js",

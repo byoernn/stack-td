@@ -76,7 +76,7 @@
       <div class="choices" id="mapChoice"></div>
       <div id="kingBox"><h2 data-i18n>Dein König</h2>
       <div class="choices" id="kingChoice"></div></div>
-      <div class="startrow"><button data-i18n id="startBtn" class="primary big">In die Schlacht</button><button data-i18n id="collBtn">Sammlung &amp; Deck</button><button id="packBtn"><span data-i18n>Booster</span> <span class="goldchip" id="goldStart"></span></button><button data-i18n id="rulesBtn">Regeln</button><button data-i18n id="installBtn" hidden title="Als App auf dem Gerät installieren, auch offline spielbar" data-i18n-attr="title">App installieren</button></div>
+      <div class="startrow"><button data-i18n id="resumeBtn" class="primary big" hidden>Schlacht fortsetzen</button><button data-i18n id="startBtn" class="primary big">In die Schlacht</button><button data-i18n id="collBtn">Sammlung &amp; Deck</button><button id="packBtn"><span data-i18n>Booster</span> <span class="goldchip" id="goldStart"></span></button><button data-i18n id="rulesBtn">Regeln</button><button data-i18n id="installBtn" hidden title="Als App auf dem Gerät installieren, auch offline spielbar" data-i18n-attr="title">App installieren</button></div>
       <label class="langsel"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Sprache" data-i18n-attr="aria-label"></select></label>
       <p data-i18n class="loading" id="loading">Schmiede Kartenbilder …</p>
     </div>
@@ -144,7 +144,7 @@
           <h3 data-i18n>Wiederherstellen</h3>
           <p data-i18n class="hint">Füge einen Code ein oder lade eine Datei. Achtung: Dein aktueller Spielstand wird dabei ersetzt.</p>
           <textarea id="loadCode" rows="3" placeholder="Code hier einfügen" data-i18n-attr="placeholder,aria-label" aria-label="Code hier einfügen"></textarea>
-          <div class="rulebtns"><button data-i18n id="loadBtn" class="primary">Code laden</button><button data-i18n id="loadFileBtn">Datei laden</button><input type="file" id="loadFile" accept=".json,.txt,application/json,text/plain" hidden></div>
+          <div class="rulebtns"><button data-i18n id="loadBtn" class="primary">Code laden</button><button data-i18n id="loadFileBtn">Datei laden</button></div>
         </div>
       </div>
       <div id="tabAch" hidden><div id="achHead"></div><ul id="achList" class="achlist"></ul></div>

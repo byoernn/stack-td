@@ -6,7 +6,7 @@
 // Nie an diag.log() übergeben: Namen, Freitext, Spielstände.
 import { createDiag } from '../vendor/truegames-core/client/diag.js';
 
-export const VERSION = '1.4.2';
+export const VERSION = '1.5.0';
 export const SERVICE = 'stack-td';
 window.STACKSIEGE_VERSION = VERSION;
 

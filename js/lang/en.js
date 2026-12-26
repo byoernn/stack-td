@@ -457,6 +457,8 @@ export default {
   "Diagnose einschalten": "Turn on diagnostics",
   "An die TrueGames-App übergeben": "Handed over to the TrueGames app",
   "Datei gespeichert": "File saved",
+  "Speichern nicht möglich. Kopiere den Code.": "Can’t save the file. Copy the code instead.",
+  "Schlacht fortsetzen": "Resume battle",
   "Diagnose beendet": "Diagnostics stopped",
   "Diagnose eingeschaltet": "Diagnostics on",
   "Einträge kopiert": "Entries copied",

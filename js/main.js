@@ -10,6 +10,8 @@ import * as Game from './game.js';
 import { Scene3D, PORTRAIT_SPECS } from './scene.js';
 import { Sound } from './audio.js';
 import { GLYPH, mapIcon } from './icons.js';
+import { createNavigation } from '../vendor/truegames-core/client/navigation.js';
+import { saveFile, openFile } from '../vendor/truegames-core/client/files.js';
 import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
 
 {
@@ -63,6 +65,16 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     get(k, d) { try { return JSON.parse(localStorage.getItem('stacksiege-' + k)) ?? d; } catch { return d; } },
     set(k, v) { try { localStorage.setItem('stacksiege-' + k, JSON.stringify(v)); } catch { /* egal */ } },
   };
+  // Laufende Schlacht: Stand vom Beginn oder aus der Mitte des eigenen Zugs. Eine Welle beginnt nach dem Laden also neu.
+  const battle = {
+    save() { if (G && G.phase === 'play' && G.turn === 'p') store.set('battle', { v: 1, G: { ...G, fx: [] } }); },
+    clear() { try { localStorage.removeItem('stacksiege-battle'); } catch { /* egal */ } },
+    load() {
+      const b = store.get('battle', null)?.G;
+      const ids = b?.players ? [b.players.p, b.players.e].flatMap(P => [...P.deck, ...P.discard, ...P.hand.map(c => c.id)]) : [];
+      return b && b.phase === 'play' && MAPS[b.mapId] && ids.length && ids.every(id => CARDS[id]) ? b : null;
+    },
+  };
   const progress = () => store.get('progress', -1);
   const records = () => store.get('records', {});
   { const p = progress(); choice.diff = DIFF_ORDER[Math.min(DIFF_ORDER.length - 1, p + 1)]; }
@@ -86,6 +98,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     }).join('');
     // Story-Kapitel
     const story = choice.mode === 'story';
+    $('resumeBtn').hidden = !battle.load();
     $('storyBox').hidden = !story;
     if (story) {
       $('chapters').innerHTML = CHAPTERS.map((c, i) => {
@@ -168,6 +181,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     if (err) { toast(err + ' ' + t('Stell es in der Sammlung fertig.')); sound.play('deny'); openColl('deck'); return; }
     start(newFromChoice());
   };
+  $('resumeBtn').onclick = () => { const g = battle.load(); if (g) start(g); else { battle.clear(); renderChoices(); } };
   $('againBtn').onclick = () => { $('over').classList.add('hidden'); $('start').classList.remove('hidden'); G = null; coachStop(); sound.setBattle(false); renderChoices(); };
   $('retryBtn').onclick = () => {
     if (G.story !== null) return start(storyGame(G.story));
@@ -191,7 +205,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const showRules = () => { $('leaveBtn').hidden = !G || G.phase === 'over' || !$('start').classList.contains('hidden'); $('rules').classList.remove('hidden'); };
   $('rulesBtn').onclick = $('helpBtn').onclick = showRules;
   // Partie ohne Belohnung verlassen und zurück zum Startbildschirm
-  $('leaveBtn').onclick = () => { $('rules').classList.add('hidden'); $('log').classList.remove('on'); G = null; sel = null; coachStop(); sound.setBattle(false); $('start').classList.remove('hidden'); renderChoices(); };
+  $('leaveBtn').onclick = () => { $('rules').classList.add('hidden'); $('log').classList.remove('on'); G = null; sel = null; coachStop(); sound.setBattle(false); battle.clear(); $('start').classList.remove('hidden'); renderChoices(); };
   // ---------- Diagnose nach TrueGames-Standard (js/diag.js): einschalten, Band, Datei ----------
   const diagJson = () => JSON.stringify(diag.exportRequest(), null, 1);
   const diagName = () => `truegames-diag-${SERVICE}-${diag.run}.json`;
@@ -239,18 +253,19 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   // Im Hintergrund (Tab gewechselt, App pausiert): Ton anhalten
   const pauseAudio = hidden => { try { if (sound.ctx) hidden ? sound.ctx.suspend() : sound.ctx.resume(); } catch { /* egal */ } };
   document.addEventListener('visibilitychange', () => pauseAudio(document.hidden));
-  // Zurück-Schritt (auch für Tests): schließt Fenster der Reihe nach. false = nichts mehr offen
-  window.__stackSiegeBack = () => {
-    const open = id => !$(id).classList.contains('hidden');
-    if (open('diag')) { $('diag').classList.add('hidden'); return true; }
-    if (open('rules')) { $('rules').classList.add('hidden'); return true; }
-    if (open('coll')) { $('collClose').click(); return true; }
-    if ($('log').classList.contains('on')) { $('log').classList.remove('on'); return true; }
-    if (open('over')) { $('againBtn').click(); return true; }
-    if (G && sel) { deselect(); return true; }
-    if (G && open('start') === false) { showRules(); return true; }
-    return false;
-  };
+  // ---------- Zurück-Taste (truegames-core, Kapitel 8.12): Fenster und Schlacht liegen als Stapel über dem Startbildschirm ----------
+  // In der Schlacht öffnet „Zurück“ die Regeln mit „Partie verlassen“. Erst das nächste „Zurück“ verlässt das Spiel.
+  const nav = createNavigation({ home: '', links: null });
+  const isOpen = id => !$(id).classList.contains('hidden');
+  let asked = false;
+  const watchBattle = nav.watch($('start'), { isOpen: () => !!G && !isOpen('start') && !isOpen('over') && !asked, onBack: () => { if (sel) return deselect(); asked = true; showRules(); } });
+  nav.watch($('over'), { isOpen: () => isOpen('over'), onBack: () => $('againBtn').click() });
+  nav.watch($('coll'), { onBack: () => $('collClose').click() });
+  nav.watch($('rules'), { isOpen: () => isOpen('rules') && !asked, onBack: () => $('rules').classList.add('hidden') });
+  nav.watch($('diag'), { onBack: () => $('diag').classList.add('hidden') });
+  nav.watch($('log'), { isOpen: () => $('log').classList.contains('on'), onBack: () => $('log').classList.remove('on') });
+  new MutationObserver(() => { if (!isOpen('rules')) asked = false; watchBattle(); }).observe($('rules'), { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(watchBattle).observe($('over'), { attributes: true, attributeFilter: ['class'] });
   $('rulesClose').onclick = () => $('rules').classList.add('hidden');
   $('logBtn').onclick = () => $('log').classList.toggle('on');
 
@@ -583,10 +598,12 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     try { await navigator.clipboard.writeText(code); toast(t('Code kopiert')); }
     catch { $('saveCode').select(); toast(t('Code markiert – jetzt kopieren')); }
   };
-  $('saveFile').onclick = () => {
+  // saveFile() aus dem Kern: In der TrueGames-App gehen Blob-Downloads nicht
+  $('saveFile').onclick = async () => {
     const text = JSON.stringify(Backup.collect(), null, 1);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = saveName(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    toast(t('Datei gespeichert'));
+    const how = await saveFile({ name: saveName(), mime: 'application/json', data: text });
+    if (how === 'saved' || how === 'download' || how === 'sent') toast(t('Datei gespeichert'));
+    else if (how !== 'cancelled') toast(t('Speichern nicht möglich. Kopiere den Code.'));
   };
   $('saveShare').onclick = async () => {
     const code = await showCode();
@@ -599,13 +616,12 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     const when = s.at ? new Date(s.at).toLocaleString(LANG) : '?';
     const msg = t('Spielstand vom {when} laden? Gold {gold}, {cards} Karten, Story {story}/8, {ach} Erfolge. Dein aktueller Spielstand wird ersetzt.', { when, gold: num(s.gold), cards: s.cards, story: s.story, ach: s.ach });
     if (!confirm(msg)) return;
-    Backup.apply(b);
+    Backup.apply(b); battle.clear();
     diag.log('INFO', 'save.restore', 'Spielstand wiederhergestellt');
     location.reload();
   }
   $('loadBtn').onclick = () => { if ($('loadCode').value.trim()) restore($('loadCode').value); else toast(t('Füge zuerst einen Code ein.')); };
-  $('loadFileBtn').onclick = () => $('loadFile').click();
-  $('loadFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(await f.text()); };
+  $('loadFileBtn').onclick = async () => { const f = await openFile({ accept: '.json,.txt,application/json,text/plain', as: 'text' }); if (f) restore(f.data); };
 
   $('collGrid').addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
@@ -715,7 +731,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
       checkLogToasts();
       if (coachI >= 0) coachTick();
       if (G.phase === 'over' && !G.shownOver) {
-        G.shownOver = true;
+        G.shownOver = true; battle.clear();
         const won = G.winner === 'p';
         diag.log('INFO', 'game.end', `${won ? 'Sieg' : 'Niederlage'} nach ${G.round} Runden${G.mode === 'endless' ? ', Welle ' + G.waveNo : ''}`);
         const foe = KINGS[G.players.e.king].name;
@@ -781,7 +797,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
         $('retryBtn').hidden = false;
         setTimeout(() => $('over').classList.remove('hidden'), 1400);
       }
-      if (dirty) render();
+      if (dirty) { render(); battle.save(); }
       for (const e of G.fx) if (e.t === 'royal') royalBanner(e);
       sound.handle(G.fx);
     }
