@@ -1,6 +1,6 @@
 # Stack & Siege
 
-Stand: 28.12.2026 · Status: spielbar, Version 1.8.0
+Stand: 28.12.2026 · Status: spielbar, Version 1.9.0
 
 **[▶ Jetzt im Browser spielen](https://stack-td.byoernn.workers.dev)**: kostenlos, ohne Installation, auf Desktop und Handy.
 
@@ -38,6 +38,8 @@ Die Diagnose ist anfangs aus. Nur auf der Worker-Adresse sendet das Spiel die Ei
 2. Führe `python3 -m http.server 8000` aus.
 3. Öffne `http://localhost:8000` im Browser.
 
+Lokal ist der Service Worker aus, damit du immer die aktuellen Dateien siehst. Mit `http://localhost:8000/?sw=1` schaltest du ihn ein.
+
 ES-Module brauchen einen Webserver. Ein Doppelklick auf `index.html` funktioniert nicht.
 
 ## Werkzeuge
@@ -52,11 +54,15 @@ ES-Module brauchen einen Webserver. Ein Doppelklick auf `index.html` funktionier
 | `node scripts/i18n-keys.mjs en` | Fehlende und unbenutzte Übersetzungen |
 | `npm install`, dann `npm test` | Tests von Worker, Spielständen und Regeln |
 | `npm run e2e` | Browser-Tests mit Touch (braucht Playwright) |
+| `node tools/sw-hashes.mjs` | Fingerabdrücke für den Service Worker, nach jeder Änderung an einer ausgelieferten Datei |
+| `npm run release:check` | Prüft Version, Fingerabdrücke und Übersetzungen |
+| `node tools/sw-hashes.mjs --live https://stack-td.byoernn.workers.dev` | Vergleicht die Live-Adresse mit dem Repo |
 
 ## Dokumentation
 
 | Datei | Inhalt |
 | --- | --- |
+| [CHANGELOG.md](CHANGELOG.md) | Änderungen je Version |
 | [docs/README.md](docs/README.md) | Übersicht und offene Punkte |
 | [docs/architektur.md](docs/architektur.md) | Technik nach arc42, Worker, Diagnose, Glossar |
 | [docs/spiel.md](docs/spiel.md) | Regeln, Karten, KI, Bildschirme, Bedienung |

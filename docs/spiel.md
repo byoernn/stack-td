@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.8.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.9.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -279,7 +279,7 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 
 | Bildschirm | Inhalt |
 | --- | --- |
-| Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln, Altershinweis. Der Startknopf steht immer unten im Bild, daneben „Schlacht fortsetzen“, solange eine Schlacht offen ist |
+| Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Vibration, Grafik, Regeln, Altershinweis. Der Startknopf steht immer unten im Bild, daneben „Schlacht fortsetzen“, solange eine Schlacht offen ist |
 | Kriegskammer | Sammlung (Antippen zeigt die Kartenansicht mit Knöpfen für das Deck), Deckbau, Booster, Schmiede, Erfolge, Spielstand sichern und wiederherstellen |
 | Partie | 3D-Feld, Hand, Stack, Glut, Burg-Leben, Protokoll |
 | Regeln | Kurzregeln, Datenschutz, Altershinweis. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |
@@ -321,7 +321,8 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 - „Partie verlassen“ verwirft die Partie. Wenn eine Partie offen ist und du eine neue Partie beginnst, fragt das Spiel nach und verwirft die alte.
 - Maus, Touch und Tastatur funktionieren. Karten sind mit Tab erreichbar.
 - Hoch- und Querformat funktionieren, auch auf Geräten mit Notch.
-- Oben rechts stehen das Tempo und der Menüknopf. Dahinter liegen auf dem Handy Ton, Grafik, Chronik und Regeln. Auf großen Bildschirmen sind alle Knöpfe sichtbar.
+- Das Handy vibriert kurz, wenn du eine Karte ausspielst, einen Turm baust oder eine Burg Schaden nimmt. Treffer der eigenen Burg sind länger. Sieg, Niederlage und voller Stack haben eigene Muster. Der Schalter erscheint nur auf Geräten mit Vibration.
+- Oben rechts stehen das Tempo und der Menüknopf. Dahinter liegen auf dem Handy Ton, Vibration, Grafik, Chronik und Regeln. Auf großen Bildschirmen sind alle Knöpfe sichtbar.
 - Auf dem Handy liegen die Handkarten nebeneinander. Bei schmalen Karten entfallen die Symbole vor den Werten: rot ist Angriff, grün Leben, violett Reichweite.
 - Die Kamera füllt den Platz zwischen den Leisten. Ziehen dreht die Ansicht.
 - Die Grafik hat die Stufen „hoch“ (HQ), „mittel“ (MQ) und „niedrig“ (LQ). Handys beginnen mit „mittel“. Wenn die Bildrate 5 s lang unter 27 Bildern pro Sekunde liegt, geht das Spiel selbst eine Stufe tiefer.

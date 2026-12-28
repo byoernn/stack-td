@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.8.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.9.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -73,7 +73,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 - Der ganze Spielzustand `G` ist ein reines JSON-Objekt. Die Spiellogik in `js/game.js` kennt keine Grafik. So laufen Simulationen in Node.js ohne Browser.
 - Die Grafik in `js/scene.js` liest `G` und die Effekt-Liste `G.fx`. Sie ändert den Spielzustand nicht.
 - Alle Modelle, Texturen, Kartenbilder, Musik und Effekte entstehen beim Start im Code. Als Bilddateien enthält das Repo nur Icons, Katalogbilder und Screenshots der Doku.
-- Ein Service Worker hält die Dateien für den Offline-Betrieb vor.
+- Ein Service Worker hält alle Dateien vor. Das Spiel startet aus diesem Cache, auch ohne Netz.
 
 ## 5. Bausteinsicht
 
@@ -93,6 +93,8 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Szene | `js/scene.js` | 3D-Szene, Licht, Nachbearbeitung, Partikel, Kartenbilder |
 | Modelle | `js/gfx/models.js`, `js/gfx/textures.js` | 3D-Modelle mit Animation, prozedurale Texturen |
 | Ton | `js/audio.js` | Musik und Effekte mit Web Audio |
+| Vibration | `js/haptics.js` | Kurze Muster zu Ereignissen aus `G.fx` |
+| Update | `js/update.js` | Service Worker anmelden, nach einem Update neu laden |
 | Sprachen | `js/i18n.js`, `js/lang/en.js` | Funktion `t()`, englische Übersetzung |
 | PWA | `sw.js`, `manifest.webmanifest`, `icons/` | Offline-Betrieb, Installation |
 | Kopfzeilen | `_headers` | CSP und weitere Kopfzeilen für alle ausgelieferten Dateien |
@@ -116,6 +118,14 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 2. `main.js` liest Sprache, Grafikstufe und Spielstand aus `localStorage`.
 3. `scene.js` baut die Szene und rendert die Kartenbilder aus den 3D-Modellen.
 4. Der Startbildschirm erscheint. Im Browser registriert sich der Service Worker.
+
+### Update
+
+1. Der Browser vergleicht `sw.js` beim Start und bei der Rückkehr in die App mit dem Server.
+2. Ein neuer Service Worker lädt alle Dateien aus `FILES` und prüft jede gegen ihren Fingerabdruck in `HASHES`.
+3. Passt eine Datei nach drei Versuchen nicht, bleibt die bisherige Version. Der Browser versucht es später erneut.
+4. Passen alle Dateien, ersetzt der neue Cache den alten.
+5. `js/update.js` lädt die Seite einmal neu. Während einer Schlacht oder bei einem offenen Fenster wartet es.
 
 ### Zug im Feldzug
 
@@ -168,6 +178,7 @@ Alle Daten liegen im `localStorage` des Geräts:
 | `stacksiege-lang` | Sprache |
 | `stacksiege-sound` | Ton |
 | `stacksiege-quality` | Grafikstufe |
+| `stacksiege-vibrate` | Vibration an oder aus. Nicht Teil der Sicherung, siehe E14. |
 | `truegames.progress` | Fortschritt für den TrueGames-Katalog, Format v1 |
 
 ### Prüfung gespeicherter Werte
@@ -275,6 +286,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | E10 | 22.12.2026 | Kern-Module als Kopie unter `vendor/truegames-core/` | Kein Build-Schritt, keine Fremd-Hosts | npm-Paket, Laden von GitHub |
 | E13 | 23.12.2026 | Keine eigene Android-App. Ordner `android/`, Workflows und Release `android-latest` entfernt. | Die Web-App läuft als PWA und in der TrueGames-App. Eine zweite App doppelt Bau, Signierung und Tests. | Eigene App neben TrueGames |
 | E14 | 23.12.2026 | Nur eine laufende Partie sichern, nicht in der Sicherung des Spielstands | Ältere Fassungen lehnen Sicherungen mit unbekannten Schlüsseln ab. | Mehrere Partien, Teil der Sicherung |
+| E15 | 28.12.2026 | Service Worker liefert zuerst aus dem Cache, Dateien mit Fingerabdruck, Version im Cache-Namen | Bei hängendem Netz startete das Spiel nicht. Nach einem Deploy konnten sich alte und neue Dateien mischen. | Zuerst das Netz, mit oder ohne Zeitgrenze |
 
 ## 10. Qualitätsanforderungen
 
@@ -289,8 +301,11 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | Jede sichtbare Zeichenkette hat eine Übersetzung. | `node scripts/i18n-keys.mjs en` meldet fehlende und unbenutzte Einträge. |
 | Der Worker leitet Diagnose-Einträge mit der Spiel-ID `stack-td` weiter und lehnt alles andere ab. | `npm test` |
 | Falsche oder alte Spielstände verhindern den Start nicht. Jede laufende Partie lässt sich fortsetzen. | `npm test` (`tests/save.test.js`) |
-| Die CSP passt zu `index.html`, die Dateiliste des Service Workers ist vollständig. | `npm test` (`tests/headers.test.js`) |
+| Die CSP passt zu `index.html`, die Dateiliste und die Fingerabdrücke des Service Workers stimmen, die Version ist überall gleich. | `npm test` (`tests/headers.test.js`) |
 | Jede Karte ist auf dem Handy lesbar, bevor sie ausgespielt wird. Die Kartenansicht verdeckt keinen eigenen Sockel. | `npm run e2e` (`tests/cards.mjs`), auch mit `SIZE=360x640` und `SIZE=844x390` |
+| Das Spiel startet ohne Netz und bei hängendem Netz. Updates kommen von selbst an und stören keine Schlacht. | `npm run e2e` (`tests/offline.mjs`) |
+| Karten, Türme, Stack, Wellen, Booster und Schmiede folgen den Regeln. Jede Partie der KI endet. | `npm test` (`tests/game.test.js`, `tests/meta.test.js`) |
+| Ein Neuling schafft Kapitel 1 mit Touch. | `npm run e2e` (`tests/story1.mjs`), auch mit `SIZE=360x640` und `SIZE=844x390` |
 | Die Diagnose ist anfangs aus und erzeugt gültige OTLP-Dateien. | Browser-Test mit Playwright: Ein- und Ausschalten, Export, Versand auf der Worker-Adresse |
 | Das Spiel läuft lokal ohne Server-Werkzeuge. | `python3 -m http.server 8000`, dann `http://localhost:8000` öffnen |
 

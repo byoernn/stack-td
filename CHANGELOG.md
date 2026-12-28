@@ -1,0 +1,41 @@
+# Änderungen
+
+## 1.9.0 – 28.12.2026
+
+- Das Spiel startet sofort, auch bei schlechtem oder hängendem Netz.
+- Neue Versionen kommen von selbst an. Eine laufende Schlacht unterbrechen sie nicht.
+- Auf Handys vibriert das Spiel kurz beim Ausspielen, beim Bauen und bei Treffern. Der Schalter liegt neben dem Ton.
+- Auf kleinen Handys verdecken die Hinweise in den Story-Kapiteln das Feld nicht mehr.
+- Das Fenster „Kriegsrecht“ zeigt die Version.
+
+## 1.8.0 – 28.12.2026
+
+- Das Spielfeld ist schärfer und heller, die Figuren sind deutlicher und bewegen sich lebendiger.
+- Burgen zeigen Schaden und stürzen am Ende ein.
+- Handkarten verdecken sich nicht mehr. Auf dem Handy liegen seltene Knöpfe in einem Menü.
+- Die Kapitel 6 bis 8 werden schrittweise schwerer.
+- Behoben: Das Spiel brauchte mit jeder Schlacht mehr Speicher.
+
+## 1.7.0 – 28.12.2026
+
+- Der Startknopf ist immer sichtbar. Neulinge sehen zuerst nur Kapitel 1.
+- Ansturm: In langen Duellen werden alle Wellen jede Runde stärker.
+- Die Kapitel 2 und 4 enden schneller durch einen Angriff.
+
+## 1.6.0 – 28.12.2026
+
+- Der erste Tipp zeigt eine Karte groß mit Text. Der zweite Tipp oder Ziehen spielt sie aus.
+- Karten lassen sich bis zum Ende des Zugs zurücknehmen.
+- Neue Pause-Taste.
+
+## 1.5.1 – 28.12.2026
+
+- Technische Pflege ohne sichtbare Änderung.
+
+## 1.5.0 – 26.12.2026
+
+- Eine laufende Schlacht bleibt nach dem Schließen erhalten.
+- Die Zurück-Taste schließt Fenster, statt das Spiel zu verlassen.
+- Das Spiel prüft geladene Spielstände und ersetzt falsche Werte.
+
+Ältere Versionen stehen im Verlauf des Repos.

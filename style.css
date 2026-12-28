@@ -584,5 +584,16 @@ html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
   body:not(.nogame) #more{position:absolute;top:calc(100% + 6px);right:0;display:none;gap:6px;padding:6px;background:var(--panel) var(--grain);border:1px solid var(--edge);border-radius:8px;box-shadow:0 8px 24px #000c}
   body:not(.nogame) #more.on{display:flex}
   body.nogame #menu{flex-direction:column}
+  /* Offene Fenster nutzen die ganze Breite: Die Knopfspalte würde ihren Text verdecken */
+  body.nogame:has(.overlay:not(.hidden):not(#start)) #menu{display:none}
+  #menu #more .icon{width:44px;height:44px;min-height:44px}
   body:not(.nogame) #menu{z-index:7}
+}
+
+/* Kleine Handys im Hochformat: Hinweis kompakt, damit möglichst viele Sockel frei bleiben */
+@media (max-width:820px) and (max-height:720px) and (orientation:portrait){
+  #coach{padding:9px 12px;width:calc(100% - 16px);bottom:calc(var(--ch) + 134px)}
+  #coach p{font-size:14.5px;line-height:1.32;margin-bottom:6px}
+  #coach .coachrow{justify-content:flex-end}
+  #coach .coachrow button{min-height:36px;padding:3px 12px;font-size:13px}
 }

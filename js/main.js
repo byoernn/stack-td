@@ -1,5 +1,5 @@
 // Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
-import { diag, startDiag, exportDiag, summary, ONLINE } from './diag.js';
+import { diag, startDiag, exportDiag, summary, ONLINE, VERSION } from './diag.js';
 import * as Backup from './backup.js';
 import * as Resume from './resume.js';
 import * as Daily from './daily.js';
@@ -11,6 +11,8 @@ import { ACHIEVEMENTS, achTitle, checkAchievements, onAchievement, progress as x
 import * as Game from './game.js';
 import { Scene3D, PORTRAIT_SPECS } from './scene.js';
 import { Sound } from './audio.js';
+import { Haptics } from './haptics.js';
+import { watchUpdates } from './update.js';
 import { GLYPH, mapIcon } from './icons.js';
 import { createNavigation } from '../vendor/truegames-core/client/navigation.js';
 import { saveFile, openFile } from '../vendor/truegames-core/client/files.js';
@@ -20,7 +22,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const scene = new Scene3D($('c'));
-  const sound = new Sound();
+  const sound = new Sound(), haptics = new Haptics();
   let G = null, sel = null, choice = { map: 'kristall', king: 'aldric', mode: 'duel', diff: 'knappe' }, aiTimer = 0, lastLog = 0, dirty = true, toastT = 0, lastKey = '', savedPhase = '';
   let peek = null;        // Karte aus einem Stack oder der nächsten Welle, die gerade groß zu sehen ist
   let undoStack = [];     // Zustände vor jeder Karte dieses Zugs
@@ -41,6 +43,13 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const muteIcon = () => { const b = $('muteBtn'); b.innerHTML = sound.mode === 'off' ? GLYPH.soundOff : sound.mode === 'sfx' ? GLYPH.soundFx : GLYPH.soundOn; b.title = b.ariaLabel = t('Ton: {mode}', { mode: MODES[sound.mode] }); };
   muteIcon();
   $('muteBtn').onclick = () => { sound.start(); const m = { all: 'sfx', sfx: 'off', off: 'all' }[sound.mode]; sound.setMode(m); muteIcon(); toast(MODES[m]); };
+  // Vibration: Schalter nur auf Geräten, die es können
+  const VIB = () => (haptics.on ? t('Vibration: an') : t('Vibration: aus'));
+  const vibIcon = () => { const b = $('vibBtn'); b.innerHTML = haptics.on ? GLYPH.vibOn : GLYPH.vibOff; b.title = b.ariaLabel = VIB(); b.setAttribute('aria-pressed', haptics.on); };
+  $('vibBtn').hidden = !haptics.supported || !matchMedia('(pointer:coarse)').matches;
+  vibIcon();
+  $('vibBtn').onclick = () => { haptics.set(!haptics.on); vibIcon(); toast(VIB()); };
+  $('version').textContent = t('Version {v}', { v: VERSION });
   // Grafikstufe: auf Touch-Geräten und kleinen Bildschirmen standardmäßig niedrig
   let quality = 'high';
   try { quality = cleanQuality(localStorage.getItem('stacksiege-quality')) || (matchMedia('(pointer:coarse)').matches || innerWidth < 820 ? 'mid' : 'high'); } catch { /* egal */ }
@@ -957,7 +966,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
         const U = Meta.unlocks();
         $('overGold').innerHTML = gold ? `<span class="goldchip big">+${num(gold)}</span> ${why}${U.booster ? ` · <button id="overPacks" class="linkish">${t('Booster öffnen ({n} Gold)', { n: num(Meta.s.gold) })}</button>` : ''}` : '';
         const op = $('overPacks'); if (op) op.onclick = () => openColl('packs');
-        sound.play(won ? 'win' : 'lose');
+        sound.play(won ? 'win' : 'lose'); haptics.play(won ? 'win' : 'lose');
         coachStop();
         $('overTitle').textContent = title; $('overText').textContent = text;
         $('nextBtn').hidden = !next;
@@ -976,7 +985,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
       }
       if (dirty && !drag?.ghost) render();
       for (const e of G.fx) if (e.t === 'royal') royalBanner(e);
-      sound.handle(G.fx);
+      sound.handle(G.fx); haptics.handle(G.fx);
     }
     document.body.classList.toggle('nogame', !G);
     slowT = Math.max(0, slowT - dt);
@@ -987,8 +996,10 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
 
   // ---------- Als App installierbar und offline spielbar ----------
   // In der Android-App liegen alle Dateien schon lokal, dort braucht es keinen Service Worker
-  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost') && window.top === window) {
-    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline-Modus nicht verfügbar', err)));
+  // Lokal nur mit ?sw=1: Sonst zeigt der Cache beim Entwickeln alte Dateien
+  if ('serviceWorker' in navigator && window.top === window && (location.protocol === 'https:' || (location.hostname === 'localhost' && new URLSearchParams(location.search).has('sw')))) {
+    const busy = () => !!G || !!document.querySelector('.overlay:not(.hidden):not(#start)');
+    addEventListener('load', () => watchUpdates({ busy }));
   }
   let installEvt = null;
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });

@@ -9,6 +9,7 @@ wrangler.toml
 docs
 tests
 tools
+android
 scripts
 promo
 node_modules
