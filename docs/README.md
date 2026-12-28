@@ -20,4 +20,3 @@ Stand: 28.12.2026 · Status: abgenommen
 | O5 | Vorschlag: Sichtbare Texte in Sprachkataloge verschieben, wie es die TrueGames-Schreibregeln verlangen. Heute ist der deutsche Text der Schlüssel (Entscheidung E4). | offen, Inhaber entscheidet |
 | O6 | Vibration auf einem echten Handy prüfen, im Browser und in der TrueGames-App. In der App braucht sie vermutlich die Android-Berechtigung `VIBRATE`. iPhones unterstützen sie im Browser nicht. | wartet auf Test des Inhabers |
 | O9 | Die neuen Bilder und der Text aus `promo/` stehen noch nicht im Katalog `truegames-catalog`. | offen, eigener Auftrag im Katalog |
-| O10 | Das alte Release `android-latest` samt Tag liegt noch auf GitHub, obwohl es laut E13 entfernt ist. Vorschlag: löschen. | offen, Inhaber entscheidet |
