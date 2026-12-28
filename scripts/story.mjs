@@ -5,10 +5,8 @@ import * as Game from '../js/game.js';
 import { play, aiTurn } from './balance.mjs';
 import { CARDS } from '../js/data.js';
 import { CHAPTERS } from '../js/story.js';
-const mem = {};
-globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
 const { Meta } = await import('../js/meta.js');
-const { forgeAll } = await import('./progress.mjs');
+const { forgeAll } = await import('./progress.mjs');   // legt auch den Ersatz für localStorage an
 
 function chargeTurn(G) {
   for (let did = true; did;) {
@@ -35,12 +33,14 @@ for (let i = 1; i < CHAPTERS.length; i++) {
   for (const [name, bot] of Object.entries(BOTS)) {
     const rounds = []; let won = 0, late = 0, attack = 0;
     for (let n = 0; n < N; n++) {
-      Meta.load(); Object.assign(Meta.s, Meta.s, { story: i });
-      if (i >= 5) { Meta.earn(300); while (Meta.s.gold >= 100) Meta.openPack(); if (i >= 6) forgeAll(); Meta.autoFill(true); }
+      // Jede Partie beginnt mit einem frischen Spielstand und dem Gold, das die Story bis hierher gibt
+      localStorage.removeItem('stacksiege-meta'); Meta.load(); Meta.s.story = i;
+      if (i >= 5) {
+        for (const c of CHAPTERS.slice(0, i)) { Meta.earn(c.reward || 0); for (const id of c.gift || []) Meta.s.coll[id] = (Meta.s.coll[id] || 0) + 1; }
+        while (Meta.s.gold >= 100) Meta.openPack(); if (i >= 6) forgeAll(); Meta.autoFill(true);
+      }
       const o = CHAPTERS[i].opts(Meta);
       const G = bot(Game.newGame(o.map, 'aldric', { ...o, story: i }));
-      for (const k of Object.keys(mem)) delete mem[k];
-      Meta.s = null;
       rounds.push(G.round); if (G.winner === 'p') won++; if (G.round >= 25) late++;
       if (!/erschöpft/.test(G.log[G.log.length - 1].msg)) attack++;
     }

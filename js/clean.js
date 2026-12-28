@@ -45,7 +45,7 @@ export const cleanRecords = raw => entries(raw, k => has(MAPS, k), v => isInt(v)
 /** Höchste besiegte Feldzug-Stufe, -1 = keine. */
 export const cleanProgress = raw => (isInt(raw, -1, DIFF_ORDER.length - 1) ? raw : -1);
 export const cleanSound = raw => (['all', 'sfx', 'off'].includes(raw) ? raw : 'all');
-export const cleanQuality = raw => (['high', 'low'].includes(raw) ? raw : null);
+export const cleanQuality = raw => (['high', 'mid', 'low'].includes(raw) ? raw : null);
 
 const PHASES = ['play', 'wave'];
 const cardOk = c => isObj(c) && isInt(c.uid) && has(CARDS, c.id);

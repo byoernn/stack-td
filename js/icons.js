@@ -1,5 +1,6 @@
 // Kleine UI-Glyphen und die Map-Vorschau für den Startbildschirm.
 export const GLYPH = {
+  more: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
   atk: '<svg viewBox="0 0 16 16"><path d="M13.5 1.5 6 9l1 1-1.5 1.5-1-1L3 12l1 1-1.5 1.5L1 13l1.5-1.5 1 1L5 11l-1-1L5.5 8.5l1 1L14 2z"/></svg>',
   hp: '<svg viewBox="0 0 16 16"><path d="M8 14.5S1.5 10.4 1.5 5.8A3.3 3.3 0 0 1 8 4.2a3.3 3.3 0 0 1 6.5 1.6C14.5 10.4 8 14.5 8 14.5z"/></svg>',
   rng: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.5"/></svg>',

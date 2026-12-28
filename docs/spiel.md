@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.7.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.8.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -246,13 +246,13 @@ Deckbau: Das Deck hat 30 Karten. Du kannst so viele gleiche Karten nehmen, wie d
 
 ## 8. Felder
 
-| Feld | Reihen | Wege | Wetter |
-| --- | --- | --- | --- |
-| Kristall | 1 · 3 · 5 · 5 · 3 · 1 | 1 langer Schlangenpfad | Kristallfunken |
-| Zwillingspfad | 1 · 2 · 1 · 1 · 2 · 1 | 2 Wege, schmales Feld | Regen |
-| Ödland | 1 · 4 · 4 · 4 · 4 · 1 | 2 Wege, die sich in der Mitte kreuzen | Asche |
-| Doppelflanke | 1 · 3 · 5 · 5 · 3 · 1 | 2 kurze Außenwege | Glut |
-| Dreizack | 1 · 2 · 4 · 4 · 2 · 1 | 3 Wege: 2 Flanken und 1 gerader Weg durch die Mitte | Schnee |
+| Feld | Reihen | Wege | Wetter | Aussehen |
+| --- | --- | --- | --- | --- |
+| Kristall | 1 · 3 · 5 · 5 · 3 · 1 | 1 langer Schlangenpfad | Kristallfunken | blaugraue Platten, Kristalle am Rand |
+| Zwillingspfad | 1 · 2 · 1 · 1 · 2 · 1 | 2 Wege, schmales Feld | Regen | moosgrüne Platten, dichter Wald, Gräber |
+| Ödland | 1 · 4 · 4 · 4 · 4 · 1 | 2 Wege, die sich in der Mitte kreuzen | Asche | Sandstein, tote Bäume, Abendrot |
+| Doppelflanke | 1 · 3 · 5 · 5 · 3 · 1 | 2 kurze Außenwege | Glut | rötlicher Basalt, glühende Zacken |
+| Dreizack | 1 · 2 · 4 · 4 · 2 · 1 | 3 Wege: 2 Flanken und 1 gerader Weg durch die Mitte | Schnee | helle Eisplatten, verschneiter Wald |
 
 Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Sockel.
 
@@ -271,6 +271,7 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 
 - In Kapitel 1 hat deine Burg 20 Leben. Ohne einen Turm verlierst du.
 - In den Kapiteln 2 und 4 baut der Feind höchstens 2 Türme. Zusammen mit dem frühen Ansturm entscheidet so meist innerhalb von 10 Runden ein Angriff.
+- Die Kapitel 6 bis 8 steigern sich: feindliche Burg mit 24, 40 und 60 Leben, eigene Burg mit 30, 24 und 22 Leben. Der Feind spielt auf der Stufe Ritter.
 - Kapitel 2 spielt auf dem Feld Ödland, Kapitel 4 auf Dreizack.
 - Prüfskript: `node scripts/story.mjs` (Siegquote und Runden je Kapitel mit drei Bots).
 
@@ -296,7 +297,11 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 
 - Zauber zeigen beim Auslösen ihre Wirkung: Eissturm, Nebelschleier und Fluch an jedem gegnerischen Turm, Stärkungen an der eigenen Burg.
 - Beim Spezialangriff eines Königs erscheint ein Banner mit Bild und Namen des Angriffs. Rot umrandet heißt: Der Feind greift an.
-- Bei „Bewegung reduzieren“ im System erscheint das Banner ohne Animation.
+- Eine farbige Lichtkante zeigt die Seite: blau für deine Figuren und Türme, rot für die des Feindes.
+- Figuren zucken bei Treffern. Wer stirbt, kippt um. Wer die Burg erreicht, holt aus und schlägt zu. Türme haben beim Schuss einen Rückstoß.
+- Eine Burg zeigt Schaden: Ab der Hälfte ihrer Leben fehlt ein Turmdach, ab einem Viertel fehlen drei Dächer. Beide Stufen rauchen.
+- Am Ende einer Partie stürzt die besiegte Burg in Zeitlupe ein. Dann erscheint das Ergebnis, das Gold zählt hoch.
+- Bei „Bewegung reduzieren“ im System erscheint das Banner ohne Animation. Zeitlupe und Hochzählen entfallen.
 
 ## 11. Bedienung
 
@@ -316,7 +321,10 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 - „Partie verlassen“ verwirft die Partie. Wenn eine Partie offen ist und du eine neue Partie beginnst, fragt das Spiel nach und verwirft die alte.
 - Maus, Touch und Tastatur funktionieren. Karten sind mit Tab erreichbar.
 - Hoch- und Querformat funktionieren, auch auf Geräten mit Notch.
-- Grafik „hoch“ oder „niedrig“ stellst du oben rechts um. Wenn die Bildrate 5 s lang unter 25 Bildern pro Sekunde liegt, stellt das Spiel selbst auf „niedrig“.
+- Oben rechts stehen das Tempo und der Menüknopf. Dahinter liegen auf dem Handy Ton, Grafik, Chronik und Regeln. Auf großen Bildschirmen sind alle Knöpfe sichtbar.
+- Auf dem Handy liegen die Handkarten nebeneinander. Bei schmalen Karten entfallen die Symbole vor den Werten: rot ist Angriff, grün Leben, violett Reichweite.
+- Die Kamera füllt den Platz zwischen den Leisten. Ziehen dreht die Ansicht.
+- Die Grafik hat die Stufen „hoch“ (HQ), „mittel“ (MQ) und „niedrig“ (LQ). Handys beginnen mit „mittel“. Wenn die Bildrate 5 s lang unter 27 Bildern pro Sekunde liegt, geht das Spiel selbst eine Stufe tiefer.
 
 ## 12. Erfolge und Ränge
 

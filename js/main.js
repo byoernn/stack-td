@@ -43,21 +43,43 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('muteBtn').onclick = () => { sound.start(); const m = { all: 'sfx', sfx: 'off', off: 'all' }[sound.mode]; sound.setMode(m); muteIcon(); toast(MODES[m]); };
   // Grafikstufe: auf Touch-Geräten und kleinen Bildschirmen standardmäßig niedrig
   let quality = 'high';
-  try { quality = cleanQuality(localStorage.getItem('stacksiege-quality')) || (matchMedia('(pointer:coarse)').matches || innerWidth < 820 ? 'low' : 'high'); } catch { /* egal */ }
-  const applyQuality = () => { scene.setQuality(quality); const b = $('qualBtn'); b.textContent = quality === 'high' ? 'HQ' : 'LQ'; b.title = b.ariaLabel = quality === 'high' ? t('Grafik: hoch') : t('Grafik: niedrig'); };
+  try { quality = cleanQuality(localStorage.getItem('stacksiege-quality')) || (matchMedia('(pointer:coarse)').matches || innerWidth < 820 ? 'mid' : 'high'); } catch { /* egal */ }
+  const QUAL = { high: ['HQ', t('Grafik: hoch')], mid: ['MQ', t('Grafik: mittel')], low: ['LQ', t('Grafik: niedrig')] };
+  const applyQuality = () => { scene.setQuality(quality); const b = $('qualBtn'); b.textContent = QUAL[quality][0]; b.title = b.ariaLabel = QUAL[quality][1]; };
   applyQuality();
-  $('qualBtn').onclick = () => { autoQ.on = false; quality = quality === 'high' ? 'low' : 'high'; try { localStorage.setItem('stacksiege-quality', quality); } catch { /* egal */ } applyQuality(); toast(quality === 'high' ? t('Grafik: hoch') : t('Grafik: niedrig')); };
-  // Automatisch: ruckelt es auf „hoch“ einige Sekunden lang (unter 25 fps), auf „niedrig“ wechseln.
-  // Gilt nur, solange niemand die Stufe selbst gewählt hat.
+  $('qualBtn').onclick = () => { autoQ.on = false; quality = { high: 'mid', mid: 'low', low: 'high' }[quality]; try { localStorage.setItem('stacksiege-quality', quality); } catch { /* egal */ } applyQuality(); toast(QUAL[quality][1]); };
+  // Automatisch: ruckelt es 5 Sekunden lang (unter 27 fps), eine Stufe tiefer. Handys starten auf „mittel“.
+  // Gilt nur, solange niemand die Stufe selbst gewählt hat. Nur „niedrig“ wird gemerkt.
   const autoQ = { on: true, n: 0, sum: 0 };
   try { autoQ.on = !cleanQuality(localStorage.getItem('stacksiege-quality')); } catch { /* egal */ }
   function autoQuality(dtMs) {
-    if (!autoQ.on || quality !== 'high' || document.hidden || dtMs > 500) return;
+    if (!autoQ.on || quality === 'low' || document.hidden || dtMs > 500) return;
     autoQ.sum += dtMs; autoQ.n++;
     if (autoQ.sum < 5000) return;
     const avg = autoQ.sum / autoQ.n; autoQ.sum = autoQ.n = 0;
-    if (avg > 40) { quality = 'low'; autoQ.on = false; try { localStorage.setItem('stacksiege-quality', 'low'); } catch { /* egal */ } applyQuality(); toast(t('Grafik automatisch auf niedrig gestellt')); diag.log('INFO', 'quality.auto', `Bildzeit ${Math.round(avg)} ms, Grafik auf niedrig`); }
+    if (avg <= 37) return;
+    quality = quality === 'high' ? 'mid' : 'low';
+    if (quality === 'low') { autoQ.on = false; try { localStorage.setItem('stacksiege-quality', 'low'); } catch { /* egal */ } }
+    applyQuality(); toast(quality === 'mid' ? t('Grafik automatisch auf mittel gestellt') : t('Grafik automatisch auf niedrig gestellt'));
+    diag.log('INFO', 'quality.auto', `Bildzeit ${Math.round(avg)} ms, Grafik auf ${quality === 'mid' ? 'mittel' : 'niedrig'}`);
   }
+  // Menü oben rechts: Auf dem Handy liegen Ton, Grafik, Chronik und Regeln hinter einem Knopf
+  $('moreBtn').innerHTML = GLYPH.more;
+  const openMore = on => { $('more').classList.toggle('on', on); $('moreBtn').setAttribute('aria-expanded', on); };
+  $('moreBtn').onclick = () => openMore(!$('more').classList.contains('on'));
+  addEventListener('pointerdown', e => { if (!e.target.closest('#menu')) openMore(false); });
+  for (const id of ['logBtn', 'helpBtn']) $(id).addEventListener('click', () => openMore(false));
+  // Freier Bereich fürs Spielfeld: zwischen den Leisten, im niedrigen Querformat rechts neben der eigenen Leiste
+  scene.freeRect = () => {
+    const W = innerWidth, H = innerHeight;
+    if (document.body.classList.contains('nogame')) return { l: 0, t: H * 0.05, r: W, b: H * 0.95 };
+    const T = $('top').getBoundingClientRect(), B = $('bottom').getBoundingClientRect();
+    if (matchMedia('(orientation:landscape) and (max-height:520px)').matches) {
+      const R = document.querySelector('#bottom .row').getBoundingClientRect(), hand = $('hand').getBoundingClientRect();
+      return { l: R.right + 4, t: 6, r: W - 6, b: hand.top + 16 };
+    }
+    return { l: 2, t: T.bottom + (W < 820 ? 4 : 20), r: W - 2, b: B.top + 6 };
+  };
   $('logBtn').innerHTML = GLYPH.log;
   // Sprachwahl: wird gespeichert und lädt die Seite neu
   $('langSel').innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${v}</option>`).join('');
@@ -75,7 +97,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   { const p = progress(); choice.diff = DIFF_ORDER[Math.min(DIFF_ORDER.length - 1, p + 1)]; }
 
   // Weiche Trennstellen für lange Namen in schmalen Kacheln
-  const soft = s => s.replace(/(Tages|Steinmetz)(?=[a-z])/, '$1\u00AD');
+  const soft = s => s.replace(/(Tages|Steinmetz|Fleder|Skelett|Höhlen|Scha|Ramm|Spuk|Stein|Drachen|Feuer|Kriegs|Schutz|Ketten|Nebel|Bogen|Kanonen|Magier|Flammen|Königs|Häupt|Vampir|Knochen|Todes|Hohe|Belage|rungs|prie|Donner|Zita|Arkan|Pest|Sturm|Höllen|Skele|Gob)(?=[a-zß-ü])/g, '$1\u00AD');
   const MODES_UI = {
     story: { name: t('Story'), icon: '✦', desc: t('Die Grenzwacht: acht Kapitel, die dir Schritt für Schritt alles zeigen und freischalten.') },
     duel: { name: t('Feldzug'), icon: '⚔', desc: t('Duell gegen den feindlichen König. Jeder Sieg schaltet die nächste Stufe frei.') },
@@ -285,6 +307,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   nav.watch($('cardInfo'), { onBack: closeInfo });
   nav.watch($('rules'), { isOpen: () => isOpen('rules') && !asked, onBack: () => $('rules').classList.add('hidden') });
   nav.watch($('diag'), { onBack: () => $('diag').classList.add('hidden') });
+  nav.watch($('more'), { isOpen: () => $('more').classList.contains('on'), onBack: () => openMore(false) });
   nav.watch($('log'), { isOpen: () => $('log').classList.contains('on'), onBack: () => $('log').classList.remove('on') });
   new MutationObserver(() => { if (!isOpen('rules')) asked = false; watchBattle(); }).observe($('rules'), { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(watchBattle).observe($('over'), { attributes: true, attributeFilter: ['class'] });
@@ -305,10 +328,11 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   }
 
   function start(g, coachAt = 0) {
-    G = g; sel = peek = null; undoStack = []; paused = false; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
+    G = g; sel = peek = null; undoStack = []; paused = false; frameKey = ''; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
     diag.log('INFO', 'game.start', `${G.mode} ${G.mapId}${G.mode === 'duel' ? ' ' + G.diff : ''}${G.story !== null ? ' Kapitel ' + (G.story + 1) : ''}${G.daily ? ' Tagesherausforderung' : ''}`);
     if (G.phase === 'over') G.shownOver = false;
     scene.build(G);
+    document.body.classList.remove('nogame');
     scene.resetView();
     $('start').classList.add('hidden');
     $('over').classList.add('hidden');
@@ -356,7 +380,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     const st = starOf(c.id);
     return `<div class="card ${d.type} ${st > 1 ? 'starred' : ''} r-${STAR_KEY[st - 1]} ${sel === c.uid ? 'sel' : ''} ${off ? 'off' : ''}" style="--rot:${k * 4}deg;--lift:${Math.abs(k) * Math.abs(k) * 2.5}px" data-uid="${c.uid}" tabindex="0" role="button" aria-label="${esc(d.name)}${st > 1 ? ', ' + t('{n} Sterne', { n: st }) : ''}, ${t('Kosten {n}', { n: d.cost })}: ${esc(d.desc)}">
       <div class="cost">${d.cost}</div><div class="art">${img(c.id)}</div>${starsHtml(c.id)}
-      <div class="nm ${d.name.length > 13 ? 'long' : ''}">${esc(d.name)}</div><div class="tx">${cardText(c.id)}</div><div class="tp">${typeName[d.type]}</div>${badges(c.id)}</div>`;
+      <div class="nm ${d.name.length > 13 ? 'long' : ''}">${soft(esc(d.name))}</div><div class="tx">${cardText(c.id)}</div><div class="tp">${typeName[d.type]}</div>${badges(c.id)}</div>`;
   }
   function stackHtml(P) {
     return Array.from({ length: stackMax() }, (_, i) => {
@@ -413,7 +437,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     if (endless) $('pStackInfo').innerHTML = '· ' + t('Garnison {n} / {max} · Zauber wirken beim Wellenstart', { n: p.stack.length, max: stackMax() });
     else $('pStackInfo').innerHTML = p.charged ? `<span class="charged">· ${t('geladen, stürmt nächsten Zug')}</span>` : `· ${p.stack.length} / ${stackMax()}${p.stack.length === stackMax() ? ' · ' + t('Zug beenden lädt ihn') : ''}`;
     const focused = document.activeElement?.closest?.('#hand .card')?.dataset.uid;
-    $('hand').style.setProperty('--gaps', Math.max(1, p.hand.length - 1));
+    $('hand').style.setProperty('--n', Math.max(5, p.hand.length)); $('hand').classList.toggle('many', innerWidth < 820 && innerHeight > innerWidth && (innerWidth - 38) / Math.max(5, p.hand.length) < 61);   // schmale Karten: Werte ohne Symbole
     $('hand').innerHTML = p.hand.map((c, i) => cardHtml(c, p, i, p.hand.length)).join('');
     for (const el of $('hand').children) { const u = +el.dataset.uid; if (knownHand.size && !knownHand.has(u)) el.classList.add('new'); }
     knownHand = new Set(p.hand.map(c => c.uid));
@@ -438,8 +462,12 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     b.style.display = b.textContent ? '' : 'none';
     $('log').innerHTML = `<h3>${t('Chronik')}</h3>` + G.log.map(l => `<p class="${l.kind}">${esc(l.msg)}</p>`).join('');
     $('log').scrollTop = 1e6;
+    // Ändern sich die Leisten, rückt die Kamera nach
+    const fr = scene.freeRect(), fk = [fr.l, fr.t, fr.r, fr.b].map(v => Math.round(v / 6)).join();
+    if (fk !== frameKey) { frameKey = fk; document.documentElement.style.setProperty('--field', fr.t + 'px'); scene.frame(); }
   }
 
+  let frameKey = '';
   function toast(main) {
     $('toast').textContent = main;
     $('toast').classList.add('on');
@@ -489,6 +517,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('undoBtn').innerHTML = GLYPH.undo;
   $('undoBtn').onclick = undo;
   $('pauseBtn').onclick = togglePause;
+  let slowT = 0;
   let revealT = 0;
   function revealEnemy(id) {
     const d = CARDS[id], el = $('reveal');
@@ -934,14 +963,24 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
         $('nextBtn').hidden = !next;
         if (next) $('nextBtn').textContent = nextLabel;
         $('retryBtn').hidden = false;
-        setTimeout(() => $('over').classList.remove('hidden'), 1400);
+        // Höhepunkt: Die Burg stürzt in Zeitlupe ein, dann erscheint das Ergebnis und das Gold zählt hoch
+        const ended = G; slowT = reduced ? 0 : 1.6;
+        setTimeout(() => {
+          if (G !== ended) return;
+          $('over').classList.remove('hidden');
+          const chip = gold && !reduced && document.querySelector('#overGold .goldchip');
+          if (!chip) return;
+          const t0 = performance.now(), step = now => { const k = Math.min(1, (now - t0) / 900); chip.textContent = '+' + num(Math.round(gold * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(step); };
+          chip.textContent = '+0'; requestAnimationFrame(step);
+        }, 2600);
       }
       if (dirty && !drag?.ghost) render();
       for (const e of G.fx) if (e.t === 'royal') royalBanner(e);
       sound.handle(G.fx);
     }
     document.body.classList.toggle('nogame', !G);
-    scene.sync(G, hold ? 0 : dt);
+    slowT = Math.max(0, slowT - dt);
+    scene.sync(G, hold ? 0 : slowT > 0 ? dt * 0.55 : dt);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

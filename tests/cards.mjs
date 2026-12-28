@@ -66,6 +66,20 @@ try {
   await page.locator('#undoBtn').tap();
   await expect('Zurücknehmen', { view: false, stack: [], energy: 7, hand: 8 });
 
+  // Volle Hand: Karten verdecken sich nicht, Namen und Werte passen in die Karte
+  await page.waitForFunction(() => !document.getElementById('hand').getAnimations({ subtree: true }).length);
+  const bad = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll('#hand .card')].map((c) => ({ c, r: c.getBoundingClientRect() })), out = [];
+    cards.forEach(({ c, r }, i) => {
+      if (i && cards[i - 1].r.right > r.left + 1) out.push('überdeckt ' + i);
+      for (const q of c.querySelectorAll('.nm,.badge')) {
+        const range = document.createRange(); range.selectNodeContents(q); const b = range.getBoundingClientRect();
+        if (b.left < r.left - 3 || b.right > r.right + 3 || b.bottom > r.bottom + 1) out.push(q.textContent + ' ragt heraus');
+      }
+    });
+    return out;
+  });
+  assert.deepEqual(bad, [], 'Karten der Hand sind ganz lesbar'); console.log('ok Hand ganz lesbar');
   await tapCard('archer');
   await expect('Turm gewählt', { view: true, towers: 0 });
   await shot('turm');

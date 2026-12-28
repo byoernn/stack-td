@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.7.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.8.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -210,11 +210,22 @@ Alle Daten liegen im `localStorage` des Geräts:
 
 ### Grafikstufen
 
-- „hoch“: Bloom, Pixeldichte bis 1,5, Schattenkarte mit 2048 px, 260 Glutpartikel.
-- „niedrig“: kein Bloom, Pixeldichte 1, Schattenkarte mit 1024 px, 90 Glutpartikel.
-- Auf Touch-Geräten und unter 820 px Breite startet das Spiel mit „niedrig“.
-- Wenn die mittlere Bildzeit 5 s lang über 40 ms liegt, stellt das Spiel auf „niedrig“. Eine Wahl der Person hat Vorrang.
+| Stufe | Bloom | Pixeldichte | Kantenglättung | Schattenkarte | Wetterpunkte |
+| --- | --- | --- | --- | --- | --- |
+| „hoch“ | ja | bis 2 | 4-fach | 2048 px | 210 |
+| „mittel“ | nein | bis 1,75 | 4-fach | 1536 px | 100 |
+| „niedrig“ | nein | 1 | nein | 1024 px | 100 |
+
+- Auf Touch-Geräten und unter 820 px Breite startet das Spiel mit „mittel“, sonst mit „hoch“.
+- Wenn die mittlere Bildzeit 5 s lang über 37 ms liegt, geht das Spiel eine Stufe tiefer. Es merkt sich nur „niedrig“. Eine Wahl der Person hat Vorrang.
 - Wenn die GPU keine Halbfloat-Puffer kann, rendert die Nachbearbeitung mit 8 Bit und ohne Bloom.
+
+### Grafikspeicher und Modelle
+
+- `js/gfx/models.js` baut jedes Modell einmal als Vorlage. Figuren, Türme und Burgen auf dem Feld sind Kopien mit geteilten Geometrien und Materialien (`userData.shared`).
+- `compact()` fasst unbewegte Teile mit gleichem Material zusammen. Das spart Zeichenaufrufe.
+- `free()` gibt beim Neuaufbau und beim Entfernen alles frei, was nicht geteilt ist. Eigene Geometrien und Materialien darfst du nicht als geteilt markieren.
+- `Scene3D.frame()` wählt Abstand und Neigung der Kamera. Der freie Bereich kommt aus `scene.freeRect()` in `js/main.js`.
 
 ### Fehler und Diagnose
 
@@ -273,6 +284,8 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | Die Story-Kapitel 2 und 4 enden meist innerhalb von 10 Runden durch einen Angriff. | `node scripts/story.mjs` misst Siegquote und Runden je Kapitel mit drei Bots. |
 | Lange Duelle werden schrittweise gefährlicher. Partien aus älteren Versionen laufen weiter. | `npm test` (`tests/duel.test.js`) |
 | Der Startknopf ist auf jedem Handy ohne Scrollen sichtbar. | `npm run e2e` (`tests/start.mjs`), auch mit `SIZE=360x640` und `SIZE=844x390` |
+| Der Grafikspeicher wächst nicht mit der Zahl der Partien. Jede Grafikstufe zeichnet ein Bild. | `npm run e2e` (`tests/gfx.mjs`) |
+| Die Story-Kapitel 6 bis 8 werden schrittweise schwerer. | `node scripts/story.mjs`: Bots gewinnen rund 85, 77 und 69 % |
 | Jede sichtbare Zeichenkette hat eine Übersetzung. | `node scripts/i18n-keys.mjs en` meldet fehlende und unbenutzte Einträge. |
 | Der Worker leitet Diagnose-Einträge mit der Spiel-ID `stack-td` weiter und lehnt alles andere ab. | `npm test` |
 | Falsche oder alte Spielstände verhindern den Start nicht. Jede laufende Partie lässt sich fortsetzen. | `npm test` (`tests/save.test.js`) |
@@ -318,7 +331,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Feldzug-Stufe | Schwierigkeit der KI, von Knappe bis Weltenende |
 | Garnison | Monster im Stack in der Endlosen Belagerung. Sie blocken Feinde an der Burg. |
 | Glut | Energie, mit der eine Person Karten bezahlt |
-| Grafikstufe | Einstellung „hoch“ oder „niedrig“ für Effekte und Auflösung |
+| Grafikstufe | Einstellung „hoch“, „mittel“ oder „niedrig“ für Effekte und Auflösung |
 | Halbfloat-Puffer | Grafikspeicher mit 16-Bit-Gleitkommawerten für die Nachbearbeitung |
 | Horde | Die feindlichen Monster der Endlosen Belagerung |
 | Importmap | Tabelle in `index.html`, die Modulnamen wie `three` Dateien zuordnet |
