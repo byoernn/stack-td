@@ -1,6 +1,6 @@
 # Stack & Siege
 
-Stand: 28.12.2026 · Status: spielbar, Version 1.9.0
+Stand: 28.12.2026 · Status: spielbar, Version 1.10.0
 
 **[▶ Jetzt im Browser spielen](https://stack-td.byoernn.workers.dev)**: kostenlos, ohne Installation, auf Desktop und Handy.
 
@@ -51,6 +51,8 @@ ES-Module brauchen einen Webserver. Ein Doppelklick auf `index.html` funktionier
 | `node scripts/daily.mjs` | Siegquote in der Tagesherausforderung über 28 Tage |
 | `node scripts/progress.mjs` | Fortschritt eines simulierten Spielers über Hunderte Partien |
 | `node scripts/balance.mjs` | Vergleich von Sternkurven |
+| `node scripts/sell.mjs` | Prüft, ob sich der Abriss von Türmen ausnutzen lässt |
+| `node scripts/promo.mjs` | Erzeugt die Katalogbilder in `promo/` (braucht Playwright) |
 | `node scripts/i18n-keys.mjs en` | Fehlende und unbenutzte Übersetzungen |
 | `npm install`, dann `npm test` | Tests von Worker, Spielständen und Regeln |
 | `npm run e2e` | Browser-Tests mit Touch (braucht Playwright) |

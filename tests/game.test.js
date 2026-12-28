@@ -50,6 +50,19 @@ test('Türme: nur eigene Seite, gleicher Turm stapelt bis zur Höchststufe', () 
   assert.ok(!Game.validSlots(G, 'p', 'archer').includes(mine.id));
 });
 
+test('Abriss: halbe Glut zurück, Sockel frei, nur eigene Türme im eigenen Zug, nie Gewinn', () => {
+  const G = empty(duel()), s = tower(G, 'p', 'cannon', 3), foe = tower(G, 'e');
+  assert.ok(Game.sellTower(G, 'p', foe.id)); assert.ok(Game.sellTower(G, 'e', foe.id));
+  G.players.p.energy = 1;
+  assert.equal(Game.sellTower(G, 'p', s.id), '');
+  assert.deepEqual([s.tower, G.players.p.energy], [null, 1 + 4]);
+  assert.ok(Game.sellTower(G, 'p', s.id), 'Sockel ist leer');
+  assert.ok(Game.validSlots(G, 'p', 'mage').includes(s.id), 'anderer Turm passt jetzt');
+  for (const [kind, c] of Object.entries(CARDS)) if (c.type === 'tower' && !c.base) for (let level = 1; level <= RULES.maxLevel; level++) assert.ok(Game.sellValue({ kind, level }) < c.cost * level);
+  stack(G, 'p', 'orc'); Game.release(G, 'p'); tower(G, 'p');
+  assert.ok(Game.sellTower(G, 'p', G.slots.find(s => s.side === 'p' && s.tower).id), 'nicht während einer Welle');
+});
+
 test('Voller Stack lädt, warnt einen Zug vor und stürmt mit Bonus', () => {
   const G = empty(duel({ stackMax: 3 }));
   stack(G, 'p', 'orc', 'orc', 'orc');

@@ -1,0 +1,22 @@
+name: Tests
+
+# Regeltests bei jedem Push. Vor dem Deploy laufen sie zusätzlich in Cloudflare (wrangler.toml, [build]).
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run release:check
+      - run: npm test

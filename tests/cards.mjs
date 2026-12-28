@@ -94,6 +94,16 @@ try {
   s = await slot();
   await drag(await at('archer'), s, () => shot('ziehen'));
   await expect('Turm auf den Sockel gezogen', { towers: 1, energy: 5, view: false });
+  // Eigenen Turm antippen, abreißen und den Abriss zurücknehmen
+  await page.waitForTimeout(600); await page.touchscreen.tap(s.x, s.y);
+  await expect('Turm groß zu sehen', { view: true, towers: 1 }); await shot('abriss');
+  const sell = page.locator('[data-view=sell]'), sb = await sell.boundingBox();
+  assert.ok(sb.height >= 44 && sb.x >= 0 && sb.y + sb.height <= height, 'Knopf zum Abreißen ist erreichbar');
+  assert.match(await sell.textContent(), /1 Glut/);
+  await sell.tap(); await expect('Turm abgerissen', { view: false, towers: 0, energy: 6 });
+  await page.locator('#undoBtn').tap(); await expect('Abriss zurückgenommen', { towers: 1, energy: 5 });
+  await page.touchscreen.tap(s.x, s.y); await page.waitForTimeout(400);
+  await page.locator('[data-view=close]').tap(); await expect('Turmansicht geschlossen', { view: false, towers: 1 });
   const from = await at('goblin');
   await drag(from, { x: from.x, y: from.y - 20 });
   await expect('Kurz gezogen spielt nichts aus', { stack: [], energy: 5 });

@@ -267,6 +267,22 @@ export function playCard(G, pid, uid, slotId) {
   return '';
 }
 
+/** Glut für den Abriss: Anteil der Kosten aller gestapelten Karten, ohne Aufschlag für Sterne. */
+export const sellValue = tower => Math.floor(CARDS[tower.kind].cost * tower.level * RULES.sellBack);
+
+/** Reißt einen eigenen Turm ab. Gibt '' oder den Grund zurück, warum es nicht geht. Die Glut verfällt am Zugende. */
+export function sellTower(G, pid, slotId) {
+  if (G.phase !== 'play' || G.turn !== pid) return t('Nicht dein Zug.');
+  const s = G.slots.find(s => s.id === slotId);
+  if (!s?.tower || s.side !== pid) return t('Dort steht kein eigener Turm.');
+  const n = sellValue(s.tower);
+  G.players[pid].energy += n;
+  log(G, t('{who}: {card} abgerissen, {n} Glut zurück.', { who: who(pid), card: CARDS[s.tower.kind].name, n }), pid);
+  fx(G, { t: 'boom', x: s.x, z: s.z, big: true });
+  s.tower = null;
+  return '';
+}
+
 export function release(G, pid) {
   if (G.phase !== 'play' || G.turn !== pid) return t('Nicht dein Zug.');
   if (G.mode === 'endless') return t('Im Endlosmodus verteidigt dein Stack die Burg.');

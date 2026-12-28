@@ -7,6 +7,10 @@ workers_dev = true
 # Keine öffentlichen Vorschau-Adressen für einzelne Versionen
 preview_urls = false
 
+# Tests vor jedem Deploy: Schlägt einer fehl, bricht "wrangler deploy" ab und die bisherige Version bleibt live.
+[build]
+command = "npm test"
+
 [assets]
 directory = "."
 binding = "ASSETS"

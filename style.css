@@ -329,6 +329,8 @@ body.viewing #banner{opacity:0}
 .bctext p{margin:0}.bctext p+p{margin-top:6px}
 .bchint,.bcwhy{margin:10px 0 0;font-size:15px;font-weight:700;color:var(--gold-hi)}
 .bcwhy{color:#ff9b88}
+.sellbtn{display:block;width:100%;min-height:44px;margin-top:10px;font-size:16px}
+.embers b{font-size:12.5px;line-height:1;color:#ffb25a}
 .sock[data-id]{cursor:pointer}
 .stackrow{display:flex;gap:6px;align-items:center;min-width:0}
 .stackrow .stack{min-width:0}

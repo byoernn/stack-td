@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.9.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.10.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -49,6 +49,14 @@ Wenn das Deck leer ist, mischt das Spiel den Ablagestapel neu. Das Deck geht nie
 - Wenn du einen gleichen Turm auf denselben Sockel spielst, steigt die Turmstufe um 1.
 - Die höchste Turmstufe ist 5.
 - Der Turm übernimmt den höchsten Stern der Karten im Stapel.
+
+### Türme abreißen
+
+- In deinem Zug reißt du einen eigenen Turm ab: Tippe ihn an, dann auf „Abreißen“.
+- Du bekommst die Hälfte der Glut-Kosten aller gestapelten Karten zurück, abgerundet. Der Aufschlag für Sterne zählt nicht.
+- Die Glut gilt nur in diesem Zug. Der Sockel ist sofort frei.
+- Bis zum Zugende oder Auslösen kannst du den Abriss zurücknehmen.
+- Der Gegner reißt keine Türme ab.
 
 ### Stack und Welle
 

@@ -13,6 +13,7 @@ export const RULES = {
   energyBase: 2,   // Energie pro Zug = min(base + Zugnummer, cap)
   energyCap: 7,
   fullBonus: 1.5,  // voll geladener Stack: Leben und Angriff ×1.5
+  sellBack: 0.5,   // Abriss: Anteil der verbauten Glut, den es zurückgibt (abgerundet)
   spawnGap: 0.55,  // Sekunden zwischen zwei Monstern einer Welle
   surgeFrom: 8,    // Ansturm im Duell: ab dieser Runde werden alle Wellen stärker …
   surgeStep: 0.15, // … um diesen Anteil je Runde (Leben und Angriff)

@@ -2,7 +2,7 @@
 // Alle Dateien kommen zuerst aus dem Cache. Eine neue Version ersetzt den Cache als Ganzes.
 // Nach jeder Änderung an einer Datei aus FILES: node tools/sw-hashes.mjs. Bei jeder Version den Cache-Namen anheben.
 const PREFIX = 'stacksiege-';
-const CACHE = PREFIX + 'v1.9.0';
+const CACHE = PREFIX + 'v1.10.0';
 // './' steht für index.html
 const FILES = [
   "./",
@@ -66,8 +66,8 @@ const FILES = [
 
 // Fingerabdrücke (SHA-256, gekürzt), erzeugt mit tools/sw-hashes.mjs
 const HASHES = {
-  "./": '8a01a46505c308ff',
-  "style.css": 'e48f821342f81825',
+  "./": 'addeb433280226f3',
+  "style.css": '1c01dfe85f87fe9b',
   "fonts/alegreya-sans-latin-1.woff2": 'b2a5a35a2563a2f9',
   "fonts/alegreya-sans-latin-3.woff2": '55b61d22cc7afd0b',
   "fonts/alegreya-sans-latin-5.woff2": '5acd19a588614d23',
@@ -90,21 +90,21 @@ const HASHES = {
   "js/resume.js": '6b55bd073e19a6c2',
   "js/daily.js": '6d846c790308d5d4',
   "js/audio.js": 'b2a56bf1b6341c60',
-  "js/data.js": '6a2790e59ada11bf',
-  "js/game.js": '33daa060c9249403',
+  "js/data.js": 'c55e357302448056',
+  "js/game.js": '5baab853be45813b',
   "js/gfx/models.js": '71380b83531efb7f',
   "js/gfx/textures.js": '41fecd605c33f476',
   "js/haptics.js": '11398e1f05e7fe21',
   "js/i18n.js": '83240bbff443ff6e',
-  "js/diag.js": 'f459d09ea18636bc',
+  "js/diag.js": 'c3af0523e6f14daa',
   "vendor/truegames-core/client/diag.js": 'b7713e39cac0d0ad',
   "vendor/truegames-core/client/files.js": 'c314a6e13eabc805',
   "vendor/truegames-core/client/navigation.js": '305a28d5b728c529',
   "vendor/truegames-core/shared/diag.js": '63617e7454f019d0',
   "vendor/truegames-core/shared/engine.js": '89512476965b642a',
   "js/icons.js": '00389b56c337b9d6',
-  "js/lang/en.js": 'f89bfb7cec444cdf',
-  "js/main.js": '71423a6de9b21a3b',
+  "js/lang/en.js": '5032610e3063cb89',
+  "js/main.js": '715a081c22d54b29',
   "js/meta.js": 'bd8779fe41d02d45',
   "js/story.js": '3fd9e9ab27a69f76',
   "js/update.js": '6baeb2d6e78e4a87',

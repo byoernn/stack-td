@@ -24,5 +24,6 @@ if (lang) {
   const table = (await import(root + `js/lang/${lang}.js`)).default;
   const miss = [...keys].filter(k => !(k in table));
   const extra = Object.keys(table).filter(k => !keys.has(k));
+  if (miss.length) process.exitCode = 1; // für release:check
   console.log(JSON.stringify({ total: keys.size, missing: miss, unused: extra }, null, 1));
 } else console.log(JSON.stringify([...keys], null, 1));

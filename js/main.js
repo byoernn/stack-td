@@ -25,7 +25,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const sound = new Sound(), haptics = new Haptics();
   let G = null, sel = null, choice = { map: 'kristall', king: 'aldric', mode: 'duel', diff: 'knappe' }, aiTimer = 0, lastLog = 0, dirty = true, toastT = 0, lastKey = '', savedPhase = '';
   let peek = null;        // Karte aus einem Stack oder der nächsten Welle, die gerade groß zu sehen ist
-  let undoStack = [];     // Zustände vor jeder Karte dieses Zugs
+  let tow = null;         // eigener Turm, der gerade groß zu sehen ist (Sockel-ID)
+  let undoStack = [];     // Zustände vor jeder Karte und jedem Abriss dieses Zugs
   let paused = false;
   let PORT = {};
   const img = id => { const k = baseOf(id); return PORT[k] ? `<img src="${PORT[k]}" alt="">` : ''; };
@@ -337,7 +338,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   }
 
   function start(g, coachAt = 0) {
-    G = g; sel = peek = null; undoStack = []; paused = false; frameKey = ''; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
+    G = g; sel = peek = tow = null; undoStack = []; paused = false; frameKey = ''; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
     diag.log('INFO', 'game.start', `${G.mode} ${G.mapId}${G.mode === 'duel' ? ' ' + G.diff : ''}${G.story !== null ? ' Kapitel ' + (G.story + 1) : ''}${G.daily ? ' Tagesherausforderung' : ''}`);
     if (G.phase === 'over') G.shownOver = false;
     scene.build(G);
@@ -401,10 +402,11 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   }
   function kingHtml(P, pid) {
     const k = KINGS[P.king];
-    const en = Array.from({ length: G && G.mode === 'endless' ? 9 : RULES.energyCap }, (_, i) => `<i class="${i < P.energy ? 'on' : ''}"></i>`).join('');
+    const pips = G && G.mode === 'endless' ? 9 : RULES.energyCap; // mehr Glut gibt es nur durch Abriss
+    const en = Array.from({ length: pips }, (_, i) => `<i class="${i < P.energy ? 'on' : ''}"></i>`).join('');
     return `<div class="portrait">${img('k_' + P.king)}</div><div class="info">
       <div class="name">${k.name}</div><div class="vial"><i style="width:${Math.min(100, P.hp / (G.maxHp?.[pid] || RULES.kingHp) * 100)}%"></i></div>
-      <div class="meta"><span><b>${P.hp}</b> / ${G.maxHp?.[pid] || RULES.kingHp}</span>${pid === 'p' ? `<span class="embers" title="${t('Glut {n}', { n: P.energy })}">${en}</span>` : `<span>${t('Hand')} <b>${P.hand.length}</b></span>`}<span>${t('Deck')} <b>${P.deck.length}</b></span></div></div>`;
+      <div class="meta"><span><b>${P.hp}</b> / ${G.maxHp?.[pid] || RULES.kingHp}</span>${pid === 'p' ? `<span class="embers" title="${t('Glut {n}', { n: P.energy })}">${en}${P.energy > pips ? `<b>+${P.energy - pips}</b>` : ''}</span>` : `<span>${t('Hand')} <b>${P.hand.length}</b></span>`}<span>${t('Deck')} <b>${P.deck.length}</b></span></div></div>`;
   }
 
   function waveHtml() {
@@ -426,7 +428,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   function render() {
     if (!G) return;
     const p = G.players.p, e = G.players.e;
-    const key = JSON.stringify([G.turn, G.phase, G.round, G.waveNo, G.speed, sel, peek, paused, undoStack.length, G.log.length, Object.keys(PORT).length, G.wave && [G.wave.attacker, G.wave.full],
+    const key = JSON.stringify([G.turn, G.phase, G.round, G.waveNo, G.speed, sel, peek, tow, paused, undoStack.length, G.log.length, Object.keys(PORT).length, G.wave && [G.wave.attacker, G.wave.full],
       [p, e].map(P => [P.hp, P.energy, P.charged, P.deck.length, P.hand.map(c => c.uid), P.stack.map(c => c.id + c.hp)])]);
     dirty = false;
     if (key === lastKey) return;
@@ -502,10 +504,11 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     f.animate([{ transform: 'translate(0,-20px) scale(1.1)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(${to.scale || 0.35}) rotate(${to.rot || 0}deg)`, opacity: 0.2 }], { duration: 480, easing: 'cubic-bezier(.5,0,.75,0)' }).onfinish = () => f.remove();
   }
   const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+  const snapshot = () => ({ G: JSON.stringify({ ...G, fx: [] }), coach: coachI });
   function playFromHand(uid, slotId, quiet) {
     const el = document.querySelector(`#hand .card[data-uid="${uid}"]`);
     const P = G.players.p, idx = P.stack.length;
-    const before = { G: JSON.stringify({ ...G, fx: [] }), coach: coachI };
+    const before = snapshot();
     const err = Game.playCard(G, 'p', uid, slotId);
     if (!err) undoStack.push(before);
     if (!err && el && !quiet) {
@@ -564,7 +567,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('coachSkip').onclick = () => coachStop();
 
   // ---------- Eingaben ----------
-  function deselect() { sel = peek = null; scene.highlight([]); if (G) scene.showRange(G, null); dirty = true; }
+  function deselect() { sel = peek = tow = null; scene.highlight([]); if (G) scene.showRange(G, null); dirty = true; }
   function act(err) { if (err) { toast(err); sound.play('deny'); } else dirty = true; }
   function clickCard(uid) {
     const c = G && G.phase !== 'over' && G.players.p.hand.find(c => c.uid === uid);
@@ -584,19 +587,36 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     return ids.length ? Game.canPlay(G, 'p', c.uid, ids[0]) : t('Kein freier Sockel für diesen Turm.');
   }
   function playSel(slotId, quiet) { const err = playFromHand(sel, slotId, quiet); if (!err) deselect(); act(err); }
+  function sell() {
+    const before = snapshot(), err = Game.sellTower(G, 'p', tow);
+    if (!err) { undoStack.push(before); haptics.play('build'); deselect(); }
+    act(err);
+  }
+  const ownTower = id => (G?.phase === 'play' && G.turn === 'p' && G.slots.find(s => s.id === id && s.side === 'p')?.tower) || null;
+  /** Eigener Turm groß, mit den Werten seiner Stufe und dem Knopf zum Abreißen. */
+  function towerView(tw) {
+    const s = Game.towerStats(tw.kind, tw.level, tw.star || 1), id = starId(tw.kind, tw.star || 1), n = Game.sellValue(tw);
+    return `<div class="bc tower r-${STAR_KEY[(tw.star || 1) - 1]}"><div class="bcart">${img(id)}</div><div class="bcmain">
+      <h3>${esc(CARDS[id].name)}</h3><p class="bcmeta">${t('Stufe {n} von {max}', { n: tw.level, max: G.maxLevel })} · ${t('{n} Schuss/s', { n: num(+s.rate.toFixed(2)) })}${tw.star > 1 ? ` · <span class="bcstars">${'★'.repeat(tw.star)}</span>` : ''}</p>
+      <p class="bcfacts"><span>${GLYPH.atk}${t('Schaden')} <b>${num(s.dmg)}</b></span><span>${GLYPH.rng}${t('Reichweite')} <b>${num(+s.range.toFixed(2))}</b></span></p></div>
+      <div class="bctext"><p>${esc(CARDS[id].desc)}</p></div></div><button class="sellbtn" data-view="sell">${t('Abreißen: {n} Glut zurück', { n })}</button>`;
+  }
   // Kartenansicht in der Partie: über der feindlichen Hälfte, damit die eigenen Sockel frei bleiben
   function renderView() {
     const c = selCard(), id = c ? c.id : peek, box = $('cardView');
     if (!c) sel = null;
     scene.highlight(selTower() ? Game.validSlots(G, 'p', c.id) : []);
-    box.hidden = !id || G.phase === 'over';
+    const tw = ownTower(tow);
+    if (tow && !tw) { tow = null; scene.showRange(G, null); }
+    box.hidden = !(id || tw) || G.phase === 'over';
     document.body.classList.toggle('viewing', !box.hidden);
     if (box.hidden) { box.innerHTML = ''; return; }
+    if (tw) { box.innerHTML = `<button class="icon bcclose" data-view="close" aria-label="${t('Schließen')}">✕</button>${towerView(tw)}`; return; }
     const why = c ? whyNot(c) : '', tower = CARDS[id].type === 'tower';
     box.innerHTML = `<button class="icon bcclose" data-view="close" aria-label="${t('Schließen')}">✕</button>${bigCard(id, G.mode)}
       ${!c ? '' : why ? `<p class="bcwhy">${why}</p>` : tower ? `<p class="bchint">${t('Tippe auf einen leuchtenden Sockel.')}</p>` : `<button class="primary" data-view="play">${t('In den Stack legen')}</button>`}`;
   }
-  $('cardView').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (!b) return; if (b.dataset.view === 'play') playSel(); else deselect(); });
+  $('cardView').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (!b) return; if (b.dataset.view === 'play') playSel(); else if (b.dataset.view === 'sell') sell(); else deselect(); });
   for (const id of ['pStack', 'eStack']) {
     const show = e => { const s = e.target.closest('[data-id]'); if (!s || !G) return; const next = peek === s.dataset.id ? null : s.dataset.id; deselect(); peek = next; };
     $(id).addEventListener('click', show);
@@ -648,7 +668,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || !G) return;
     const id = scene.pick(e.clientX, e.clientY);
     if (id && selTower()) playSel(id);
-    else if (sel || peek) deselect();
+    else if (ownTower(id) && tow !== id) { deselect(); tow = id; $('tip').style.display = 'none'; scene.showRange(G, id, ownTower(id).kind); }
+    else if (sel || peek || tow) deselect();
     else if (e.pointerType !== 'mouse') { towerTip(e); clearTimeout(window.__tipT); window.__tipT = setTimeout(() => { $('tip').style.display = 'none'; scene.showRange(G, null); }, 2500); }
   });
   function towerTip(e) {
@@ -666,7 +687,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   }
   $('c').addEventListener('pointerleave', () => { $('tip').style.display = 'none'; });
   $('c').addEventListener('pointermove', e => {
-    if (G && !sel && e.pointerType === 'mouse') towerTip(e);
+    if (G && !sel && !tow && e.pointerType === 'mouse') towerTip(e);
     if (!G || !selTower()) return;
     const c = G.players.p.hand.find(c => c.uid === sel);
     scene.showRange(G, scene.pick(e.clientX, e.clientY), c && c.id);

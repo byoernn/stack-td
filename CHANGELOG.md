@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.10.0 – 28.12.2026
+
+- Eigene Türme lassen sich abreißen: Tippe den Turm an. Du bekommst die Hälfte seiner Glut zurück und kannst den Abriss bis zum Ende des Zugs zurücknehmen.
+- Ein Tipp auf einen eigenen Turm zeigt seine Werte groß.
+
 ## 1.9.0 – 28.12.2026
 
 - Das Spiel startet sofort, auch bei schlechtem oder hängendem Netz.

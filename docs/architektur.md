@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.9.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.10.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -102,7 +102,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Abhängigkeit des Workers | `package.json` | `truegames-core` 0.14.0. Wrangler bündelt daraus nur `handleDiag()`. Das Spiel selbst nutzt die Kopie unter `vendor/`. |
 | Worker-Tests | `tests/worker.test.js` | Prüft die Weiterleitung mit nachgebauten Bindings, `npm test` |
 | Werkzeuge | `scripts/` | Balancing-Simulationen, Prüfung der Übersetzung |
-| Katalogbilder | `promo/de/`, `promo/en/` | Cover mit 1920 × 1080 px und je 5 Screenshots für Handy, Tablet und Desktop |
+| Katalogbilder | `promo/de/`, `promo/en/` | Cover mit 1920 × 1080 px und je 5 Screenshots für Handy, Tablet und Desktop. Erzeugt mit `scripts/promo.mjs` und `scripts/promo-klein.py`. |
 | Kern-Auszug | `vendor/truegames-core/` | `createDiag()`, `redact()` und `saveFile()` aus `truegames-core` 0.8.1, unverändert kopiert |
 | Drittcode | `vendor/`, `fonts/` | Three.js r170 (MIT-Lizenz), Schriften (SIL Open Font License) |
 
@@ -146,7 +146,8 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 
 | Ziel | Weg | Auslöser |
 | --- | --- | --- |
-| Worker `stack-td` | Cloudflare Workers Builds: Abhängigkeiten installieren, dann `npx wrangler deploy`. Static Assets aus dem Repo, ohne `.assetsignore`-Einträge. | Push auf `main` (verbunden seit 23.12.2026, eigenes Build-Token „stack-td build token“) |
+| Worker `stack-td` | Cloudflare Workers Builds: Abhängigkeiten installieren, dann `npx wrangler deploy`. Static Assets aus dem Repo, ohne `.assetsignore`-Einträge. Vorher laufen die Tests (`[build]` in `wrangler.toml`). Schlägt einer fehl, bleibt die bisherige Version live. | Push auf `main` (verbunden seit 23.12.2026, eigenes Build-Token „stack-td build token“) |
+| GitHub Actions | `test.yml`: Tests bei jedem Push. `release.yml`: legt Tag und Release an, Text aus `CHANGELOG.md`. | Release: Push auf `main` mit neuer `version.txt` |
 | TrueGames-App | Katalog-Eintrag `promo/catalog.json` mit der Worker-Adresse | Pflege im Katalog `truegames-catalog` |
 
 ### Worker einrichten
@@ -286,6 +287,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | E10 | 22.12.2026 | Kern-Module als Kopie unter `vendor/truegames-core/` | Kein Build-Schritt, keine Fremd-Hosts | npm-Paket, Laden von GitHub |
 | E13 | 23.12.2026 | Keine eigene Android-App. Ordner `android/`, Workflows und Release `android-latest` entfernt. | Die Web-App läuft als PWA und in der TrueGames-App. Eine zweite App doppelt Bau, Signierung und Tests. | Eigene App neben TrueGames |
 | E14 | 23.12.2026 | Nur eine laufende Partie sichern, nicht in der Sicherung des Spielstands | Ältere Fassungen lehnen Sicherungen mit unbekannten Schlüsseln ab. | Mehrere Partien, Teil der Sicherung |
+| E16 | 28.12.2026 | Abriss gibt die Hälfte der verbauten Glut zurück, ohne Aufschlag für Sterne | Ein Fehlbau war endgültig. Simulation: Mit 25, 34 und 50 % ändern sich die Siegquoten der Bots nicht messbar. | Volle Rückgabe, Karte zurück auf die Hand |
 | E15 | 28.12.2026 | Service Worker liefert zuerst aus dem Cache, Dateien mit Fingerabdruck, Version im Cache-Namen | Bei hängendem Netz startete das Spiel nicht. Nach einem Deploy konnten sich alte und neue Dateien mischen. | Zuerst das Netz, mit oder ohne Zeitgrenze |
 
 ## 10. Qualitätsanforderungen
@@ -305,6 +307,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | Jede Karte ist auf dem Handy lesbar, bevor sie ausgespielt wird. Die Kartenansicht verdeckt keinen eigenen Sockel. | `npm run e2e` (`tests/cards.mjs`), auch mit `SIZE=360x640` und `SIZE=844x390` |
 | Das Spiel startet ohne Netz und bei hängendem Netz. Updates kommen von selbst an und stören keine Schlacht. | `npm run e2e` (`tests/offline.mjs`) |
 | Karten, Türme, Stack, Wellen, Booster und Schmiede folgen den Regeln. Jede Partie der KI endet. | `npm test` (`tests/game.test.js`, `tests/meta.test.js`) |
+| Der Abriss von Türmen bringt keinen Vorteil beim Angriff. | `node scripts/sell.mjs`: höchstens 5 Punkte mehr Siege |
 | Ein Neuling schafft Kapitel 1 mit Touch. | `npm run e2e` (`tests/story1.mjs`), auch mit `SIZE=360x640` und `SIZE=844x390` |
 | Die Diagnose ist anfangs aus und erzeugt gültige OTLP-Dateien. | Browser-Test mit Playwright: Ein- und Ausschalten, Export, Versand auf der Worker-Adresse |
 | Das Spiel läuft lokal ohne Server-Werkzeuge. | `python3 -m http.server 8000`, dann `http://localhost:8000` öffnen |
