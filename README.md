@@ -1,6 +1,6 @@
 # Stack & Siege
 
-Stand: 23.12.2026 · Status: spielbar, Version 1.5.0
+Stand: 28.12.2026 · Status: spielbar, Version 1.5.1
 
 **[▶ Jetzt im Browser spielen](https://stack-td.byoernn.workers.dev)**: kostenlos, ohne Installation, auf Desktop und Handy.
 
@@ -61,6 +61,8 @@ ES-Module brauchen einen Webserver. Ein Doppelklick auf `index.html` funktionier
 | [docs/schreibregeln.md](docs/schreibregeln.md) | Schreibregeln der Doku |
 
 ## Lizenzen
+
+© 2026 byoernn. Der Code und die eigenen Inhalte stehen unter der [GNU General Public License 3.0](LICENSE). Ausgenommen sind:
 
 - Three.js r170: MIT-Lizenz, siehe `vendor/THREE-LICENSE`.
 - Schriften Grenze Gotisch und Alegreya Sans: SIL Open Font License, siehe `fonts/OFL.txt`.

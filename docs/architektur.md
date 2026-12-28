@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 23.12.2026 · Status: abgenommen · Version 1.5.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.5.1 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -86,7 +86,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Tagesherausforderung | `js/daily.js` | Partie des Tages aus dem Datum, Serie und Bestwert in `Meta.s.daily` |
 | Sicherung | `js/backup.js` | Spielstand als Code oder Datei sichern und wiederherstellen |
 | Prüfung | `js/clean.js` | Prüft gespeicherte und importierte Werte, bevor das Spiel sie benutzt |
-| Laufende Partie | `js/resume.js` | Sichert die Partie nach jeder Aktion, lädt sie für „Weiterspielen“ |
+| Laufende Partie | `js/resume.js` | Sichert die Partie nach jeder Aktion, lädt sie für „Schlacht fortsetzen“ |
 | Erfolge | `js/achievements.js` | Erfolge, XP, Ränge, Datei `truegames.progress` |
 | Story | `js/story.js` | 8 Kapitel mit Einstellungen, Hinweisen und Belohnungen |
 | Oberfläche | `js/main.js` | Bildschirme, Eingaben, Spielschleife, Grafikstufe, Zurück-Logik |
@@ -97,7 +97,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | PWA | `sw.js`, `manifest.webmanifest`, `icons/` | Offline-Betrieb, Installation |
 | Kopfzeilen | `_headers` | CSP und weitere Kopfzeilen für alle ausgelieferten Dateien |
 | Worker | `cloudflare/index-route.js`, `wrangler.toml`, `.assetsignore` | Cloudflare liefert die Dateien direkt aus dem Repo aus. Der Worker leitet `POST /api/v1/diag` mit `handleDiag()` aus dem Kern an `truegames-diag` weiter und liefert für `/` die Datei `index.html`. |
-| Abhängigkeit des Workers | `package.json` | `truegames-core` 0.8.1. Wrangler bündelt daraus nur `handleDiag()`. Das Spiel selbst nutzt die Kopie unter `vendor/`. |
+| Abhängigkeit des Workers | `package.json` | `truegames-core` 0.14.0. Wrangler bündelt daraus nur `handleDiag()`. Das Spiel selbst nutzt die Kopie unter `vendor/`. |
 | Worker-Tests | `tests/worker.test.js` | Prüft die Weiterleitung mit nachgebauten Bindings, `npm test` |
 | Werkzeuge | `scripts/` | Balancing-Simulationen, Prüfung der Übersetzung |
 | Katalogbilder | `promo/de/`, `promo/en/` | Cover mit 1920 × 1080 px und je 5 Screenshots für Handy, Tablet und Desktop |
@@ -130,7 +130,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 
 1. `meta.js` schreibt den Spielstand nach `stacksiege-meta`.
 2. Danach schreibt `achievements.js` die Datei `truegames.progress`.
-3. `resume.js` schreibt die laufende Partie nach jeder Aktion und beim Start jeder Welle nach `stacksiege-game`. Am Ende der Partie löscht das Spiel den Eintrag.
+3. `resume.js` schreibt die laufende Partie nach jeder Aktion und beim Start jeder Welle nach `stacksiege-battle`. Am Ende oder beim Verlassen der Partie löscht das Spiel den Eintrag.
 
 ## 7. Verteilungssicht
 
@@ -164,7 +164,7 @@ Alle Daten liegen im `localStorage` des Geräts:
 | `stacksiege-meta` | Gold, Sammlung, Deck, Freischaltungen, Statistik |
 | `stacksiege-progress` | Fortschritt der Story |
 | `stacksiege-records` | Rekorde der Endlosen Belagerung je Feld |
-| `stacksiege-game` | Laufende Partie: Format `v = 1`, Spielzustand, Nummer des Hinweises |
+| `stacksiege-battle` | Laufende Partie: Format `v = 1`, Spielzustand, Nummer des Hinweises. Fällt beim Ende oder beim Verlassen der Partie weg. |
 | `stacksiege-lang` | Sprache |
 | `stacksiege-sound` | Ton |
 | `stacksiege-quality` | Grafikstufe |
@@ -183,10 +183,14 @@ Alle Daten liegen im `localStorage` des Geräts:
 - Die CSP enthält die Prüfsumme der Importmap. Wenn du die Importmap in `index.html` änderst, erneuere die Prüfsumme. `npm test` meldet eine Abweichung.
 - `style-src` erlaubt `'unsafe-inline'`, weil die Oberfläche CSS-Variablen in `style`-Attributen setzt.
 
+### Zurück-Taste
+
+`createNavigation()` aus `truegames-core` (Kern, Kapitel 8.12) legt Fenster und Schlacht als Stapel über den Startbildschirm. „Zurück“ schließt das oberste Fenster. In der Schlacht öffnet es die Regeln mit „Partie verlassen“. Test: `npm run e2e`.
+
 ### Sicherung des Spielstands
 
 - Kriegskammer → „Spielstand“ sichert alle Schlüssel `stacksiege-…` außer der Diagnose und der laufenden Partie.
-- `saveFile()` aus dem Kern speichert die Datei. In der TrueGames-App ab Version 2 geht sie an die App. Das Spiel meldet Erfolg erst nach deren Antwort.
+- Dateien laufen über `saveFile()` und `openFile()` aus dem Kern. So gehen sie auch in der TrueGames-App. Das Spiel meldet Erfolg erst nach deren Antwort.
 - Code: `SS1z.<base64url>.<Prüfsumme>`. `z` heißt komprimiert mit `deflate-raw`, `p` heißt unkomprimiert, wenn der Browser `CompressionStream` nicht kennt.
 - Die Prüfsumme (FNV-1a, 32 Bit) erkennt Tippfehler und abgeschnittene Codes. Zeilenumbrüche im Code sind erlaubt.
 - Datei: JSON mit `app = "stack-td"`, `v = 1`, Zeitpunkt und den Einträgen.

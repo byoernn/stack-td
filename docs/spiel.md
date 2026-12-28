@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 23.12.2026 · Status: abgenommen · Version 1.5.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.5.1 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -260,7 +260,7 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 
 | Bildschirm | Inhalt |
 | --- | --- |
-| Start | „Weiterspielen“ bei einer unterbrochenen Partie, Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln, Altershinweis |
+| Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln, Altershinweis. „Schlacht fortsetzen“, solange eine Schlacht offen ist |
 | Kriegskammer | Sammlung, Deckbau, Booster, Schmiede, Erfolge, Spielstand sichern und wiederherstellen |
 | Partie | 3D-Feld, Hand, Stack, Glut, Burg-Leben, Protokoll |
 | Regeln | Kurzregeln, Datenschutz, Altershinweis. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |
@@ -280,9 +280,9 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 2. Tippe bei Türmen auf einen leuchtenden Sockel. Monster und Zauber gehen direkt in den Stack.
 3. Tippe auf „Auslösen“ oder „Zug beenden“.
 
-- Das Spiel sichert die laufende Partie nach jeder Aktion. „Weiterspielen“ im Startbildschirm setzt sie fort.
+- Das Spiel sichert die laufende Partie nach jeder Aktion. „Schlacht fortsetzen“ im Startbildschirm setzt sie fort.
 - Wenn das Spiel während einer Welle endet, läuft die Welle ab dem letzten gesicherten Stand weiter.
-- „Partie verlassen“ behält die Partie. Wenn du eine neue Partie beginnst, fragt das Spiel nach und verwirft die alte.
+- „Partie verlassen“ verwirft die Partie. Wenn eine Partie offen ist und du eine neue Partie beginnst, fragt das Spiel nach und verwirft die alte.
 - Maus, Touch und Tastatur funktionieren. Karten sind mit Tab erreichbar.
 - Hoch- und Querformat funktionieren, auch auf Geräten mit Notch.
 - Grafik „hoch“ oder „niedrig“ stellst du oben rechts um. Wenn die Bildrate 5 s lang unter 25 Bildern pro Sekunde liegt, stellt das Spiel selbst auf „niedrig“.

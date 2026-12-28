@@ -112,5 +112,7 @@ test('Laufende Partie: Ende und kaputter Eintrag', () => {
   assert.equal(loadGame(st), null);
   st.setItem(GAME_KEY, '{kaputt'); assert.equal(loadGame(st), null);
   saveGame(Game.newGame('kristall', 'aldric', {}), 2, st); assert.equal(loadGame(st).coach, 2);
+  // Format der Version 1.5.1: ohne Nummer des Hinweises
+  st.setItem(GAME_KEY, JSON.stringify({ v: 1, G: { ...Game.newGame('kristall', 'aldric', {}), fx: [] } })); assert.equal(loadGame(st).coach, -1);
   clearGame(st); assert.equal(loadGame(st), null);
 });

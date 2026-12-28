@@ -1,8 +1,8 @@
-// Laufende Partie sichern: nach jeder Aktion und beim Start jeder Welle in localStorage['stacksiege-game'].
-// Der Startbildschirm bietet sie mit „Weiterspielen“ an. Sie gehört nicht zur Sicherung des Spielstands.
+// Laufende Partie sichern: nach jeder Aktion und beim Start jeder Welle in localStorage['stacksiege-battle'].
+// Der Startbildschirm bietet sie mit „Schlacht fortsetzen“ an. Sie gehört nicht zur Sicherung des Spielstands.
 import { cleanGame } from './clean.js';
 
-export const GAME_KEY = 'stacksiege-game';
+export const GAME_KEY = 'stacksiege-battle';
 
 /** coach: Nummer des aktuellen Hinweises im Story-Modus, -1 = keiner. */
 export function saveGame(G, coach = -1, storage = localStorage) {

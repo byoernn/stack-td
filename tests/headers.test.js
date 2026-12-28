@@ -24,6 +24,6 @@ test('Service Worker: alle Dateien aus CORE sind da, alle Module aus js/ und dem
 });
 
 test('Kern-Kopie stimmt mit dem Paket überein', () => {
-  for (const f of ['client/diag.js', 'client/files.js', 'shared/diag.js']) assert.equal(read(`vendor/truegames-core/${f}`), read(`node_modules/truegames-core/src/${f}`), f);
+  for (const f of ['client/diag.js', 'client/files.js', 'client/navigation.js', 'shared/diag.js']) assert.equal(read(`vendor/truegames-core/${f}`), read(`node_modules/truegames-core/src/${f}`), f);
   assert.ok(read('vendor/truegames-core/shared/engine.js').includes(`'${JSON.parse(read('node_modules/truegames-core/package.json')).version}'`));
 });

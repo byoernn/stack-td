@@ -4,7 +4,6 @@ import * as Backup from './backup.js';
 import * as Resume from './resume.js';
 import * as Daily from './daily.js';
 import { cleanProgress, cleanQuality, cleanRecords } from './clean.js';
-import { saveFile } from '../vendor/truegames-core/client/files.js';
 import { CARDS, KINGS, MAPS, RULES, DIFFS, DIFF_ORDER, ECON, FUSE, MAX_STAR, STAR_KEY, STAR_NAME, baseOf, starOf, starId } from './data.js';
 import { Meta, BASES, canStar } from './meta.js';
 import { CHAPTERS } from './story.js';
@@ -13,6 +12,8 @@ import * as Game from './game.js';
 import { Scene3D, PORTRAIT_SPECS } from './scene.js';
 import { Sound } from './audio.js';
 import { GLYPH, mapIcon } from './icons.js';
+import { createNavigation } from '../vendor/truegames-core/client/navigation.js';
+import { saveFile, openFile } from '../vendor/truegames-core/client/files.js';
 import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
 
 {
@@ -130,7 +131,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   }
   function renderResume() {
     const s = Resume.loadGame();
-    $('resumeBox').hidden = !s;
+    $('resumeBox').hidden = $('resumeBtn').hidden = !s;
     if (s) $('resumeInfo').textContent = gameName(s.G);
   }
   $('resumeBtn').onclick = () => { const s = Resume.loadGame(); if (s) start(s.G, s.coach); else renderResume(); };
@@ -206,8 +207,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   };
   const showRules = () => { $('leaveBtn').hidden = !G || G.phase === 'over' || !$('start').classList.contains('hidden'); $('rules').classList.remove('hidden'); };
   $('rulesBtn').onclick = $('helpBtn').onclick = showRules;
-  // Partie verlassen: Sie bleibt gesichert, der Startbildschirm bietet „Weiterspielen“ an
-  $('leaveBtn').onclick = () => { Resume.saveGame(G, coachI); $('rules').classList.add('hidden'); $('log').classList.remove('on'); G = null; sel = null; coachStop(); sound.setBattle(false); $('start').classList.remove('hidden'); renderChoices(); };
+  // Partie ohne Belohnung verlassen und zurück zum Startbildschirm
+  $('leaveBtn').onclick = () => { $('rules').classList.add('hidden'); $('log').classList.remove('on'); G = null; sel = null; coachStop(); sound.setBattle(false); Resume.clearGame(); $('start').classList.remove('hidden'); renderChoices(); };
   // ---------- Diagnose nach TrueGames-Standard (js/diag.js): einschalten, Band, Datei ----------
   const diagJson = () => JSON.stringify(diag.exportRequest(), null, 1);
   function diagRender() {
@@ -230,11 +231,11 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     diag.log('INFO', 'gfx.quality', `Grafik ${quality}${scene.floatRT ? '' : ', 8-Bit-Rückfall ohne Bloom'}`);
   };
   // Ergebnis von saveFile() aus dem Kern: Erfolg nur melden, wenn die Datei wirklich ankam
-  function fileToast(how) {
+  function fileToast(how, failed = t('Die Datei wurde nicht gespeichert. Versuche es noch einmal.')) {
     if (['saved', 'shared', 'download'].includes(how)) toast(t('Datei gespeichert'));
     else if (how === 'app' || how === 'sent') toast(t('An die TrueGames-App übergeben'));
     else if (how === 'cancelled') toast(t('Speichern abgebrochen'));
-    else if (how) toast(t('Die Datei wurde nicht gespeichert. Versuche es noch einmal.'));
+    else if (how) toast(failed);
   }
   const diagSaveFile = async () => fileToast(await exportDiag());
   const diagStop = () => { diag.stop(); toast(t('Diagnose beendet')); };
@@ -258,18 +259,19 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const pauseAudio = hidden => { try { if (sound.ctx) hidden ? sound.ctx.suspend() : sound.ctx.resume(); } catch { /* egal */ } };
   document.addEventListener('visibilitychange', () => { pauseAudio(document.hidden); if (document.hidden) Resume.saveGame(G, coachI); });
   addEventListener('pagehide', () => Resume.saveGame(G, coachI));
-  // Zurück-Schritt (auch für Tests): schließt Fenster der Reihe nach. false = nichts mehr offen
-  window.__stackSiegeBack = () => {
-    const open = id => !$(id).classList.contains('hidden');
-    if (open('diag')) { $('diag').classList.add('hidden'); return true; }
-    if (open('rules')) { $('rules').classList.add('hidden'); return true; }
-    if (open('coll')) { $('collClose').click(); return true; }
-    if ($('log').classList.contains('on')) { $('log').classList.remove('on'); return true; }
-    if (open('over')) { $('againBtn').click(); return true; }
-    if (G && sel) { deselect(); return true; }
-    if (G && open('start') === false) { showRules(); return true; }
-    return false;
-  };
+  // ---------- Zurück-Taste (truegames-core, Kapitel 8.12): Fenster und Schlacht liegen als Stapel über dem Startbildschirm ----------
+  // In der Schlacht öffnet „Zurück“ die Regeln mit „Partie verlassen“. Erst das nächste „Zurück“ verlässt das Spiel.
+  const nav = createNavigation({ home: '', links: null });
+  const isOpen = id => !$(id).classList.contains('hidden');
+  let asked = false;
+  const watchBattle = nav.watch($('start'), { isOpen: () => !!G && !isOpen('start') && !isOpen('over') && !asked, onBack: () => { if (sel) return deselect(); asked = true; showRules(); } });
+  nav.watch($('over'), { isOpen: () => isOpen('over'), onBack: () => $('againBtn').click() });
+  nav.watch($('coll'), { onBack: () => $('collClose').click() });
+  nav.watch($('rules'), { isOpen: () => isOpen('rules') && !asked, onBack: () => $('rules').classList.add('hidden') });
+  nav.watch($('diag'), { onBack: () => $('diag').classList.add('hidden') });
+  nav.watch($('log'), { isOpen: () => $('log').classList.contains('on'), onBack: () => $('log').classList.remove('on') });
+  new MutationObserver(() => { if (!isOpen('rules')) asked = false; watchBattle(); }).observe($('rules'), { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(watchBattle).observe($('over'), { attributes: true, attributeFilter: ['class'] });
   $('rulesClose').onclick = () => $('rules').classList.add('hidden');
   $('logBtn').onclick = () => $('log').classList.toggle('on');
 
@@ -605,7 +607,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     try { await navigator.clipboard.writeText(code); toast(t('Code kopiert')); }
     catch { $('saveCode').select(); toast(t('Code markiert – jetzt kopieren')); }
   };
-  $('saveFile').onclick = async () => fileToast(await saveFile({ name: saveName(), mime: 'application/json', data: JSON.stringify(Backup.collect(), null, 1) }));
+  // saveFile() aus dem Kern: In der TrueGames-App gehen Blob-Downloads nicht
+  $('saveFile').onclick = async () => fileToast(await saveFile({ name: saveName(), mime: 'application/json', data: JSON.stringify(Backup.collect(), null, 1) }), t('Speichern nicht möglich. Kopiere den Code.'));
   $('saveShare').onclick = async () => {
     const code = await showCode();
     try { await navigator.share({ title: t('Stack & Siege – Spielstand'), text: code }); } catch { /* abgebrochen */ }
@@ -622,8 +625,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     location.reload();
   }
   $('loadBtn').onclick = () => { if ($('loadCode').value.trim()) restore($('loadCode').value); else toast(t('Füge zuerst einen Code ein.')); };
-  $('loadFileBtn').onclick = () => $('loadFile').click();
-  $('loadFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(await f.text()); };
+  $('loadFileBtn').onclick = async () => { const f = await openFile({ accept: '.json,.txt,application/json,text/plain', as: 'text' }); if (f) restore(f.data); };
 
   $('collGrid').addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
