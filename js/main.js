@@ -11,6 +11,7 @@ import { ACHIEVEMENTS, achTitle, checkAchievements, onAchievement, progress as x
 import * as Game from './game.js';
 import { Scene3D, PORTRAIT_SPECS } from './scene.js';
 import { Sound } from './audio.js';
+import { AutoQuality } from './autoquality.js';
 import { Haptics } from './haptics.js';
 import { watchUpdates } from './update.js';
 import { GLYPH, mapIcon } from './icons.js';
@@ -55,23 +56,24 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   let quality = 'high';
   try { quality = cleanQuality(localStorage.getItem('stacksiege-quality')) || (matchMedia('(pointer:coarse)').matches || innerWidth < 820 ? 'mid' : 'high'); } catch { /* egal */ }
   const QUAL = { high: ['HQ', t('Grafik: hoch')], mid: ['MQ', t('Grafik: mittel')], low: ['LQ', t('Grafik: niedrig')] };
-  const applyQuality = () => { scene.setQuality(quality); const b = $('qualBtn'); b.textContent = QUAL[quality][0]; b.title = b.ariaLabel = QUAL[quality][1]; };
+  const applyQuality = (detail = 0) => { scene.setQuality(quality, detail); const b = $('qualBtn'); b.textContent = QUAL[quality][0]; b.title = b.ariaLabel = QUAL[quality][1]; };
   applyQuality();
-  $('qualBtn').onclick = () => { autoQ.on = false; quality = { high: 'mid', mid: 'low', low: 'high' }[quality]; try { localStorage.setItem('stacksiege-quality', quality); } catch { /* egal */ } applyQuality(); toast(QUAL[quality][1]); };
-  // Automatisch: ruckelt es 5 Sekunden lang (unter 27 fps), eine Stufe tiefer. Handys starten auf „mittel“.
-  // Gilt nur, solange niemand die Stufe selbst gewählt hat. Nur „niedrig“ wird gemerkt.
-  const autoQ = { on: true, n: 0, sum: 0 };
-  try { autoQ.on = !cleanQuality(localStorage.getItem('stacksiege-quality')); } catch { /* egal */ }
+  $('qualBtn').onclick = () => { quality = { high: 'mid', mid: 'low', low: 'high' }[quality]; autoQ.set(quality, true); try { localStorage.setItem('stacksiege-quality', quality); } catch { /* egal */ } applyQuality(); toast(QUAL[quality][1]); };
+  // Automatisch: Handys starten auf „mittel“. Dort sinkt zuerst die Schärfe, siehe js/autoquality.js.
+  // Eine selbst gewählte Stufe bleibt. Nur „niedrig“ wird gemerkt.
+  let chosen = false;
+  try { chosen = !!cleanQuality(localStorage.getItem('stacksiege-quality')); } catch { /* egal */ }
+  const autoQ = new AutoQuality(quality, chosen);
   function autoQuality(dtMs) {
-    if (!autoQ.on || quality === 'low' || document.hidden || dtMs > 500) return;
-    autoQ.sum += dtMs; autoQ.n++;
-    if (autoQ.sum < 5000) return;
-    const avg = autoQ.sum / autoQ.n; autoQ.sum = autoQ.n = 0;
-    if (avg <= 37) return;
-    quality = quality === 'high' ? 'mid' : 'low';
-    if (quality === 'low') { autoQ.on = false; try { localStorage.setItem('stacksiege-quality', 'low'); } catch { /* egal */ } }
-    applyQuality(); toast(quality === 'mid' ? t('Grafik automatisch auf mittel gestellt') : t('Grafik automatisch auf niedrig gestellt'));
-    diag.log('INFO', 'quality.auto', `Bildzeit ${Math.round(avg)} ms, Grafik auf ${quality === 'mid' ? 'mittel' : 'niedrig'}`);
+    if (document.hidden) return autoQ.reset();
+    const next = autoQ.add(dtMs);
+    if (!next) return;
+    const stage = next.quality !== quality;
+    quality = next.quality;
+    if (quality === 'low') { try { localStorage.setItem('stacksiege-quality', 'low'); } catch { /* egal */ } }
+    applyQuality(next.detail);
+    if (stage) toast(quality === 'mid' ? t('Grafik automatisch auf mittel gestellt') : t('Grafik automatisch auf niedrig gestellt'));
+    diag.log('INFO', 'quality.auto', `Bildzeit ${next.ms} ms, Grafik ${quality}, Pixeldichte ${scene.ratio}`);
   }
   // Menü oben rechts: Auf dem Handy liegen Ton, Grafik, Chronik und Regeln hinter einem Knopf
   $('moreBtn').innerHTML = GLYPH.more;
@@ -275,7 +277,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const diagStart = () => {
     if (diag.active) return;
     startDiag();
-    diag.log('INFO', 'gfx.quality', `Grafik ${quality}${scene.floatRT ? '' : ', 8-Bit-Rückfall ohne Bloom'}`);
+    diag.log('INFO', 'gfx.quality', `Grafik ${quality}, Pixeldichte ${scene.ratio}${scene.floatRT ? '' : ', 8-Bit-Rückfall ohne Bloom'}`);
   };
   // Ergebnis von saveFile() aus dem Kern: Erfolg nur melden, wenn die Datei wirklich ankam
   function fileToast(how, failed = t('Die Datei wurde nicht gespeichert. Versuche es noch einmal.')) {

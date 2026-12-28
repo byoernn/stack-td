@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.10.1 – 28.12.2026
+
+- Auf Handys passt sich die Bildschärfe in kleinen Schritten an, damit das Spiel flüssiger läuft. Hilft das nicht, bleibt das Bild scharf.
+
 ## 1.10.0 – 28.12.2026
 
 - Eigene Türme lassen sich abreißen: Tippe den Turm an. Du bekommst die Hälfte seiner Glut zurück und kannst den Abriss bis zum Ende des Zugs zurücknehmen.

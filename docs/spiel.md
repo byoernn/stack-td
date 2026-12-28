@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.10.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.10.1 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -333,7 +333,7 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 - Oben rechts stehen das Tempo und der Menüknopf. Dahinter liegen auf dem Handy Ton, Vibration, Grafik, Chronik und Regeln. Auf großen Bildschirmen sind alle Knöpfe sichtbar.
 - Auf dem Handy liegen die Handkarten nebeneinander. Bei schmalen Karten entfallen die Symbole vor den Werten: rot ist Angriff, grün Leben, violett Reichweite.
 - Die Kamera füllt den Platz zwischen den Leisten. Ziehen dreht die Ansicht.
-- Die Grafik hat die Stufen „hoch“ (HQ), „mittel“ (MQ) und „niedrig“ (LQ). Handys beginnen mit „mittel“. Wenn die Bildrate 5 s lang unter 27 Bildern pro Sekunde liegt, geht das Spiel selbst eine Stufe tiefer.
+- Die Grafik hat die Stufen „hoch“ (HQ), „mittel“ (MQ) und „niedrig“ (LQ). Handys beginnen mit „mittel“. Läuft das Spiel dort nicht flüssig, senkt es zuerst schrittweise die Bildschärfe. Bei weniger als 27 Bildern pro Sekunde geht es bis auf „niedrig“. Eine selbst gewählte Stufe bleibt.
 
 ## 12. Erfolge und Ränge
 

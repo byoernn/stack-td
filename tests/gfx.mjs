@@ -1,5 +1,5 @@
 // Browser-Test: Grafik. Der Speicher wächst nicht mit jedem Feldaufbau, alle Grafikstufen zeichnen ein Bild. Braucht Playwright.
-// SIZE=390x844, SHOTS=<Ordner> (mit DPR=2 schärfer), ROOT=<Ordner> prüft einen anderen Stand, SCENES=aufbau,welle,ende wählt Teile.
+// SIZE=390x844, SHOTS=<Ordner> (mit DPR=2 schärfer), ROOT=<Ordner> prüft einen anderen Stand, SCENES=aufbau,welle,automatik,ende wählt Teile.
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -16,7 +16,7 @@ const server = createServer((q, r) => {
 }).listen(0);
 await new Promise((r) => server.once('listening', r));
 const [width, height] = (process.env.SIZE || '390x844').split('x').map(Number);
-const want = (process.env.SCENES || 'aufbau,welle,ende').split(','), old = !!process.env.ROOT;
+const want = (process.env.SCENES || 'aufbau,welle,automatik,ende').split(','), old = !!process.env.ROOT;
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 let failed = false;
 try {
@@ -70,6 +70,30 @@ try {
       const r = await page.evaluate(() => { const s = window.__stackSiege.scene, c = s.canvas; s.composer.render(); const d = document.createElement('canvas'); d.width = d.height = 40; const x = d.getContext('2d'); x.drawImage(c, 0, 0, 40, 40); const p = x.getImageData(0, 0, 40, 40).data; let sum = 0; for (let i = 0; i < p.length; i += 4) sum += (p[i] + p[i + 1] + p[i + 2]) / 3; return { stufe: s.quality, pixel: c.width / c.clientWidth, samples: s.composer.renderTarget1.samples, hell: Math.round(sum / 1600) }; });
       console.log(map, JSON.stringify(r)); await shot('welle-' + map);
       if (!old) { assert.ok(r.hell > 20, 'Bild ist nicht schwarz'); assert.ok(r.stufe === 'low' || r.samples > 0, 'Kantenglättung an'); console.log('ok Bild auf Stufe', r.stufe); }
+    }
+  }
+  if (want.includes('automatik') && !old) {
+    // Bildzeiten eines Handys nachstellen: 32 ms bei voller Schärfe. Gezeichnet wird erst am Ende, sonst dauert es zu lange.
+    await page.addInitScript(() => {
+      const raf = window.requestAnimationFrame.bind(window); let clock = performance.now(), last = 0;
+      window.requestAnimationFrame = (f) => raf((now) => { if (now !== last) { last = now; clock += window.__frameMs ? window.__frameMs(window.__stackSiege.scene) : 600; } f(clock); });   // über 500 ms zählt die Automatik nicht mit
+    });
+    for (const [name, model, end] of [['Grafik bremst', '(s) => 32 * s.ratio ** 2 / 1.75 ** 2', 1.25], ['Handy begrenzt', '() => 32', 1.75]]) {
+      await prepare('kristall', null); await load(); await page.locator('#resumeBtn').tap(); await page.waitForTimeout(800);
+      const r = await page.evaluate(async ([model]) => {
+        const s = window.__stackSiege.scene, draw = s.composer.render, set = s.setQuality, steps = [s.ratio];
+        s.setQuality = function (...a) { set.apply(this, a); steps.push(this.ratio); };
+        s.composer.render = () => {}; window.__frameMs = eval(model);
+        const t0 = performance.now(); let n = 0;
+        await new Promise((done) => { const f = () => (++n > 900 || performance.now() - t0 > 40000 ? done() : requestAnimationFrame(f)); f(); });
+        s.composer.render = draw; draw.call(s.composer);
+        const d = document.createElement('canvas'); d.width = d.height = 40; const x = d.getContext('2d'); x.drawImage(s.canvas, 0, 0, 40, 40);
+        return { n, steps, stufe: s.quality, breite: s.canvas.width, hell: Math.max(...x.getImageData(0, 0, 40, 40).data.filter((_, i) => i % 4 < 3)) };
+      }, [model]);
+      console.log(name, JSON.stringify(r)); await shot('schaerfe-' + end);
+      const dpr = +(process.env.DPR || 1);
+      assert.equal(r.stufe, 'mid'); assert.equal(r.steps.at(-1), Math.min(dpr, end)); assert.ok(r.steps.length > 2, 'Automatik hat reagiert'); assert.ok(r.hell > 20, 'Bild ist nicht schwarz');
+      console.log('ok Automatik:', name);
     }
   }
   if (want.includes('ende') && !old) {

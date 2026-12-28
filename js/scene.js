@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { DETAIL } from './autoquality.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -190,14 +191,15 @@ export class Scene3D {
   }
 
   // Grafikstufe: 'high' (Bloom, große Schatten), 'mid' (Handy: scharf und geglättet, ohne Bloom), 'low' (nur bei Ruckeln)
-  setQuality(q) {
+  // detail: Schritt der Bildschärfe auf 'mid', 0 = am schärfsten (js/autoquality.js)
+  setQuality(q, detail = 0) {
     this.quality = q;
     const low = q === 'low', high = q === 'high', c = this.composer;
     this.bloom.enabled = high && this.floatRT;
     // Kantenglättung im Zwischenbild: Die Glättung der Leinwand selbst wirkt hier nicht
-    const samples = low ? 0 : Math.min(4, this.renderer.capabilities.maxSamples || 0);
+    const samples = low ? 0 : Math.min(!high && detail === DETAIL.length - 1 ? 2 : 4, this.renderer.capabilities.maxSamples || 0);
     if (c.renderTarget1.samples !== samples) for (const t of [c.renderTarget1, c.renderTarget2]) { t.samples = samples; t.dispose(); }
-    const ratio = Math.min(devicePixelRatio, low ? 1 : high ? 2 : 1.75);
+    const ratio = this.ratio = Math.min(devicePixelRatio, low ? 1 : high ? 2 : DETAIL[detail]);
     this.renderer.setPixelRatio(ratio); c.setPixelRatio(ratio);
     const size = high ? 2048 : low ? 1024 : 1536;
     if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }

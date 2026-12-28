@@ -2,7 +2,7 @@
 // Alle Dateien kommen zuerst aus dem Cache. Eine neue Version ersetzt den Cache als Ganzes.
 // Nach jeder Änderung an einer Datei aus FILES: node tools/sw-hashes.mjs. Bei jeder Version den Cache-Namen anheben.
 const PREFIX = 'stacksiege-';
-const CACHE = PREFIX + 'v1.10.0';
+const CACHE = PREFIX + 'v1.10.1';
 // './' steht für index.html
 const FILES = [
   "./",
@@ -29,6 +29,7 @@ const FILES = [
   "js/resume.js",
   "js/daily.js",
   "js/audio.js",
+  "js/autoquality.js",
   "js/data.js",
   "js/game.js",
   "js/gfx/models.js",
@@ -90,13 +91,14 @@ const HASHES = {
   "js/resume.js": '6b55bd073e19a6c2',
   "js/daily.js": '6d846c790308d5d4',
   "js/audio.js": 'b2a56bf1b6341c60',
+  "js/autoquality.js": '2c37ab10b8ba7143',
   "js/data.js": 'c55e357302448056',
   "js/game.js": '5baab853be45813b',
   "js/gfx/models.js": '71380b83531efb7f',
   "js/gfx/textures.js": '41fecd605c33f476',
   "js/haptics.js": '11398e1f05e7fe21',
   "js/i18n.js": '83240bbff443ff6e',
-  "js/diag.js": 'c3af0523e6f14daa',
+  "js/diag.js": '71d1fb6816354a52',
   "vendor/truegames-core/client/diag.js": 'b7713e39cac0d0ad',
   "vendor/truegames-core/client/files.js": 'c314a6e13eabc805',
   "vendor/truegames-core/client/navigation.js": '305a28d5b728c529',
@@ -104,11 +106,11 @@ const HASHES = {
   "vendor/truegames-core/shared/engine.js": '89512476965b642a',
   "js/icons.js": '00389b56c337b9d6',
   "js/lang/en.js": '5032610e3063cb89',
-  "js/main.js": '715a081c22d54b29',
+  "js/main.js": '0eec9f18e3da710b',
   "js/meta.js": 'bd8779fe41d02d45',
   "js/story.js": '3fd9e9ab27a69f76',
   "js/update.js": '6baeb2d6e78e4a87',
-  "js/scene.js": '4dd8743b1fd7fe27',
+  "js/scene.js": 'c32e85fa43f91d36',
   "vendor/three.module.min.js": '08fd7545d13d2c7f',
   "vendor/addons/postprocessing/Pass.js": 'b3c6128340eaa37e',
   "vendor/addons/postprocessing/UnrealBloomPass.js": '3bd23a1097af75c7',

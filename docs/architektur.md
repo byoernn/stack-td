@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.10.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.10.1 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -225,11 +225,14 @@ Alle Daten liegen im `localStorage` des Geräts:
 | Stufe | Bloom | Pixeldichte | Kantenglättung | Schattenkarte | Wetterpunkte |
 | --- | --- | --- | --- | --- | --- |
 | „hoch“ | ja | bis 2 | 4-fach | 2048 px | 210 |
-| „mittel“ | nein | bis 1,75 | 4-fach | 1536 px | 100 |
+| „mittel“ | nein | bis 1,75, dann 1,5 und 1,25 | 4-fach, bei 1,25 2-fach | 1536 px | 100 |
 | „niedrig“ | nein | 1 | nein | 1024 px | 100 |
 
 - Auf Touch-Geräten und unter 820 px Breite startet das Spiel mit „mittel“, sonst mit „hoch“.
-- Wenn die mittlere Bildzeit 5 s lang über 37 ms liegt, geht das Spiel eine Stufe tiefer. Es merkt sich nur „niedrig“. Eine Wahl der Person hat Vorrang.
+- `js/autoquality.js` misst die Bildzeit über je 4 s. Das langsamste Zehntel der Bilder zählt nicht.
+- Auf „mittel“ sinkt die Pixeldichte einen Schritt, wenn die Bildzeit über 22 ms liegt (unter 45 Bildern pro Sekunde). Wird sie dadurch nicht um 7 % kürzer, kommt der Schritt zurück und die Suche endet.
+- Über 37 ms (unter 27 Bildern pro Sekunde) geht „hoch“ auf „mittel“, „mittel“ auf den letzten Schritt und danach auf „niedrig“. Das Spiel merkt sich nur „niedrig“.
+- Eine Stufe, die die Person gewählt hat, bleibt. Auf „mittel“ passt sich dann nur die Pixeldichte an.
 - Wenn die GPU keine Halbfloat-Puffer kann, rendert die Nachbearbeitung mit 8 Bit und ohne Bloom.
 
 ### Grafikspeicher und Modelle
@@ -287,6 +290,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | E10 | 22.12.2026 | Kern-Module als Kopie unter `vendor/truegames-core/` | Kein Build-Schritt, keine Fremd-Hosts | npm-Paket, Laden von GitHub |
 | E13 | 23.12.2026 | Keine eigene Android-App. Ordner `android/`, Workflows und Release `android-latest` entfernt. | Die Web-App läuft als PWA und in der TrueGames-App. Eine zweite App doppelt Bau, Signierung und Tests. | Eigene App neben TrueGames |
 | E14 | 23.12.2026 | Nur eine laufende Partie sichern, nicht in der Sicherung des Spielstands | Ältere Fassungen lehnen Sicherungen mit unbekannten Schlüsseln ab. | Mehrere Partien, Teil der Sicherung |
+| E17 | 28.12.2026 | Pixeldichte auf „mittel“ in Schritten senken | Ein Adreno 710 lief mit 31 Bildern pro Sekunde, die Automatik griff erst unter 27. Der Sprung auf „niedrig“ kostet sichtbar Schärfe. Der Gewinn auf dem Gerät ist noch nicht gemessen. | Grenze für „niedrig“ anheben |
 | E16 | 28.12.2026 | Abriss gibt die Hälfte der verbauten Glut zurück, ohne Aufschlag für Sterne | Ein Fehlbau war endgültig. Simulation: Mit 25, 34 und 50 % ändern sich die Siegquoten der Bots nicht messbar. | Volle Rückgabe, Karte zurück auf die Hand |
 | E15 | 28.12.2026 | Service Worker liefert zuerst aus dem Cache, Dateien mit Fingerabdruck, Version im Cache-Namen | Bei hängendem Netz startete das Spiel nicht. Nach einem Deploy konnten sich alte und neue Dateien mischen. | Zuerst das Netz, mit oder ohne Zeitgrenze |
 
