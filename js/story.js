@@ -29,7 +29,7 @@ export const CHAPTERS = [
     opts: () => ({ mode: 'duel', map: 'kristall', diff: 'knappe', eHp: 12, maxLevel: 1, stackMax: 3, noKing: true, deck: noKing(DECK).filter(id => !['fireball', 'frost', 'shield', 'haste', 'rage'].includes(id)), eDeck: noKing(DECK).filter(id => id !== 'troll'), rig: { p: ['archer', 'goblin', 'orc', 'skeleton', 'goblin'], e: ['goblin', 'archer', 'goblin', 'bat', 'orc'] } }),
     coach: [
       { text: t('Jetzt kämpfst du gegen einen anderen Feldherrn. Seine Burg steht oben. Bau zuerst einen <b>Bogenturm</b> auf einen deiner Sockel.'), target: '#hand', until: h => h.towers() > 0 },
-      { text: t('Monster wandern in deinen <b>Stack</b>. Spiele den <b>Goblin</b>.'), target: '#hand', until: h => h.stack() > 0 },
+      { text: t('Monster wandern in deinen <b>Stack</b>. Tippe den <b>Goblin</b> an, um ihn zu lesen. Tippe noch einmal, um ihn auszuspielen.'), target: '#hand', until: h => h.stack() > 0 },
       { text: t('Der Stack ist Angriff <b>und</b> Verteidigung: Erreichen feindliche Monster deine Burg, kämpfen zuerst die Monster in deinem Stack. Beende jetzt deinen Zug.'), target: '#end', until: h => h.G.turn === 'e' },
       { text: t('Der Feind ist am Zug. Seine Karten werden kurz eingeblendet – so siehst du, was er plant.'), until: h => h.G.turn === 'p' && h.G.phase === 'play' },
       { text: t('Lege weitere Monster in den Stack und drück dann <b>Stack auslösen</b>. Deine Welle marschiert zur feindlichen Burg.'), target: '#release', until: h => h.G.phase === 'wave' && h.G.wave.attacker === 'p' },

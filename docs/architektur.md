@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.5.1 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.6.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -187,6 +187,12 @@ Alle Daten liegen im `localStorage` des Geräts:
 
 `createNavigation()` aus `truegames-core` (Kern, Kapitel 8.12) legt Fenster und Schlacht als Stapel über den Startbildschirm. „Zurück“ schließt das oberste Fenster. In der Schlacht öffnet es die Regeln mit „Partie verlassen“. Test: `npm run e2e`.
 
+### Karten ausspielen und zurücknehmen
+
+- `main.js` merkt sich vor jeder Karte den Spielzustand als JSON. „Zurücknehmen“ stellt ihn wieder her. Zugende, Auslösen und Neuladen leeren die Liste.
+- Das Zurücknehmen verrät nichts, weil eine gespielte Karte weder Karten zieht noch Zufall nutzt. Wenn eine neue Karte das ändert, muss sie die Liste leeren.
+- In der Pause ruft die Hauptschleife weder `Game.step()` noch die KI auf. Die Szene erhält `dt = 0` und steht still.
+
 ### Sicherung des Spielstands
 
 - Kriegskammer → „Spielstand“ sichert alle Schlüssel `stacksiege-…` außer der Diagnose und der laufenden Partie.
@@ -268,6 +274,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | Der Worker leitet Diagnose-Einträge mit der Spiel-ID `stack-td` weiter und lehnt alles andere ab. | `npm test` |
 | Falsche oder alte Spielstände verhindern den Start nicht. Jede laufende Partie lässt sich fortsetzen. | `npm test` (`tests/save.test.js`) |
 | Die CSP passt zu `index.html`, die Dateiliste des Service Workers ist vollständig. | `npm test` (`tests/headers.test.js`) |
+| Jede Karte ist auf dem Handy lesbar, bevor sie ausgespielt wird. Die Kartenansicht verdeckt keinen eigenen Sockel. | `npm run e2e` (`tests/cards.mjs`), auch mit `SIZE=360x640` und `SIZE=844x390` |
 | Die Diagnose ist anfangs aus und erzeugt gültige OTLP-Dateien. | Browser-Test mit Playwright: Ein- und Ausschalten, Export, Versand auf der Worker-Adresse |
 | Das Spiel läuft lokal ohne Server-Werkzeuge. | `python3 -m http.server 8000`, dann `http://localhost:8000` öffnen |
 
@@ -311,6 +318,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Halbfloat-Puffer | Grafikspeicher mit 16-Bit-Gleitkommawerten für die Nachbearbeitung |
 | Horde | Die feindlichen Monster der Endlosen Belagerung |
 | Importmap | Tabelle in `index.html`, die Modulnamen wie `three` Dateien zuordnet |
+| Kartenansicht | Große Darstellung einer Karte mit Werten und Text |
 | KI | Der Computergegner im Feldzug |
 | Königskarte | Karte, die im voll geladenen Stack den Spezialangriff des Königs auslöst |
 | Kriegskammer | Bildschirm für Sammlung, Deck, Booster, Schmiede und Erfolge |

@@ -33,6 +33,7 @@
   <div id="toast" aria-live="polite"></div>
   <div id="tip" role="tooltip"></div>
   <div id="reveal" aria-live="polite"></div>
+  <div id="cardView" role="region" aria-label="Karte" data-i18n-attr="aria-label" aria-live="polite" hidden></div>
   <div id="coach" role="dialog" aria-live="polite" hidden><p id="coachText"></p><div class="coachrow"><button data-i18n id="coachNext" class="primary">Weiter</button><button data-i18n id="coachSkip">Hinweise ausblenden</button></div></div>
   <aside id="log" class="hud" aria-label="Chronik" data-i18n-attr="aria-label"></aside>
 
@@ -47,7 +48,7 @@
   <footer id="bottom" class="hud">
     <div class="row">
       <div class="kingbox p" id="pKing"></div>
-      <div class="stackwrap"><div data-i18n class="stacklabel">Dein Stack <span id="pStackInfo"></span></div><div class="stack" id="pStack"></div></div>
+      <div class="stackwrap"><div data-i18n class="stacklabel">Dein Stack <span id="pStackInfo"></span></div><div class="stackrow"><div class="stack" id="pStack"></div><button id="undoBtn" class="icon" title="Letzte Karte zurücknehmen (Taste Z)" aria-label="Letzte Karte zurücknehmen" data-i18n-attr="title,aria-label"></button><button id="pauseBtn" class="icon" title="Pause (Taste P)" aria-label="Pause" data-i18n-attr="title,aria-label" hidden></button></div></div>
       <div class="actions">
         <button data-i18n id="release" title="Taste R" data-i18n-attr="title">Stack auslösen</button>
         <button data-i18n id="end" class="primary" title="Leertaste" data-i18n-attr="title">Zug beenden</button>
@@ -91,6 +92,7 @@
         <li data-i18n><b>Ziel:</b> Bring die feindliche Burg (30 Leben) zu Fall.</li>
         <li data-i18n><b>Zug:</b> Du ziehst eine Karte und erhältst Glut (Energie): erst 3, dann jeden Zug eine mehr, höchstens 7. Du beginnst mit 5 Karten.</li>
         <li data-i18n><b>Türme</b> errichtest du auf den Sockeln deiner Feldhälfte. Legst du denselben Turm noch einmal auf denselben Sockel, steigt er eine Stufe (bis 5, im Story-Modus nach und nach freigeschaltet). Die Sterne des Turms richten sich nach der besten Karte im Stapel.</li>
+        <li data-i18n><b>Karten:</b> Tippe eine Karte an, um sie groß zu lesen. Tippe noch einmal oder zieh sie aufs Feld, um sie auszuspielen. Bis zum Ende deines Zugs kannst du Karten zurücknehmen.</li>
         <li data-i18n><b>Monster und Zauber</b> wandern in deinen Stack (höchstens 7 Karten). Zauber wirken beim Auslösen auf die ganze Welle.</li>
         <li data-i18n><b>Auslösen:</b> Du kannst den Stack jederzeit losschicken; das beendet deinen Zug. Die Monster marschieren zur feindlichen Burg, seine Türme feuern auf sie.</li>
         <li data-i18n><b>Voll geladen:</b> Beendest du den Zug mit 7 Karten, ist der Stack geladen. Der Gegner hat genau einen Zug, um sich zu wappnen. Zu Beginn deines nächsten Zuges stürmt die Welle mit +50 % Leben und Angriff.</li>
@@ -100,7 +102,7 @@
       </ol>
       <p data-i18n class="hint">Datenschutz: Das Spiel hat keine Werbung, kein Tracking und lädt nichts von fremden Servern. Dein Spielstand bleibt auf diesem Gerät. Die Diagnose ist freiwillig und standardmäßig aus.</p>
       <p data-i18n class="hint">Alter: Empfohlen ab 12 Jahren. Das Spiel zeigt Fantasy-Kämpfe ohne Blut. Booster enthalten zufällige Karten und kosten nur erspieltes Gold, nie echtes Geld.</p>
-      <p data-i18n class="keys">Leertaste: Zug beenden · R: Stack auslösen · Esc: Auswahl abbrechen · Ziehen dreht die Kamera, Mausrad zoomt.</p>
+      <p data-i18n class="keys">Leertaste: Zug beenden · R: Stack auslösen · Z: Karte zurücknehmen · P: Pause · Esc: Auswahl abbrechen · Ziehen dreht die Kamera, Mausrad zoomt.</p>
       <div class="rulebtns"><button data-i18n id="diagBtn">Diagnose</button><button data-i18n id="rulesClose" class="primary">Verstanden</button></div>
     </div>
   </section>
@@ -154,6 +156,8 @@
       <div id="forgeShow" aria-live="polite"></div>
     </div>
   </section>
+
+  <section id="cardInfo" class="overlay hidden" role="dialog" aria-label="Karte" data-i18n-attr="aria-label"><div class="panel cardpanel" id="cardInfoBox"></div></section>
 
   <section id="diag" class="overlay hidden" aria-label="Diagnose" data-i18n-attr="aria-label">
     <div class="panel">

@@ -22,6 +22,9 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const scene = new Scene3D($('c'));
   const sound = new Sound();
   let G = null, sel = null, choice = { map: 'kristall', king: 'aldric', mode: 'duel', diff: 'knappe' }, aiTimer = 0, lastLog = 0, dirty = true, toastT = 0, lastKey = '', savedPhase = '';
+  let peek = null;        // Karte aus einem Stack oder der nächsten Welle, die gerade groß zu sehen ist
+  let undoStack = [];     // Zustände vor jeder Karte dieses Zugs
+  let paused = false;
   let PORT = {};
   const img = id => { const k = baseOf(id); return PORT[k] ? `<img src="${PORT[k]}" alt="">` : ''; };
   Meta.load();
@@ -264,9 +267,10 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const nav = createNavigation({ home: '', links: null });
   const isOpen = id => !$(id).classList.contains('hidden');
   let asked = false;
-  const watchBattle = nav.watch($('start'), { isOpen: () => !!G && !isOpen('start') && !isOpen('over') && !asked, onBack: () => { if (sel) return deselect(); asked = true; showRules(); } });
+  const watchBattle = nav.watch($('start'), { isOpen: () => !!G && !isOpen('start') && !isOpen('over') && !asked, onBack: () => { if (sel || peek) return deselect(); asked = true; showRules(); } });
   nav.watch($('over'), { isOpen: () => isOpen('over'), onBack: () => $('againBtn').click() });
   nav.watch($('coll'), { onBack: () => $('collClose').click() });
+  nav.watch($('cardInfo'), { onBack: closeInfo });
   nav.watch($('rules'), { isOpen: () => isOpen('rules') && !asked, onBack: () => $('rules').classList.add('hidden') });
   nav.watch($('diag'), { onBack: () => $('diag').classList.add('hidden') });
   nav.watch($('log'), { isOpen: () => $('log').classList.contains('on'), onBack: () => $('log').classList.remove('on') });
@@ -289,7 +293,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   }
 
   function start(g, coachAt = 0) {
-    G = g; sel = null; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
+    G = g; sel = peek = null; undoStack = []; paused = false; lastLog = G.log.length; lastKey = ''; knownHand = new Set();
     diag.log('INFO', 'game.start', `${G.mode} ${G.mapId}${G.mode === 'duel' ? ' ' + G.diff : ''}${G.story !== null ? ' Kapitel ' + (G.story + 1) : ''}${G.daily ? ' Tagesherausforderung' : ''}`);
     if (G.phase === 'over') G.shownOver = false;
     scene.build(G);
@@ -309,14 +313,29 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   function badges(id) {
     const d = CARDS[id];
     if (d.type === 'monster') return `<span class="badge atk">${GLYPH.atk}${d.atk}${d.count ? '×' + d.count : ''}</span><span class="badge hp">${GLYPH.hp}${d.hp}</span>`;
-    if (d.type === 'tower') { const t = tStats(id); return `<span class="badge atk">${GLYPH.atk}${t.dmg}</span><span class="badge rng">${GLYPH.rng}${t.range.toFixed(2).replace(/0$/, '')}</span>`; }
+    if (d.type === 'tower') { const t = tStats(id); return `<span class="badge atk">${GLYPH.atk}${t.dmg}</span><span class="badge rng">${GLYPH.rng}${num(+t.range.toFixed(2))}</span>`; }
     return '';
   }
   function cardText(id) {
     const d = CARDS[id], extra = [];
     if (d.type === 'monster') { if (d.armor) extra.push(t('Rüstung {n}', { n: d.armor })); if (d.fly) extra.push(t('Fliegend')); if (d.heal) extra.push(t('Heilt {n}/s', { n: d.heal })); if (d.dodge) extra.push(t('Ausweichen {n} %', { n: Math.round(d.dodge * 100) })); }
-    if (d.type === 'tower') extra.push(t('{n} Schuss/s', { n: +tStats(id).rate.toFixed(2) }));
+    if (d.type === 'tower') extra.push(t('{n} Schuss/s', { n: num(+tStats(id).rate.toFixed(2)) }));
     return `${extra.length ? `<b>${extra.join(' · ')}</b><br>` : ''}${esc(d.desc)}`;
+  }
+  // Große Ansicht: Bild, Werte und Text. In der Endlosen Belagerung wirken Zauber und Königskarte anders.
+  function bigCard(id, mode) {
+    const d = CARDS[id], st = starOf(id), facts = [];
+    if (d.type === 'monster') facts.push([GLYPH.atk, t('Angriff'), d.atk + (d.count ? ' ×' + d.count : '')], [GLYPH.hp, t('Leben'), d.hp + (d.count ? ' ×' + d.count : '')]);
+    if (d.type === 'tower') { const s = tStats(id); facts.push([GLYPH.atk, t('Schaden'), num(s.dmg)], [GLYPH.rng, t('Reichweite'), num(s.range)]); }
+    const rate = d.type === 'tower' ? ' · ' + t('{n} Schuss/s', { n: num(+tStats(id).rate.toFixed(2)) }) : '';
+    const king = G?.players.p.king, lines = [];
+    if (id === 'king' && king) lines.push(mode === 'endless' ? KING_DEF[king] : `${esc(d.desc)} <b>${KINGS[king].special}:</b> ${KINGS[king].desc}`);
+    else if (mode === 'endless' && d.defend) lines.push(esc(d.defend));
+    else { lines.push(rate ? esc(d.desc) : cardText(id)); if (d.defend && mode !== 'duel') lines.push(`<b>${t('Endlose Belagerung')}:</b> ${esc(d.defend)}`); }
+    return `<div class="bc ${d.type} r-${STAR_KEY[st - 1]}"><div class="bcart">${img(id)}</div><div class="bcmain">
+      <h3>${esc(d.name)}</h3><p class="bcmeta"><span class="bccost">${t('{n} Glut', { n: d.cost })}</span> · ${typeName[d.type]}${rate}${st > 1 ? ` · <span class="bcstars">${'★'.repeat(st)}</span>` : ''}</p>
+      ${facts.length ? `<p class="bcfacts">${facts.map(([g, k, v]) => `<span>${g}${k} <b>${v}</b></span>`).join('')}</p>` : ''}</div>
+      <div class="bctext">${lines.map(l => `<p>${l}</p>`).join('')}</div></div>`;
   }
   function cardHtml(c, P, i, n) {
     const d = CARDS[c.id];
@@ -332,7 +351,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
       const c = P.stack[i];
       if (!c) return `<div class="sock"></div>`;
       const d = CARDS[c.id];
-      return `<div class="sock f ${d.type} r-${STAR_KEY[starOf(c.id) - 1]}" title="${esc(d.name)}${starOf(c.id) > 1 ? ' ' + '★'.repeat(starOf(c.id)) : ''}${d.type === 'monster' ? ' – ' + t('Verteidigung {n}', { n: c.hp }) : ''}">${img(c.id)}${d.type === 'monster' ? `<span class="h">${c.hp}</span>` : ''}</div>`;
+      return `<div class="sock f ${d.type} r-${STAR_KEY[starOf(c.id) - 1]}" data-id="${c.id}" role="button" tabindex="0" title="${esc(d.name)}${starOf(c.id) > 1 ? ' ' + '★'.repeat(starOf(c.id)) : ''}${d.type === 'monster' ? ' – ' + t('Verteidigung {n}', { n: c.hp }) : ''}">${img(c.id)}${d.type === 'monster' ? `<span class="h">${c.hp}</span>` : ''}</div>`;
     }).join('');
   }
   function kingHtml(P, pid) {
@@ -354,15 +373,15 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     const NW = G.nextWave; if (!NW) return '';
     const groups = {};
     for (const k of NW.kinds) groups[k] = (groups[k] || 0) + (CARDS[k].count || 1);
-    const items = Object.entries(groups).map(([k, n]) => `<div class="sock f monster" title="${esc(CARDS[k].name)}">${img(k)}<span class="cnt">${n}</span></div>`);
-    if (NW.boss) items.push(`<div class="sock f monster boss" title="${t('Kriegsherr der Horde')}">${img('troll')}<span class="cnt">${t('Boss')}</span></div>`);
+    const items = Object.entries(groups).map(([k, n]) => `<div class="sock f monster" data-id="${k}" role="button" tabindex="0" title="${esc(CARDS[k].name)}">${img(k)}<span class="cnt">${n}</span></div>`);
+    if (NW.boss) items.push(`<div class="sock f monster boss" data-id="troll" role="button" tabindex="0" title="${t('Kriegsherr der Horde')}">${img('troll')}<span class="cnt">${t('Boss')}</span></div>`);
     return items.join('');
   }
 
   function render() {
     if (!G) return;
     const p = G.players.p, e = G.players.e;
-    const key = JSON.stringify([G.turn, G.phase, G.round, G.waveNo, G.speed, sel, G.log.length, Object.keys(PORT).length, G.wave && [G.wave.attacker, G.wave.full],
+    const key = JSON.stringify([G.turn, G.phase, G.round, G.waveNo, G.speed, sel, peek, paused, undoStack.length, G.log.length, Object.keys(PORT).length, G.wave && [G.wave.attacker, G.wave.full],
       [p, e].map(P => [P.hp, P.energy, P.charged, P.deck.length, P.hand.map(c => c.uid), P.stack.map(c => c.id + c.hp)])]);
     dirty = false;
     if (key === lastKey) return;
@@ -381,21 +400,29 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     $('pStack').innerHTML = stackHtml(p); $('pStack').classList.toggle('charged', p.charged);
     if (endless) $('pStackInfo').innerHTML = '· ' + t('Garnison {n} / {max} · Zauber wirken beim Wellenstart', { n: p.stack.length, max: stackMax() });
     else $('pStackInfo').innerHTML = p.charged ? `<span class="charged">· ${t('geladen, stürmt nächsten Zug')}</span>` : `· ${p.stack.length} / ${stackMax()}${p.stack.length === stackMax() ? ' · ' + t('Zug beenden lädt ihn') : ''}`;
+    const focused = document.activeElement?.closest?.('#hand .card')?.dataset.uid;
+    $('hand').style.setProperty('--gaps', Math.max(1, p.hand.length - 1));
     $('hand').innerHTML = p.hand.map((c, i) => cardHtml(c, p, i, p.hand.length)).join('');
     for (const el of $('hand').children) { const u = +el.dataset.uid; if (knownHand.size && !knownHand.has(u)) el.classList.add('new'); }
     knownHand = new Set(p.hand.map(c => c.uid));
+    if (focused) document.querySelector(`#hand .card[data-uid="${focused}"]`)?.focus({ preventScroll: true });
+    renderView();
     const mine = G.turn === 'p' && G.phase === 'play';
     $('end').disabled = !mine;
     $('release').disabled = !mine || !p.stack.length || p.charged || p.stack.length === stackMax();
+    // Ein Platz, zwei Knöpfe: im eigenen Zug „Zurücknehmen“, sonst „Pause“
+    $('undoBtn').hidden = !mine; $('undoBtn').disabled = !undoStack.length;
+    $('pauseBtn').hidden = mine || G.phase === 'over'; $('pauseBtn').innerHTML = paused ? GLYPH.play : GLYPH.pause; $('pauseBtn').setAttribute('aria-pressed', paused);
     $('speed').textContent = `${G.speed}×`;
     const b = $('banner');
     b.className = '';
-    if (endless) b.textContent = G.phase === 'wave' ? t('Welle {n}', { n: G.waveNo }) + (G.wave.full ? ' · ' + t('Kriegsherr!') : '') : G.phase === 'over' ? '' : sel ? t('Wähle einen leuchtenden Sockel') : t('Bauphase · Welle {n} naht', { n: G.waveNo + 1 });
+    if (paused) b.textContent = t('Pause');
+    else if (endless) b.textContent = G.phase === 'wave' ? t('Welle {n}', { n: G.waveNo }) + (G.wave.full ? ' · ' + t('Kriegsherr!') : '') : G.phase === 'over' ? '' : selTower() ? t('Wähle einen leuchtenden Sockel') : t('Bauphase · Welle {n} naht', { n: G.waveNo + 1 });
     else if (G.phase === 'wave') b.textContent = G.wave.attacker === 'p' ? (G.wave.full ? t('Deine volle Welle stürmt!') : t('Deine Welle marschiert')) : (G.wave.full ? t('Volle Feindwelle!') : t('Feindwelle!'));
     else if (G.phase === 'over') b.textContent = '';
     else if (G.turn === 'e') b.textContent = t('Der Feind plant …');
     else if (e.charged) { b.textContent = t('Feindlicher Stack geladen – wappne dich!'); b.className = 'warn'; }
-    else b.textContent = sel ? t('Wähle einen leuchtenden Sockel') : t('Runde {n} · Dein Zug', { n: G.round });
+    else b.textContent = selTower() ? t('Wähle einen leuchtenden Sockel') : t('Runde {n} · Dein Zug', { n: G.round });
     b.style.display = b.textContent ? '' : 'none';
     $('log').innerHTML = `<h3>${t('Chronik')}</h3>` + G.log.map(l => `<p class="${l.kind}">${esc(l.msg)}</p>`).join('');
     $('log').scrollTop = 1e6;
@@ -426,16 +453,30 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     f.animate([{ transform: 'translate(0,-20px) scale(1.1)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(${to.scale || 0.35}) rotate(${to.rot || 0}deg)`, opacity: 0.2 }], { duration: 480, easing: 'cubic-bezier(.5,0,.75,0)' }).onfinish = () => f.remove();
   }
   const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
-  function playFromHand(uid, slotId) {
+  function playFromHand(uid, slotId, quiet) {
     const el = document.querySelector(`#hand .card[data-uid="${uid}"]`);
     const P = G.players.p, idx = P.stack.length;
+    const before = { G: JSON.stringify({ ...G, fx: [] }), coach: coachI };
     const err = Game.playCard(G, 'p', uid, slotId);
-    if (!err && el) {
+    if (!err) undoStack.push(before);
+    if (!err && el && !quiet) {
       if (slotId) fly(el, { ...scene.slotScreen(slotId), scale: 0.25 });
       else { const sock = $('pStack').children[Math.min(idx, stackMax() - 1)]; if (sock) fly(el, { ...center(sock), scale: 0.4 }); }
     }
     return err;
   }
+  // Karte zurücknehmen: Eine gespielte Karte deckt nichts Neues auf. Darum geht es bis zum Zugende oder Auslösen.
+  function undo() {
+    if (!G || G.turn !== 'p' || G.phase !== 'play' || !undoStack.length) return;
+    const last = undoStack.pop(), speed = G.speed;
+    G = JSON.parse(last.G); G.speed = speed;
+    lastLog = G.log.length; deselect(); sound.play('card', { type: 'tower' });
+    if (coachI >= 0 && last.coach >= 0) { coachI = last.coach; coachShow(); }
+  }
+  function togglePause() { if (G && G.phase !== 'over' && !(G.turn === 'p' && G.phase === 'play')) { paused = !paused; dirty = true; } }
+  $('undoBtn').innerHTML = GLYPH.undo;
+  $('undoBtn').onclick = undo;
+  $('pauseBtn').onclick = togglePause;
   let revealT = 0;
   function revealEnemy(id) {
     const d = CARDS[id], el = $('reveal');
@@ -473,22 +514,82 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('coachSkip').onclick = () => coachStop();
 
   // ---------- Eingaben ----------
-  function deselect() { sel = null; scene.highlight([]); if (G) scene.showRange(G, null); dirty = true; }
+  function deselect() { sel = peek = null; scene.highlight([]); if (G) scene.showRange(G, null); dirty = true; }
   function act(err) { if (err) { toast(err); sound.play('deny'); } else dirty = true; }
   function clickCard(uid) {
-    if (!G || G.turn !== 'p' || G.phase !== 'play') return;
-    const c = G.players.p.hand.find(c => c.uid === uid);
+    const c = G && G.phase !== 'over' && G.players.p.hand.find(c => c.uid === uid);
     if (!c) return;
     const d = CARDS[c.id];
-    if (d.type === 'tower') {
-      if (sel === uid) return deselect();
-      if (d.cost > G.players.p.energy) { sound.play('deny'); return toast(t('Zu wenig Glut.')); }
-      const ids = Game.validSlots(G, 'p', c.id);
-      if (!ids.length) { toast(t('Kein freier Sockel für diesen Turm.')); return deselect(); }
-      sel = uid; scene.highlight(ids); dirty = true; sound.play('card', { type: 'tower' });
-    } else { deselect(); act(playFromHand(uid)); }
+    // Erster Tipp: Karte groß zeigen. Zweiter Tipp: ausspielen, ein Turm braucht dafür einen Sockel
+    if (sel !== uid) { deselect(); sel = uid; sound.play('card', { type: d.type }); return; }
+    if (d.type === 'tower') return deselect();
+    playSel();
   }
-  $('hand').addEventListener('click', e => { const el = e.target.closest('.card'); if (el) clickCard(+el.dataset.uid); });
+  const selCard = () => G?.players.p.hand.find(c => c.uid === sel);
+  const selTower = () => { const c = selCard(); return !!c && CARDS[c.id].type === 'tower' && !whyNot(c); };
+  /** Grund, warum die Karte gerade nicht spielbar ist, sonst ''. */
+  function whyNot(c) {
+    if (CARDS[c.id].type !== 'tower') return Game.canPlay(G, 'p', c.uid);
+    const ids = Game.validSlots(G, 'p', c.id);
+    return ids.length ? Game.canPlay(G, 'p', c.uid, ids[0]) : t('Kein freier Sockel für diesen Turm.');
+  }
+  function playSel(slotId, quiet) { const err = playFromHand(sel, slotId, quiet); if (!err) deselect(); act(err); }
+  // Kartenansicht in der Partie: über der feindlichen Hälfte, damit die eigenen Sockel frei bleiben
+  function renderView() {
+    const c = selCard(), id = c ? c.id : peek, box = $('cardView');
+    if (!c) sel = null;
+    scene.highlight(selTower() ? Game.validSlots(G, 'p', c.id) : []);
+    box.hidden = !id || G.phase === 'over';
+    document.body.classList.toggle('viewing', !box.hidden);
+    if (box.hidden) { box.innerHTML = ''; return; }
+    const why = c ? whyNot(c) : '', tower = CARDS[id].type === 'tower';
+    box.innerHTML = `<button class="icon bcclose" data-view="close" aria-label="${t('Schließen')}">✕</button>${bigCard(id, G.mode)}
+      ${!c ? '' : why ? `<p class="bcwhy">${why}</p>` : tower ? `<p class="bchint">${t('Tippe auf einen leuchtenden Sockel.')}</p>` : `<button class="primary" data-view="play">${t('In den Stack legen')}</button>`}`;
+  }
+  $('cardView').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (!b) return; if (b.dataset.view === 'play') playSel(); else deselect(); });
+  for (const id of ['pStack', 'eStack']) {
+    const show = e => { const s = e.target.closest('[data-id]'); if (!s || !G) return; const next = peek === s.dataset.id ? null : s.dataset.id; deselect(); peek = next; };
+    $(id).addEventListener('click', show);
+    $(id).addEventListener('keydown', e => { if (e.key === 'Enter') show(e); });
+  }
+
+  // Karte ziehen: nach oben aus der Hand. Seitlich wischen blättert weiter durch die Hand (touch-action: pan-x).
+  let drag = null, draggedAt = 0;
+  const hand = $('hand');
+  const dropDrag = () => { drag?.ghost?.remove(); hand.classList.remove('dragging'); drag = null; dirty = true; };
+  hand.addEventListener('dragstart', e => e.preventDefault());
+  hand.addEventListener('pointerdown', e => { const el = e.target.closest('.card'); if (el && e.isPrimary && e.button === 0) drag = { uid: +el.dataset.uid, el, x: e.clientX, y: e.clientY, pointer: e.pointerId }; });
+  hand.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pointer) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.ghost) {
+      if (dy > -12 || Math.abs(dy) < Math.abs(dx) * 0.7 || !G || G.turn !== 'p' || G.phase !== 'play') return;
+      const c = G.players.p.hand.find(c => c.uid === drag.uid); if (!c) { drag = null; return; }
+      deselect(); sel = drag.uid;
+      const g = drag.ghost = drag.el.cloneNode(true);
+      g.className += ' flyer ghost'; g.removeAttribute('tabindex'); g.classList.remove('sel', 'new');
+      document.body.appendChild(g);
+      hand.setPointerCapture(e.pointerId); hand.classList.add('dragging');
+      drag.tower = CARDS[c.id].type === 'tower'; drag.id = c.id; drag.why = whyNot(c);
+      if (selTower()) scene.highlight(Game.validSlots(G, 'p', c.id));
+    }
+    const g = drag.ghost;
+    g.style.left = e.clientX - g.offsetWidth / 2 + 'px'; g.style.top = e.clientY - g.offsetHeight - (e.pointerType === 'mouse' ? 0 : 18) + 'px';
+    drag.over = e.clientY < $('bottom').getBoundingClientRect().top;
+    const slot = drag.tower && drag.over ? scene.pick(e.clientX, e.clientY) : null;
+    g.classList.toggle('ready', !drag.why && (drag.tower ? !!slot && Game.validSlots(G, 'p', drag.id).includes(slot) : e.clientY < hand.getBoundingClientRect().top));
+    if (drag.tower) scene.showRange(G, slot, drag.id);
+  });
+  hand.addEventListener('pointerup', e => {
+    if (!drag || e.pointerId !== drag.pointer) return;
+    const d = drag; if (!d.ghost) { drag = null; return; }
+    draggedAt = performance.now(); dropDrag(); scene.showRange(G, null);
+    if (sel !== d.uid) return;
+    if (d.tower) { const slot = d.over && scene.pick(e.clientX, e.clientY); if (slot) playSel(slot, true); }
+    else if (e.clientY < hand.getBoundingClientRect().top) playSel(undefined, true);
+  });
+  hand.addEventListener('pointercancel', () => { if (drag) dropDrag(); });
+  $('hand').addEventListener('click', e => { if (performance.now() - draggedAt < 300) return; const el = e.target.closest('.card'); if (el) clickCard(+el.dataset.uid); });
   $('hand').addEventListener('keydown', e => { if (e.key === 'Enter') { const el = e.target.closest('.card'); if (el) { e.preventDefault(); clickCard(+el.dataset.uid); } } });
 
   let down = null;
@@ -496,8 +597,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('c').addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || !G) return;
     const id = scene.pick(e.clientX, e.clientY);
-    if (sel && id) { const err = playFromHand(sel, id); if (!err) deselect(); act(err); }
-    else if (sel) deselect();
+    if (id && selTower()) playSel(id);
+    else if (sel || peek) deselect();
     else if (e.pointerType !== 'mouse') { towerTip(e); clearTimeout(window.__tipT); window.__tipT = setTimeout(() => { $('tip').style.display = 'none'; scene.showRange(G, null); }, 2500); }
   });
   function towerTip(e) {
@@ -516,17 +617,20 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('c').addEventListener('pointerleave', () => { $('tip').style.display = 'none'; });
   $('c').addEventListener('pointermove', e => {
     if (G && !sel && e.pointerType === 'mouse') towerTip(e);
-    if (!G || !sel) return;
+    if (!G || !selTower()) return;
     const c = G.players.p.hand.find(c => c.uid === sel);
     scene.showRange(G, scene.pick(e.clientX, e.clientY), c && c.id);
   });
-  $('end').onclick = () => { deselect(); act(Game.endTurn(G, 'p')); };
-  $('release').onclick = () => { deselect(); act(Game.release(G, 'p')); };
+  $('end').onclick = () => { deselect(); const err = Game.endTurn(G, 'p'); if (!err) undoStack = []; act(err); };
+  $('release').onclick = () => { deselect(); const err = Game.release(G, 'p'); if (!err) undoStack = []; act(err); };
   $('speed').onclick = () => { if (G) { G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 4 : 1; dirty = true; } };
   addEventListener('keydown', e => {
+    if (e.key === 'Escape' && isOpen('cardInfo')) return closeInfo();
     if (!G || e.target.closest('input,textarea')) return;
     if (e.key === 'Escape') deselect();
-    if (e.key === ' ' && !e.target.closest('button,.card')) { e.preventDefault(); $('end').click(); }
+    if ((e.key === 'z' || e.key === 'Z') && !e.repeat) undo();
+    if ((e.key === 'p' || e.key === 'P') && !e.repeat) togglePause();
+    if (e.key === ' ' && !e.target.closest('button,.card,.sock')) { e.preventDefault(); $('end').click(); }
     if (e.key === 'r' || e.key === 'R') $('release').click();
   });
 
@@ -587,7 +691,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
       const forge = up && U.forge ? `<button class="forge ${own >= FUSE ? 'ready' : ''}" data-act="forge" data-id="${id}" ${own >= FUSE ? '' : 'disabled'} title="${FUSE} × ${'★'.repeat(st)} → 1 × ${'★'.repeat(st + 1)}">⚒ ${Math.min(own, FUSE)}/${FUSE} → ${'★'.repeat(st + 1)}</button>` : '';
       const hint = !own ? `<div class="lockhint">${st > 1 ? t('Schmiede aus {n} × {stars}', { n: FUSE, stars: '★'.repeat(st - 1) }) : Meta.s.seen[id] ? t('Nicht mehr im Besitz') : t('Noch nicht gefunden')}</div>` : '';
       return `<div class="cell ${own ? '' : 'locked'} ${n ? 'indeck' : ''}" data-id="${id}">
-        ${cardHtml({ uid: 0, id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}
+        ${cardHtml({ uid: 0, id }, stub, 0, 1)}
         ${hint}
         <div class="ctl">
           <button data-act="rem" data-id="${id}" ${n ? '' : 'disabled'} aria-label="${t('{card} aus dem Deck', { card: esc(d.name) })}">−</button>
@@ -627,7 +731,22 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('loadBtn').onclick = () => { if ($('loadCode').value.trim()) restore($('loadCode').value); else toast(t('Füge zuerst einen Code ein.')); };
   $('loadFileBtn').onclick = async () => { const f = await openFile({ accept: '.json,.txt,application/json,text/plain', as: 'text' }); if (f) restore(f.data); };
 
-  $('collGrid').addEventListener('click', e => {
+  // Karte groß mit Text: aus der Sammlung mit Deck-Knöpfen, aus einem Booster ohne
+  let infoId = null, infoDeck = false;
+  function showInfo(id, deck) {
+    infoId = id; infoDeck = deck;
+    const n = Meta.inDeck(id), own = Meta.owned(id), name = esc(CARDS[id].name);
+    $('cardInfoBox').innerHTML = `${bigCard(id)}
+      ${deck ? `<div class="bcctl"><button data-act="rem" data-id="${id}" ${n ? '' : 'disabled'} aria-label="${t('{card} aus dem Deck', { card: name })}">−</button><span><b>${n}</b> / ${own}<small>${t('im Deck / Besitz')}</small></span><button data-act="add" data-id="${id}" ${Meta.canAdd(id) ? 'disabled' : ''} aria-label="${t('{card} ins Deck', { card: name })}">+</button></div>` : ''}
+      <button class="primary" data-act="close">${t('Schließen')}</button>`;
+    $('cardInfo').classList.remove('hidden');
+  }
+  function closeInfo() { $('cardInfo').classList.add('hidden'); infoId = null; }
+  $('cardInfo').addEventListener('click', e => { if (e.target === $('cardInfo') || e.target.closest('[data-act=close]')) closeInfo(); else collAct(e); });
+  const cellCard = e => { const c = e.target.closest('.cell .card'); if (c) { showInfo(c.closest('.cell').dataset.id, true); $('cardInfoBox').querySelector('[data-act=close]').focus(); } return !!c; };
+  $('collGrid').addEventListener('keydown', e => { if (e.key === 'Enter' && cellCard(e)) e.preventDefault(); });
+  $('collGrid').addEventListener('click', e => { if (!cellCard(e)) collAct(e); });
+  function collAct(e) {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const id = b.dataset.id, act = b.dataset.act;
     if (act === 'add') { const err = Meta.add(id); if (err) toast(err); }
@@ -638,7 +757,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
       else { sound.play('forge'); showBig($('forgeShow'), r.id, `${STAR_NAME[starOf(r.id) - 1]}!`); }
     }
     renderColl();
-  });
+    if (infoId) showInfo(infoId, infoDeck);
+  }
   function showBig(box, id, title) {
     box.innerHTML = `<div class="bigwrap"><span class="who">${title}</span>${cardHtml({ uid: 0, id }, stub, 0, 1).replace('class="card', 'class="card big')}<button class="primary">${t('Weiter')}</button></div>`;
     box.classList.add('on');
@@ -667,7 +787,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     sound.play('pack');
     $('packArt').classList.remove('burst'); void $('packArt').offsetWidth; $('packArt').classList.add('burst');
     const out = $('packOut');
-    out.innerHTML = r.cards.map((c, i) => `<div class="pslot" style="--i:${i}"><div class="flip"><div class="back r-${STAR_KEY[c.star - 1]}"><span>S&amp;S</span></div><div class="front">${cardHtml({ uid: 0, id: c.id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}${c.isNew ? `<span class="newtag">${t('Neu')}</span>` : ''}<span class="rtag r-${STAR_KEY[c.star - 1]}">${STAR_NAME[c.star - 1]}</span></div></div></div>`).join('');
+    out.innerHTML = r.cards.map((c, i) => `<div class="pslot" data-id="${c.id}" style="--i:${i}"><div class="flip"><div class="back r-${STAR_KEY[c.star - 1]}"><span>S&amp;S</span></div><div class="front">${cardHtml({ uid: 0, id: c.id }, stub, 0, 1).replace('tabindex="0" role="button"', '')}${c.isNew ? `<span class="newtag">${t('Neu')}</span>` : ''}<span class="rtag r-${STAR_KEY[c.star - 1]}">${STAR_NAME[c.star - 1]}</span></div></div></div>`).join('');
     renderColl();
     const slots = [...out.children];
     slots.forEach((el, i) => setTimeout(() => {
@@ -678,7 +798,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   }
   $('openPack').onclick = openPack;
   $('packArt').onclick = openPack;
-  $('packOut').addEventListener('click', e => { const el = e.target.closest('.pslot'); if (el && !el.classList.contains('open')) el.classList.add('open'); });
+  $('packOut').addEventListener('click', e => { const el = e.target.closest('.pslot'); if (!el) return; if (el.classList.contains('open')) showInfo(el.dataset.id, false); else el.classList.add('open'); });
 
   // ---------- Gegner-KI ----------
   function aiTick(dt) {
@@ -720,14 +840,16 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   function frame(now) {
     autoQuality(now - prev);
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    // Offene Regeln oder Diagnose halten die Partie an, genau wie „Pause“
+    const hold = !!G && (paused || isOpen('rules') || isOpen('diag'));
     if (G) {
-      if (G.phase === 'wave') {
+      if (G.phase === 'wave' && !hold) {
         let left = dt * G.speed;
         while (left > 0 && G.phase === 'wave') { const s = Math.min(0.02, left); Game.step(G, s); left -= s; }
         dirty = true;
       }
-      if (G.phase === 'play') aiTick(dt);
-      sound.setBattle(G.phase === 'wave');
+      if (G.phase === 'play' && !hold) aiTick(dt);
+      sound.setBattle(G.phase === 'wave' && !hold);
       if (G.phase !== wasPhase || G.turn !== wasTurn) {
         if (G.phase === 'play' && G.turn === 'p' && wasTurn === 'e') { toast(t('Dein Zug')); sound.play('turn'); }
         wasPhase = G.phase; wasTurn = G.turn; dirty = true;
@@ -802,12 +924,12 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
         $('retryBtn').hidden = false;
         setTimeout(() => $('over').classList.remove('hidden'), 1400);
       }
-      if (dirty) render();
+      if (dirty && !drag?.ghost) render();
       for (const e of G.fx) if (e.t === 'royal') royalBanner(e);
       sound.handle(G.fx);
     }
     document.body.classList.toggle('nogame', !G);
-    scene.sync(G, dt);
+    scene.sync(G, hold ? 0 : dt);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

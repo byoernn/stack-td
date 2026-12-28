@@ -223,7 +223,7 @@ button.linkish{min-height:0;padding:2px 8px;font-size:15px;margin-left:6px}
 .hint{font-size:14px;color:var(--muted);margin:6px 0 12px;max-width:80ch}
 .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:22px 14px;padding:12px 4px}
 .cell{display:flex;flex-direction:column;align-items:center;gap:6px;position:relative}
-.cell .card{margin:0;transform:none;cursor:default}
+.cell .card{margin:0;transform:none}
 @media (hover:hover){.cell .card:hover{transform:translateY(-4px) scale(1.03)}}
 .cell.indeck .card{box-shadow:inset 0 0 0 1px #d6ae6299,0 0 0 2px #9be08a66,0 10px 22px #000c}
 .cell.locked .card{filter:grayscale(1) brightness(.4)}
@@ -306,6 +306,47 @@ button.forge.ready{background:#6a4410 var(--grain);border-color:#ffcf5a;color:#f
 .achlist b{flex:1;font-weight:600;font-size:14.5px}
 .achlist small{color:var(--muted);font-size:12px}
 
+/* ---------- Große Kartenansicht ---------- */
+#cardView{position:absolute;z-index:6;left:50%;top:118px;transform:translateX(-50%);width:min(400px,calc(100% - 28px));padding:12px;background:var(--panel) var(--grain);border:1px solid var(--gold);border-radius:10px;box-shadow:0 0 0 4px #00000080,0 16px 40px #000}
+#cardView[hidden]{display:none}
+#cardView>.primary{width:100%;min-height:44px;margin-top:10px;font-size:17px}
+body.viewing #banner{opacity:0}
+.bcclose{position:absolute;top:4px;right:4px;width:44px;height:44px;min-height:44px;padding:0;background:none;border-color:transparent;box-shadow:none;z-index:1}
+.bc{--c:var(--monster);display:grid;grid-template-columns:auto 1fr;gap:8px 12px;text-align:left}
+.bc.spell{--c:var(--spell)} .bc.tower{--c:var(--tower)} .bc.king{--c:var(--king)}
+.bcart{width:84px;height:92px;border-radius:8px;overflow:hidden;border:2px solid var(--c);background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--c) 80%,#fff 15%),#0b090d 80%)}
+.bcart img{width:100%;height:100%;object-fit:cover}
+.bc h3{margin:0;padding-right:36px;font-family:"Grenze Gotisch",serif;font-size:24px;line-height:1.1;color:var(--gold-hi)}
+.bcmeta{margin:3px 0 0;font-size:15px;color:var(--muted)}
+.bccost{color:var(--ember);font-weight:800}
+.bcstars{color:var(--r)}
+.bcfacts{display:flex;flex-wrap:wrap;gap:2px 14px;margin:5px 0 0;font-size:15px;color:var(--ink)}
+.bcfacts svg{width:13px;height:13px;margin-right:4px;fill:currentColor;color:var(--gold);vertical-align:-1px}
+.bctext{grid-column:1/-1;padding:8px 12px;font-size:16px;line-height:1.35;border-radius:6px;background:var(--vellum) var(--grain);color:var(--vellum-ink)}
+.bctext p{margin:0}.bctext p+p{margin-top:6px}
+.bchint,.bcwhy{margin:10px 0 0;font-size:15px;font-weight:700;color:var(--gold-hi)}
+.bcwhy{color:#ff9b88}
+.sock[data-id]{cursor:pointer}
+.stackrow{display:flex;gap:6px;align-items:center;min-width:0}
+.stackrow .stack{min-width:0}
+.stackrow .icon{flex:none;width:48px;height:48px;min-height:48px;padding:0}
+.stackrow .icon[hidden]{display:none}
+#hand .card{touch-action:pan-x}
+#hand.dragging .card.sel{opacity:.35}
+.ghost{opacity:.85;transform:scale(.85)!important;transition:none}
+.ghost.ready{opacity:1;box-shadow:0 0 0 3px var(--gold-hi),0 0 30px #ffb44acc}
+#cardInfo{z-index:9}
+.cardpanel{width:min(420px,100%);padding:18px}
+.cardpanel .bc{grid-template-columns:1fr;justify-items:center;text-align:center}
+.cardpanel .bcart{width:168px;height:176px}
+.cardpanel .bc h3{padding:0;font-size:32px}
+.cardpanel .bcmeta,.cardpanel .bcfacts{font-size:17px;justify-content:center}
+.cardpanel .bctext{font-size:18px;width:100%;box-sizing:border-box}
+.cardpanel>.primary{width:100%;min-height:48px;margin-top:12px}
+.bcctl{display:flex;justify-content:center;align-items:center;gap:18px;margin-top:12px;text-align:center}
+.bcctl button{width:56px;height:48px;padding:0;font-size:26px;line-height:1}
+.bcctl b{font-size:24px;color:var(--gold-hi)}.bcctl small{display:block;color:var(--muted)}
+
 /* ---------- Sprache ---------- */
 #resumeBox{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0}
 #resumeBox[hidden]{display:none}
@@ -379,8 +420,6 @@ button.forge.ready{background:#6a4410 var(--grain);border-color:#ffcf5a;color:#f
   .chapters{grid-template-columns:repeat(2,1fr)}
   .card .stars{font-size:11px;top:calc(62% - 8px)}
   .ctl{gap:3px}.ctl button{width:28px;min-height:30px;font-size:17px}.ctl .cnt{min-width:38px}.ctl .cnt b{font-size:15px}
-  #hand .card{transform:translateY(calc(var(--lift)*.35)) rotate(calc(var(--rot)*.5))}
-  #hand .card.sel{transform:translateY(-22px) scale(1.06)}
   .chips.filt{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
   .chips.filt .chip{flex:none}
   .deckbar{justify-content:space-between}
@@ -394,6 +433,7 @@ button.forge.ready{background:#6a4410 var(--grain);border-color:#ffcf5a;color:#f
   .startrow button.big{width:100%}
 }
 @media (max-width:820px) and (max-height:740px){
+  body #cardView{top:82px}
   :root{--cw:76px;--ch:108px}
   .kingbox .portrait{width:36px;height:36px}
   .sock{width:28px;height:38px}
@@ -430,8 +470,6 @@ button.forge.ready{background:#6a4410 var(--grain);border-color:#ffcf5a;color:#f
   .actions>button{flex:1;padding:4px 6px;min-height:34px;height:auto;font-size:13px}
   .actions #end{font-size:16px;padding:4px 6px}
   #hand{flex:1;min-width:0;justify-content:flex-start;margin:0;padding:12px 6px 4px}
-  #hand .card{transform:translateY(calc(var(--lift)*.3)) rotate(calc(var(--rot)*.4))}
-  #hand .card.sel{transform:translateY(-16px) scale(1.05)}
   #banner{top:52px;font-size:15px;padding:3px 18px}
   #toast{font-size:clamp(22px,4vw,36px)}
   #reveal{top:56px}
@@ -458,6 +496,38 @@ button.forge.ready{background:#6a4410 var(--grain);border-color:#ffcf5a;color:#f
   .panel.wide{padding:12px}
   .cgrid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:16px 8px}
   .bigwrap .card{transform:scale(1.5)}
+}
+/* Handy: Die nächste Karte liegt über der rechten Seite. Kosten und Werte stehen darum links übereinander. */
+@media (max-width:820px),(orientation:landscape) and (max-height:520px){
+  #hand{padding-left:16px;padding-right:8px}
+  #hand .card{margin:0;transform:rotate(calc(var(--rot)*.15))}
+  #hand .card.sel{transform:translateY(-5px) scale(1.05)}
+  #hand .card:not(:last-child){margin-right:calc(clamp(36px,(100% - var(--cw))/var(--gaps,1),var(--cw) + 2px) - var(--cw))}
+  #hand .card .art{height:70%}
+  #hand .card .badge{left:-3px;right:auto;bottom:auto;padding:0 5px}
+  #hand .card .badge.atk{top:20px}
+  #hand .card .badge.hp,#hand .card .badge.rng{top:42px}
+  #hand .card .stars{top:calc(70% - 9px)}
+  #cardView{left:max(14px,env(safe-area-inset-left));right:68px;top:138px;width:auto;padding:9px 10px;transform:none}
+  #cardView .bcart{width:62px;height:66px}
+  #cardView .bc{gap:7px 10px}
+  #cardView .bc h3{font-size:22px}
+  #cardView .bctext{padding:6px 10px}
+  #cardView .bcfacts{margin-top:3px;gap:0 12px;font-size:14.5px}
+  #cardView .bchint,#cardView .bcwhy{margin-top:7px}
+}
+@media (orientation:landscape) and (max-height:520px){
+  #hand .card .badge.atk{top:15px}
+  #hand .card .badge.hp,#hand .card .badge.rng{top:34px}
+  #cardView{top:56px;right:auto;width:262px;padding:8px}
+  #cardView .bcart{width:52px;height:58px}
+  #cardView .bc h3{font-size:19px}.bcmeta,#cardView .bcfacts{font-size:13.5px}.bctext{font-size:14px}
+  #cardView>.primary{min-height:40px;margin-top:6px;font-size:15px}
+  .bchint,.bcwhy{margin-top:6px;font-size:13.5px}
+  .stackrow{gap:4px}.stackrow .icon{width:36px;height:36px;min-height:36px}
+  .cardpanel .bc{grid-template-columns:auto 1fr;justify-items:start;text-align:left}
+  .cardpanel .bcart{width:96px;height:104px}
+  .cardpanel .bcfacts{justify-content:flex-start}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* Handy mit Notch/Home-Leiste (installierte App im Vollbild) */

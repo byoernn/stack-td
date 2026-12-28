@@ -220,7 +220,7 @@ export function canPlay(G, pid, uid, slotId) {
     return '';
   }
   if (P.charged) return t('Stack ist voll geladen.');
-  if (P.stack.length >= G.stackMax) return `Stack ist voll (${G.stackMax}).`;
+  if (P.stack.length >= G.stackMax) return t('Stack ist voll ({n}).', { n: G.stackMax });
   return '';
 }
 

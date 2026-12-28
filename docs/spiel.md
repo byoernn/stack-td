@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.5.1 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.6.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -261,7 +261,7 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 | Bildschirm | Inhalt |
 | --- | --- |
 | Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln, Altershinweis. „Schlacht fortsetzen“, solange eine Schlacht offen ist |
-| Kriegskammer | Sammlung, Deckbau, Booster, Schmiede, Erfolge, Spielstand sichern und wiederherstellen |
+| Kriegskammer | Sammlung (Antippen zeigt die Kartenansicht mit Knöpfen für das Deck), Deckbau, Booster, Schmiede, Erfolge, Spielstand sichern und wiederherstellen |
 | Partie | 3D-Feld, Hand, Stack, Glut, Burg-Leben, Protokoll |
 | Regeln | Kurzregeln, Datenschutz, Altershinweis. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |
 | Diagnose | Datenschutztext, Schalter „Diagnose einschalten“ oder „Beenden“, Lauf-ID, letzte Einträge. Knöpfe: Datei speichern, Teilen, Kopieren. |
@@ -276,9 +276,16 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 
 ## 11. Bedienung
 
-1. Tippe eine Karte auf der Hand an.
-2. Tippe bei Türmen auf einen leuchtenden Sockel. Monster und Zauber gehen direkt in den Stack.
-3. Tippe auf „Auslösen“ oder „Zug beenden“.
+1. Tippe eine Karte auf der Hand an. Die Kartenansicht zeigt sie groß mit Werten und Text.
+2. Tippe bei Türmen auf einen leuchtenden Sockel. Tippe Monster und Zauber noch einmal an, dann gehen sie in den Stack.
+3. Tippe auf „Stack auslösen“ oder „Zug beenden“.
+
+- Statt zu tippen kannst du eine Karte nach oben aus der Hand aufs Feld ziehen. Einen Turm ziehst du auf seinen Sockel.
+- Karten, die du nicht spielen kannst, sind trotzdem lesbar. Die Kartenansicht nennt den Grund.
+- Tippe eine Karte in einem Stack oder in der nächsten Welle an, um sie zu lesen.
+- Der Pfeil neben deinem Stack (Taste Z) nimmt die letzte Karte zurück. Das geht bis zum Zugende oder bis zum Auslösen, auch mehrmals. Nach einem Neuladen geht es nicht mehr.
+- Während einer Welle und im gegnerischen Zug steht dort der Knopf „Pause“ (Taste P). Offene Regeln halten die Partie ebenfalls an.
+- In der Endlosen Belagerung nennt die Kartenansicht die Wirkung der Zauber als Verteidigung.
 
 - Das Spiel sichert die laufende Partie nach jeder Aktion. „Schlacht fortsetzen“ im Startbildschirm setzt sie fort.
 - Wenn das Spiel während einer Welle endet, läuft die Welle ab dem letzten gesicherten Stand weiter.

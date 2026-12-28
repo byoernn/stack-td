@@ -124,7 +124,6 @@ export class Scene3D {
     this.composer.addPass(new OutputPass());
     this.vignette = new ShaderPass(VignetteShader); this.composer.addPass(this.vignette);
     this.ray = new THREE.Raycaster();
-    this.clock = new THREE.Clock();
     this.towers = new Map(); this.units = new Map(); this.shots = new Map();
     this.highlighted = new Set(); this.shake = { p: 0, e: 0 };
     this.lights = [];
@@ -439,7 +438,7 @@ export class Scene3D {
 
   // ---------- Bild für Bild ----------
   sync(G, dt) {
-    const t = this.clock.getElapsedTime();
+    const t = this.time = (this.time || 0) + dt;   // dt = 0 hält in der Pause alle Bewegungen an
     if (G) this.consumeFx(G);
     // Türme
     const seen = new Set();
