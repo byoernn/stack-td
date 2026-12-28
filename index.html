@@ -60,29 +60,30 @@
   <section id="start" class="overlay intro">
     <div class="panel">
       <h1>Stack &amp; Siege</h1>
-      <p data-i18n class="lead">Errichte Türme auf den Runensockeln, lade deinen Stack mit Monstern und Zaubern und schick die Welle gegen die feindliche Burg. Sind alle sieben Plätze voll, schlägt sie mit voller Wucht zu.</p>
-      <div id="resumeBox" hidden><button data-i18n id="resumeBtn" class="primary big" hidden>Schlacht fortsetzen</button><span id="resumeInfo"></span></div>
-      <h2 data-i18n>Spielmodus</h2>
-      <div class="choices modes" id="modeChoice"></div>
+      <p data-i18n class="lead" id="lead">Baue Türme, sammle Monster im Stack und stürme die feindliche Burg.</p>
+      <div id="modeBox"><h2 data-i18n>Spielmodus</h2>
+      <div class="choices modes" id="modeChoice"></div><p class="cdesc" id="modeDesc"></p></div>
       <div id="storyBox" hidden>
-        <h2 data-i18n>Kapitel</h2>
+        <h2 data-i18n id="chapHead">Kapitel</h2>
         <div class="chapters" id="chapters"></div>
         <div class="chapintro" id="chapIntro"></div>
+        <p id="later" class="cdesc"></p>
         <button data-i18n id="skipStory" class="linkish">Story überspringen und alles freischalten</button>
       </div>
       <div id="dailyBox" hidden>
         <div class="chapintro" id="dailyIntro"></div>
       </div>
-      <div id="diffBox"><h2 data-i18n>Schwierigkeit</h2><div class="chips" id="diffChoice"></div></div>
+      <div id="diffBox"><h2 data-i18n>Schwierigkeit</h2><div class="chips" id="diffChoice"></div><p class="cdesc" id="diffDesc"></p></div>
       <h2 data-i18n id="mapHead">Schlachtfeld</h2>
-      <div class="choices" id="mapChoice"></div>
+      <div class="choices" id="mapChoice"></div><p class="cdesc" id="mapDesc"></p>
       <div id="kingBox"><h2 data-i18n>Dein König</h2>
-      <div class="choices" id="kingChoice"></div></div>
-      <div class="startrow"><button data-i18n id="startBtn" class="primary big">In die Schlacht</button><button data-i18n id="collBtn">Sammlung &amp; Deck</button><button id="packBtn"><span data-i18n>Booster</span> <span class="goldchip" id="goldStart"></span></button><button data-i18n id="rulesBtn">Regeln</button><button data-i18n id="installBtn" hidden title="Als App auf dem Gerät installieren, auch offline spielbar" data-i18n-attr="title">App installieren</button></div>
+      <div class="choices" id="kingChoice"></div><p class="cdesc" id="kingDesc"></p></div>
+      <div class="startrow"><button data-i18n id="collBtn">Sammlung &amp; Deck</button><button id="packBtn"><span data-i18n>Booster</span> <span class="goldchip" id="goldStart"></span></button><button data-i18n id="rulesBtn">Regeln</button><button data-i18n id="installBtn" hidden title="Als App auf dem Gerät installieren, auch offline spielbar" data-i18n-attr="title">App installieren</button></div>
       <label class="langsel"><span aria-hidden="true">🌐</span><select id="langSel" aria-label="Sprache" data-i18n-attr="aria-label"></select></label>
       <p data-i18n class="age">Empfohlen ab 12 Jahren</p>
       <p data-i18n class="loading" id="loading">Schmiede Kartenbilder …</p>
     </div>
+    <div class="startbar"><span id="resumeInfo" hidden></span><div class="startbtns"><button data-i18n id="resumeBtn" class="primary big" hidden>Schlacht fortsetzen</button><button data-i18n id="startBtn" class="primary big">In die Schlacht</button></div></div>
   </section>
 
   <section id="rules" class="overlay hidden">
@@ -96,6 +97,7 @@
         <li data-i18n><b>Monster und Zauber</b> wandern in deinen Stack (höchstens 7 Karten). Zauber wirken beim Auslösen auf die ganze Welle.</li>
         <li data-i18n><b>Auslösen:</b> Du kannst den Stack jederzeit losschicken; das beendet deinen Zug. Die Monster marschieren zur feindlichen Burg, seine Türme feuern auf sie.</li>
         <li data-i18n><b>Voll geladen:</b> Beendest du den Zug mit 7 Karten, ist der Stack geladen. Der Gegner hat genau einen Zug, um sich zu wappnen. Zu Beginn deines nächsten Zuges stürmt die Welle mit +50 % Leben und Angriff.</li>
+        <li data-i18n><b>Ansturm:</b> Dauert ein Duell lange, werden alle Wellen auf beiden Seiten jede Runde stärker. Oben siehst du den Zuschlag auf Leben und Angriff.</li>
         <li data-i18n><b>Stack als Schild:</b> Erreicht ein feindliches Monster deine Burg, kämpft es zuerst gegen die oberste Monsterkarte in deinem Stack. Fällt dabei eine Karte aus einem geladenen Stack, ist die Ladung gebrochen.</li>
         <li data-i18n><b>Sterne:</b> Karten gibt es mit 1 bis 5 Sternen. Mehr Sterne = mehr Leben, Angriff und Turmschaden, aber etwas höhere Glut-Kosten. Fünf gleiche Karten verschmilzt du in der Schmiede zu einer Karte mit einem Stern mehr.</li>
         <li data-i18n><b>Königskarte:</b> Liegt sie in einem voll geladenen Stack, entfesselt dein König seinen Spezialangriff. Beim vorzeitigen Auslösen verpufft sie.</li>

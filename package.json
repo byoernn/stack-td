@@ -1,12 +1,12 @@
 {
   "name": "stack-td",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "type": "module",
   "description": "Stack & Siege: Worker für die Webseite auf workers.dev (Auslieferung und Diagnose-Weiterleitung)",
   "license": "GPL-3.0-only",
   "scripts": {
-    "e2e": "node tests/navigation.mjs && node tests/cards.mjs",
+    "e2e": "node tests/navigation.mjs && node tests/cards.mjs && node tests/start.mjs",
     "test": "node --import ./tests/cf-stub.mjs --test tests/*.test.js"
   },
   "engines": {

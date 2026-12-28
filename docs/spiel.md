@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.6.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.7.0 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
@@ -68,9 +68,22 @@ Wenn das Deck leer ist, mischt das Spiel den Ablagestapel neu. Das Deck geht nie
 | Nekrokönig Vorn | Totenheer | 6 zusätzliche Skelette marschieren mit. |
 | Königin Ysolde | Eisenwall | Alle Monster der Welle: +3 Rüstung und 50 % mehr Leben. Eigene Burg +4 Leben. |
 
+### Ansturm
+
+Der Ansturm macht lange Duelle Schritt für Schritt gefährlicher. Er gilt für beide Seiten gleich und erhöht Leben und Angriff jeder Welle.
+
+| Partie | Beginn | Zuschlag je Runde |
+| --- | --- | --- |
+| Feldzug und Story | Runde 8 | +15 % |
+| Story-Kapitel 2 und 4 | Runde 4 | +25 % |
+| Tagesherausforderung | Runde 15 | +20 % |
+
+- Das Spiel kündigt den Ansturm an. Danach steht der aktuelle Zuschlag oben neben der Runde.
+- In der Endlosen Belagerung gibt es keinen Ansturm. Dort wächst die Horde mit jeder Welle.
+
 ### Belagerungsmüdigkeit
 
-Ab Runde 25 verlieren beide Burgen zu Beginn jedes Zugs Leben. In Runde 25 ist es 1 Leben, dann 1 mehr pro Runde, höchstens 5. So endet jede Partie.
+Die Belagerungsmüdigkeit ist die Notbremse, wenn trotz Ansturm kein Angriff durchkommt. Ab Runde 25 verlieren beide Burgen zu Beginn jedes Zugs Leben. In Runde 25 ist es 1 Leben, dann 1 mehr pro Runde, höchstens 5. So endet jede Partie.
 
 ## 4. Regeln der Endlosen Belagerung
 
@@ -256,17 +269,28 @@ Die äußeren Felder mit „1“ sind die Burgen. Alle anderen Felder sind Socke
 | 7 | Die Schmiede | Karten verschmelzen | Türme bis Turmstufe 5 |
 | 8 | Der Herr der Grenze | Bossschlacht | Feldzug, Endlose Belagerung, 200 Gold |
 
+- In Kapitel 1 hat deine Burg 20 Leben. Ohne einen Turm verlierst du.
+- In den Kapiteln 2 und 4 baut der Feind höchstens 2 Türme. Zusammen mit dem frühen Ansturm entscheidet so meist innerhalb von 10 Runden ein Angriff.
+- Kapitel 2 spielt auf dem Feld Ödland, Kapitel 4 auf Dreizack.
+- Prüfskript: `node scripts/story.mjs` (Siegquote und Runden je Kapitel mit drei Bots).
+
 ## 10. Bildschirme
 
 | Bildschirm | Inhalt |
 | --- | --- |
-| Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln, Altershinweis. „Schlacht fortsetzen“, solange eine Schlacht offen ist |
+| Start | Spielmodus, Story-Kapitel, Feld, König, Feldzug-Stufe, Sprache, Ton, Grafik, Regeln, Altershinweis. Der Startknopf steht immer unten im Bild, daneben „Schlacht fortsetzen“, solange eine Schlacht offen ist |
 | Kriegskammer | Sammlung (Antippen zeigt die Kartenansicht mit Knöpfen für das Deck), Deckbau, Booster, Schmiede, Erfolge, Spielstand sichern und wiederherstellen |
 | Partie | 3D-Feld, Hand, Stack, Glut, Burg-Leben, Protokoll |
 | Regeln | Kurzregeln, Datenschutz, Altershinweis. In der Partie zusätzlich „Partie verlassen“. Knopf „Diagnose“. |
 | Diagnose | Datenschutztext, Schalter „Diagnose einschalten“ oder „Beenden“, Lauf-ID, letzte Einträge. Knöpfe: Datei speichern, Teilen, Kopieren. |
 | Diagnose-Band | Oben, nur bei laufender Diagnose: „Diagnose aktiv · Lauf-ID“, „Datei speichern“, „Beenden“ |
 | Partie-Ende | Ergebnis, Gold, neue Erfolge, „Nochmal“ |
+
+### Startbildschirm je nach Fortschritt
+
+- Neuer Spielstand: nur Kapitel 1 mit Text und Startknopf. Eine Zeile nennt, was danach kommt.
+- Während der Story: die offenen Kapitel. Gesperrte Kapitel und Modi erscheinen nicht.
+- Nach der Story: alle Modi. Die Beschreibung steht nur zur gewählten Kachel.
 
 ### Effekte
 

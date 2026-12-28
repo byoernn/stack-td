@@ -14,6 +14,9 @@ export const RULES = {
   energyCap: 7,
   fullBonus: 1.5,  // voll geladener Stack: Leben und Angriff ×1.5
   spawnGap: 0.55,  // Sekunden zwischen zwei Monstern einer Welle
+  surgeFrom: 8,    // Ansturm im Duell: ab dieser Runde werden alle Wellen stärker …
+  surgeStep: 0.15, // … um diesen Anteil je Runde (Leben und Angriff)
+  tiredFrom: 25,   // Belagerungsmüdigkeit: Notbremse, falls trotzdem niemand durchkommt
 };
 
 export const CARDS = {

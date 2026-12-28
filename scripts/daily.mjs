@@ -1,9 +1,9 @@
-// Siegquote der KI-Testspielerin in der Tagesherausforderung über 28 Tage: node scripts/daily.mjs
+// Siegquote der KI-Testspielerin in der Tagesherausforderung über 28 Tage: node scripts/daily.mjs [Partien je Tag]
 const Game = await import('../js/game.js');
 const { play } = await import('./balance.mjs');
 const D = await import('../js/daily.js');
 const { DIFFS } = await import('../js/data.js');
-const N = 20, by = {};
+const N = +(process.argv[2] || 20), by = {};
 for (let i = 0; i < 28; i++) {
   const c = D.challenge(D.today(new Date(2027, 0, 1 + i)));
   let w = 0;

@@ -74,6 +74,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const records = () => cleanRecords(store.get('records', {}));
   { const p = progress(); choice.diff = DIFF_ORDER[Math.min(DIFF_ORDER.length - 1, p + 1)]; }
 
+  // Weiche Trennstellen für lange Namen in schmalen Kacheln
+  const soft = s => s.replace(/(Tages|Steinmetz)(?=[a-z])/, '$1\u00AD');
   const MODES_UI = {
     story: { name: t('Story'), icon: '✦', desc: t('Die Grenzwacht: acht Kapitel, die dir Schritt für Schritt alles zeigen und freischalten.') },
     duel: { name: t('Feldzug'), icon: '⚔', desc: t('Duell gegen den feindlichen König. Jeder Sieg schaltet die nächste Stufe frei.') },
@@ -86,19 +88,26 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   function renderChoices() {
     const U = Meta.unlocks();
     if (!U.modes && choice.mode !== 'story') choice.mode = 'story';
-    $('modeChoice').innerHTML = Object.entries(MODES_UI).map(([id, m]) => {
-      const locked = id !== 'story' && !U.modes;
-      return `<button class="choice ${choice.mode === id ? 'on' : ''} ${locked ? 'locked' : ''}" data-mode="${id}" aria-pressed="${choice.mode === id}" ${locked ? 'aria-disabled="true"' : ''}>
-        <div class="mi" aria-hidden="true">${locked ? '🔒' : m.icon}</div><div><b>${m.name}</b><span>${locked ? t('Nach der Story freigeschaltet.') : m.desc}</span></div></button>`;
-    }).join('');
+    // Vor dem Ende der Story gibt es nur sie: keine Auswahl, keine Schlösser
+    $('modeBox').hidden = !U.modes;
+    $('lead').hidden = Meta.s.story > 0 || Meta.s.storyDone;
+    $('modeChoice').innerHTML = Object.entries(MODES_UI).map(([id, m]) => `
+      <button class="choice ${choice.mode === id ? 'on' : ''}" data-mode="${id}" aria-pressed="${choice.mode === id}">
+        <div class="mi" aria-hidden="true">${m.icon}</div><b>${soft(m.name)}</b></button>`).join('');
+    $('modeDesc').textContent = MODES_UI[choice.mode].desc;
     // Story-Kapitel
     const story = choice.mode === 'story';
     $('storyBox').hidden = !story;
     if (story) {
-      $('chapters').innerHTML = CHAPTERS.map((c, i) => {
-        const done = i < Meta.s.story || Meta.s.storyDone, open = i <= Meta.s.story || Meta.s.storyDone;
-        return `<button class="chap ${chapterSel === i ? 'on' : ''} ${done ? 'done' : ''}" data-chap="${i}" ${open ? '' : 'disabled'} aria-pressed="${chapterSel === i}">
-          <span class="cn">${done ? '✓' : open ? i + 1 : '🔒'}</span><span><b>${c.title}</b><small>${c.sub}</small></span></button>`;
+      // Nur offene Kapitel zeigen. Das erste braucht keine Auswahl.
+      const open = Meta.s.storyDone ? CHAPTERS.length : nextChapter() + 1, left = CHAPTERS.length - open;
+      $('chapters').hidden = $('chapHead').hidden = open < 2;
+      $('later').hidden = Meta.s.storyDone;
+      $('later').textContent = (left > 1 ? t('Danach warten noch {n} Kapitel.', { n: left }) + ' ' : left ? t('Danach wartet noch 1 Kapitel.') + ' ' : '') + t('Nach der Story öffnen sich Feldzug, Tagesherausforderung und Endlose Belagerung.');
+      $('chapters').innerHTML = CHAPTERS.slice(0, open).map((c, i) => {
+        const done = i < Meta.s.story || Meta.s.storyDone;
+        return `<button class="chap ${chapterSel === i ? 'on' : ''} ${done ? 'done' : ''}" data-chap="${i}" aria-pressed="${chapterSel === i}">
+          <span class="cn">${done ? '✓' : i + 1}</span><span><b>${soft(c.title)}</b><small>${c.sub}</small></span></button>`;
       }).join('');
       const c = CHAPTERS[chapterSel];
       $('chapIntro').innerHTML = `<h3>${t('Kapitel {n}: {title}', { n: chapterSel + 1, title: c.title })}</h3><p>${c.intro}</p>${c.prep ? `<p class="prep">${c.prep === 'packs' ? t('Vorbereitung: Öffne in der <b>Kriegskammer</b> deine Booster und prüfe dein Deck.') : t('Vorbereitung: Schau in der <b>Kriegskammer</b> in die Schmiede und stell dein Deck zusammen.')}</p>` : ''}`;
@@ -107,19 +116,22 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     const won = progress();
     // Meisterstufen erscheinen erst, wenn die vorige Stufe besiegt ist
     $('diffChoice').innerHTML = DIFF_ORDER.filter((id, i) => !DIFFS[id].master || i <= won + 1).map((id, i) => `
-      <button class="chip ${choice.diff === id ? 'on' : ''}${DIFFS[id].master ? ' master' : ''}" data-diff="${id}" aria-pressed="${choice.diff === id}"><b>${DIFFS[id].name}</b>${i <= won ? `<span class="won">${t('besiegt')}</span>` : ''}<small>${DIFFS[id].desc}</small></button>`).join('');
+      <button class="chip ${choice.diff === id ? 'on' : ''}${DIFFS[id].master ? ' master' : ''}" data-diff="${id}" aria-pressed="${choice.diff === id}"><b>${DIFFS[id].name}</b>${i <= won ? `<span class="won">${t('besiegt')}</span>` : ''}</button>`).join('');
+    $('diffDesc').textContent = DIFFS[choice.diff].desc;
     const rec = records();
     $('mapChoice').innerHTML = Object.entries(MAPS).map(([id, m]) => `
       <button class="choice ${choice.map === id ? 'on' : ''}" data-map="${id}" aria-pressed="${choice.map === id}">
-        ${mapIcon(m.rows, m.lanes)}<div><b>${m.name}</b><em>${m.rows.join(' · ')}</em><br><span>${m.desc}${choice.mode === 'endless' ? ' ' + t('Rekord: {r}', { r: rec[id] ? t('Welle {n}', { n: esc(rec[id]) }) : '–' }) : ''}</span></div></button>`).join('');
+        ${mapIcon(m.rows, m.lanes)}<b>${m.name}</b></button>`).join('');
+    $('mapDesc').textContent = MAPS[choice.map].desc + (choice.mode === 'endless' ? ' ' + t('Rekord: {r}', { r: rec[choice.map] ? t('Welle {n}', { n: rec[choice.map] }) : '–' }) : '');
     $('kingChoice').innerHTML = Object.entries(KINGS).map(([id, k]) => `
       <button class="choice ${choice.king === id ? 'on' : ''}" data-king="${id}" aria-pressed="${choice.king === id}">
-        <div class="kp">${img('k_' + id)}</div><div><b>${k.name}</b><em>${k.special}</em><br><span>${choice.mode === 'endless' ? KING_DEF[id] : k.desc}</span></div></button>`).join('');
+        <div class="kp">${img('k_' + id)}</div><b>${k.name}</b></button>`).join('');
+    $('kingDesc').innerHTML = `<b>${KINGS[choice.king].special}:</b> ${choice.mode === 'endless' ? KING_DEF[choice.king] : KINGS[choice.king].desc}`;
     const daily = choice.mode === 'daily';
     $('dailyBox').hidden = !daily;
     if (daily) renderDaily();
     $('diffBox').hidden = choice.mode !== 'duel';
-    $('mapHead').hidden = $('mapChoice').hidden = story || daily;
+    $('mapHead').hidden = $('mapChoice').hidden = $('mapDesc').hidden = story || daily;
     $('kingBox').hidden = (story && chapterSel < 4) || daily;
     $('startBtn').textContent = story ? t('Kapitel {n} spielen', { n: chapterSel + 1 }) : daily ? t('Herausforderung annehmen') : choice.mode === 'endless' ? t('Belagerung beginnen') : t('In die Schlacht');
     $('goldStart').textContent = num(Meta.s.gold);
@@ -134,7 +146,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   }
   function renderResume() {
     const s = Resume.loadGame();
-    $('resumeBox').hidden = $('resumeBtn').hidden = !s;
+    $('resumeInfo').hidden = $('resumeBtn').hidden = !s;
+    $('startBtn').classList.toggle('primary', !s);
     if (s) $('resumeInfo').textContent = gameName(s.G);
   }
   $('resumeBtn').onclick = () => { const s = Resume.loadGame(); if (s) start(s.G, s.coach); else renderResume(); };
@@ -161,10 +174,9 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   const KING_DEF = { aldric: t('Im Endlosmodus: Türme machen eine Welle lang 50 % mehr Schaden.'), mira: t('Im Endlosmodus: Die nächste Welle verliert 35 % Leben.'), vorn: t('Im Endlosmodus: 3 Skelette verstärken deine Garnison.'), ysolde: t('Im Endlosmodus: Burg +6 Leben, Türme feuern eine Welle lang 25 % schneller.') };
   $('modeChoice').addEventListener('click', e => {
     const b = e.target.closest('[data-mode]'); if (!b) return;
-    if (b.classList.contains('locked')) { toast(t('Spiel zuerst die Story durch – oder überspring sie.')); sound.play('deny'); return; }
     choice.mode = b.dataset.mode; renderChoices();
   });
-  $('chapters').addEventListener('click', e => { const b = e.target.closest('[data-chap]'); if (b && !b.disabled) { chapterSel = +b.dataset.chap; renderChoices(); } });
+  $('chapters').addEventListener('click', e => { const b = e.target.closest('[data-chap]'); if (b) { chapterSel = +b.dataset.chap; renderChoices(); } });
   $('skipStory').onclick = () => {
     if (!confirm(t('Story überspringen? Alle Funktionen werden sofort freigeschaltet.'))) return;
     Meta.s.storyDone = true; Meta.s.story = CHAPTERS.length; Meta.save(); choice.mode = 'duel'; renderChoices(); toast(t('Alles freigeschaltet.'));
@@ -422,7 +434,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     else if (G.phase === 'over') b.textContent = '';
     else if (G.turn === 'e') b.textContent = t('Der Feind plant …');
     else if (e.charged) { b.textContent = t('Feindlicher Stack geladen – wappne dich!'); b.className = 'warn'; }
-    else b.textContent = selTower() ? t('Wähle einen leuchtenden Sockel') : t('Runde {n} · Dein Zug', { n: G.round });
+    else b.textContent = selTower() ? t('Wähle einen leuchtenden Sockel') : t('Runde {n} · Dein Zug', { n: G.round }) + (Game.surge(G) ? ' · ' + t('Ansturm +{n} %', { n: Math.round(Game.surge(G) * 100) }) : '');
     b.style.display = b.textContent ? '' : 'none';
     $('log').innerHTML = `<h3>${t('Chronik')}</h3>` + G.log.map(l => `<p class="${l.kind}">${esc(l.msg)}</p>`).join('');
     $('log').scrollTop = 1e6;

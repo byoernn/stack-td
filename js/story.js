@@ -6,13 +6,17 @@ import { t } from './i18n.js';
 const noKing = d => d.filter(id => id !== 'king');
 const towersDeck = ['archer', 'archer', 'archer', 'archer', 'archer', 'frosttower', 'frosttower', 'frosttower', 'cannon', 'cannon', 'archer', 'frosttower', 'cannon', 'archer', 'frosttower', 'mage', 'mage', 'archer', 'cannon', 'frosttower'];
 
+// Lernkapitel 2 und 4: wenige Feindtürme und ein früher, steiler Ansturm, damit ein Angriff sie nach rund 10 Runden entscheidet.
+// Prüfen mit scripts/story.mjs
+const LESSON = { eTowers: 2, surgeFrom: 4, surgeStep: 0.25 };
+
 // Hilfen für die Coach-Bedingungen; h = { G, selId, towers, stack }
 export const CHAPTERS = [
   {
     title: t('Die Grenzwacht'), sub: t('Türme bauen'),
     intro: t('Goblins aus den Schattenwäldern rücken auf deine Grenzfeste vor. Noch hast du kein Heer – nur Steinmetze und Bogenschützen. Errichte Türme an der Straße und halte drei Wellen stand.'),
     unlock: t('Freigeschaltet: dein Stack mit 3 Plätzen.'),
-    opts: () => ({ mode: 'endless', map: 'kristall', waves: 3, maxLevel: 1, stackMax: 3, hordeStars: false, deck: towersDeck, rig: { p: ['archer', 'archer', 'frosttower', 'archer', 'cannon'] } }),
+    opts: () => ({ mode: 'endless', map: 'kristall', waves: 3, maxLevel: 1, stackMax: 3, pHp: 20, hordeStars: false, deck: towersDeck, rig: { p: ['archer', 'archer', 'frosttower', 'archer', 'cannon'] } }),
     coach: [
       { text: t('Willkommen an der Grenze, Feldherr! Unten liegt deine Hand. Jede Karte kostet <b>Glut</b> – die orangen Steine neben deinem König. Wähle einen <b>Bogenturm</b>.'), target: '#hand', until: h => h.selId() === 'archer' || h.towers() > 0 },
       { text: t('Die leuchtenden Sockel sind frei. Bau den Turm direkt an der Straße – dort trifft er am meisten.'), until: h => h.towers() > 0, back: h => h.selId() !== 'archer' && h.towers() === 0 },
@@ -26,7 +30,7 @@ export const CHAPTERS = [
     title: t('Der erste Gegenangriff'), sub: t('Der Stack'),
     intro: t('Der Goblinhäuptling hat sich in einer kleinen Feste verschanzt. Zeit, zurückzuschlagen! Monster und Zauber legst du in deinen Stack – und schickst sie als Welle los.'),
     unlock: t('Freigeschaltet: Stack mit 5 Plätzen und Zauber.'),
-    opts: () => ({ mode: 'duel', map: 'kristall', diff: 'knappe', eHp: 12, maxLevel: 1, stackMax: 3, noKing: true, deck: noKing(DECK).filter(id => !['fireball', 'frost', 'shield', 'haste', 'rage'].includes(id)), eDeck: noKing(DECK).filter(id => id !== 'troll'), rig: { p: ['archer', 'goblin', 'orc', 'skeleton', 'goblin'], e: ['goblin', 'archer', 'goblin', 'bat', 'orc'] } }),
+    opts: () => ({ mode: 'duel', map: 'oedland', diff: 'knappe', eHp: 12, ...LESSON, maxLevel: 1, stackMax: 3, noKing: true, deck: noKing(DECK).filter(id => !['fireball', 'frost', 'shield', 'haste', 'rage'].includes(id)), eDeck: noKing(DECK).filter(id => id !== 'troll'), rig: { p: ['archer', 'goblin', 'orc', 'skeleton', 'goblin'], e: ['goblin', 'archer', 'goblin', 'bat', 'orc'] } }),
     coach: [
       { text: t('Jetzt kämpfst du gegen einen anderen Feldherrn. Seine Burg steht oben. Bau zuerst einen <b>Bogenturm</b> auf einen deiner Sockel.'), target: '#hand', until: h => h.towers() > 0 },
       { text: t('Monster wandern in deinen <b>Stack</b>. Tippe den <b>Goblin</b> an, um ihn zu lesen. Tippe noch einmal, um ihn auszuspielen.'), target: '#hand', until: h => h.stack() > 0 },
@@ -41,7 +45,7 @@ export const CHAPTERS = [
     title: t('Volle Wucht'), sub: t('Laden & Zauber'),
     intro: t('Hinter den Hügeln wartet ein besser gerüsteter Gegner. Ein halber Stack wird nicht reichen. Füllst du alle Plätze und beendest den Zug, ist der Stack geladen – und schlägt mit +50 % zu.'),
     unlock: t('Freigeschaltet: Türme stapeln bis Stufe 3.'),
-    opts: () => ({ mode: 'duel', map: 'zwilling', diff: 'knappe', eHp: 18, maxLevel: 1, stackMax: 5, noKing: true, deck: noKing(DECK) }),
+    opts: () => ({ mode: 'duel', map: 'zwilling', diff: 'knappe', eHp: 14, maxLevel: 1, stackMax: 5, noKing: true, deck: noKing(DECK) }),
     coach: [
       { text: t('<b>Zauber</b> wie Kriegsschrei oder Schutzrune liegen ebenfalls im Stack und stärken beim Auslösen die ganze Welle.'), next: true },
       { text: t('Füll alle <b>5 Plätze</b> und beende dann den Zug: Der Stack ist <b>geladen</b>. Der Gegner bekommt einen Zug Vorwarnung, danach stürmt die Welle mit +50 % Leben und Angriff.'), until: h => h.G.players.p.charged },
@@ -54,7 +58,7 @@ export const CHAPTERS = [
     title: t('Steinmetzkunst'), sub: t('Türme stapeln'),
     intro: t('Die Baumeister der Grenzfeste haben gelernt, Türme aufzustocken. Legst du denselben Turm auf einen Sockel, auf dem er schon steht, steigt er eine Stufe – bis zu Stufe 3.'),
     unlock: t('Freigeschaltet: Stack mit 7 Plätzen und deine Königskarte.'),
-    opts: () => ({ mode: 'duel', map: 'kristall', diff: 'knappe', eHp: 22, maxLevel: 3, stackMax: 5, noKing: true, deck: noKing(DECK), rig: { p: ['archer', 'archer', 'goblin', 'archer', 'orc'] } }),
+    opts: () => ({ mode: 'duel', map: 'dreizack', diff: 'knappe', eHp: 14, ...LESSON, maxLevel: 3, stackMax: 5, noKing: true, deck: noKing(DECK), rig: { p: ['archer', 'archer', 'goblin', 'archer', 'orc'] } }),
     coach: [
       { text: t('Bau einen <b>Bogenturm</b> und leg dann einen zweiten Bogenturm auf <b>denselben</b> Sockel.'), target: '#hand', until: h => h.G.slots.some(s => s.side === 'p' && s.tower && s.tower.level >= 2) },
       { text: t('Stufe 2! Mehr Schaden, mehr Reichweite, schnellere Schüsse. Edelsteine am Turm zeigen die Stufe. Gewinne jetzt die Schlacht.'), next: true },
@@ -65,7 +69,7 @@ export const CHAPTERS = [
     title: t('Die Krone'), sub: t('Königskarte'),
     intro: t('Dein König reitet selbst an die Front. Liegt seine Königskarte in einem voll geladenen Stack, entfesselt er seinen Spezialangriff. Jeder König hat einen anderen.'),
     unlock: t('Freigeschaltet: Kriegsbeute-Booster. Du erhältst 100 Gold.'),
-    opts: () => ({ mode: 'duel', map: 'flanke', diff: 'knappe', eHp: 26, maxLevel: 3, stackMax: 7, deck: DECK }),
+    opts: () => ({ mode: 'duel', map: 'flanke', diff: 'knappe', eHp: 22, maxLevel: 3, stackMax: 7, deck: DECK }),
     coach: [
       { text: t('Dein Stack hat jetzt <b>7 Plätze</b>. Irgendwann ziehst du die <b>Königskarte</b>. Leg sie in den Stack, füll ihn und lade ihn – dann greift dein König ein.'), next: true },
     ],

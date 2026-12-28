@@ -4,7 +4,8 @@
 import { CARDS, MAPS, KINGS, STARABLE, starId } from './data.js';
 import { t } from './i18n.js';
 
-export const DAILY = { gold: 80, streakGold: 15, streakMax: 7, diffs: ['ritter', 'ritter', 'kriegsherr', 'ritter', 'kriegsherr', 'ritter', 'kriegsherr'] };
+export const DAILY = { gold: 80, streakGold: 15, streakMax: 7, diffs: ['ritter', 'ritter', 'kriegsherr', 'ritter', 'kriegsherr', 'ritter', 'kriegsherr'],
+  surgeFrom: 15, surgeStep: 0.2 };   // später als im Feldzug, sonst werden die Kriegsherr-Tage zu schwer (scripts/daily.mjs)
 
 /** Datum als JJJJ-MM-TT in der Ortszeit des Geräts. */
 export function today(d = new Date()) {
@@ -63,7 +64,7 @@ export function challenge(date = today()) {
 
 /** Optionen für Game.newGame(). */
 export function gameOpts(c, kingHp) {
-  const o = { mode: 'duel', diff: c.diff, deck: c.deck, eDeck: c.deck, eKing: c.eKing, seed: c.seed, daily: c.date, stackMax: c.rule.opts.stackMax, maxLevel: c.rule.opts.maxLevel, pHp: c.rule.opts.pHp };
+  const o = { mode: 'duel', diff: c.diff, deck: c.deck, eDeck: c.deck, eKing: c.eKing, seed: c.seed, daily: c.date, stackMax: c.rule.opts.stackMax, maxLevel: c.rule.opts.maxLevel, pHp: c.rule.opts.pHp, surgeFrom: DAILY.surgeFrom, surgeStep: DAILY.surgeStep };
   if (c.rule.opts.eHpMul) o.eHp = Math.round(kingHp * c.rule.opts.eHpMul);
   return o;
 }

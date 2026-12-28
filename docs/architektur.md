@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.6.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.7.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -119,7 +119,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 
 ### Zug im Feldzug
 
-1. `startTurn()` gibt Glut, zieht Karten und prüft die Belagerungsmüdigkeit.
+1. `startTurn()` gibt Glut, zieht Karten, kündigt den Ansturm an und prüft die Belagerungsmüdigkeit.
 2. Wenn der Stack aus dem letzten Zug voll geladen ist, löst er jetzt aus.
 3. Die Person spielt Karten mit `playCard()`. Die KI wählt Aktionen mit `aiAction()`.
 4. `release()` oder `endTurn()` beendet den Zug.
@@ -270,6 +270,9 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | Szenario | Prüfung |
 | --- | --- |
 | Eine Wertänderung macht keine Feldzug-Stufe unspielbar. | `node scripts/tiers.mjs` misst die Siegquote je Feldzug-Stufe. `node scripts/progress.mjs` simuliert den Fortschritt über Hunderte Partien. `node scripts/daily.mjs` misst die Tagesherausforderung. |
+| Die Story-Kapitel 2 und 4 enden meist innerhalb von 10 Runden durch einen Angriff. | `node scripts/story.mjs` misst Siegquote und Runden je Kapitel mit drei Bots. |
+| Lange Duelle werden schrittweise gefährlicher. Partien aus älteren Versionen laufen weiter. | `npm test` (`tests/duel.test.js`) |
+| Der Startknopf ist auf jedem Handy ohne Scrollen sichtbar. | `npm run e2e` (`tests/start.mjs`), auch mit `SIZE=360x640` und `SIZE=844x390` |
 | Jede sichtbare Zeichenkette hat eine Übersetzung. | `node scripts/i18n-keys.mjs en` meldet fehlende und unbenutzte Einträge. |
 | Der Worker leitet Diagnose-Einträge mit der Spiel-ID `stack-td` weiter und lehnt alles andere ab. | `npm test` |
 | Falsche oder alte Spielstände verhindern den Start nicht. Jede laufende Partie lässt sich fortsetzen. | `npm test` (`tests/save.test.js`) |
@@ -282,10 +285,10 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 
 | nach Partien | Ø Sterne im Deck | Albtraum | Blutmond | Schattenkönig | Weltenende |
 | --- | --- | --- | --- | --- | --- |
-| 25 | 2,1 | 19 % | 6 % | 3 % | 1 % |
-| 75 | 2,6 | 50 % | 34 % | 14 % | 2 % |
-| 150 | 2,9 | 62 % | 38 % | 18 % | 3 % |
-| 300 | 3,1 | 73 % | 58 % | 38 % | 11 % |
+| 25 | 2,3 | 42 % | 26 % | 8 % | 2 % |
+| 75 | 2,7 | 46 % | 24 % | 11 % | 4 % |
+| 150 | 3,0 | 66 % | 59 % | 36 % | 11 % |
+| 300 | 3,2 | 79 % | 71 % | 36 % | 9 % |
 
 ## 11. Risiken und technische Schulden
 
@@ -301,6 +304,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 
 | Begriff | Bedeutung |
 | --- | --- |
+| Ansturm | Zuschlag auf Leben und Angriff aller Wellen im Duell. Steigt ab einer festen Runde jede Runde. |
 | Auslösen | Der Stack startet als Welle. Beendet den Zug. |
 | Belagerungsmüdigkeit | Ab Runde 25 verlieren beide Burgen in jedem Zug Leben. |
 | Booster | Pack „Kriegsbeute“ mit 5 Karten für 100 Gold |

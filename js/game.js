@@ -54,7 +54,8 @@ function mkPlayer(G, id, king, cards) {
 
 // opts: { mode: 'duel' | 'endless', diff: Schlüssel aus DIFFS, deck: Spielerdeck, eDeck: KI-Deck,
 //         rig: { p: [...], e: [...] } (feste erste Karten), stackMax, maxLevel, eHp, pHp,
-//         waves (Endlos: nach so vielen Wellen gewonnen), story: Kapitelnummer }
+//         waves (Endlos: nach so vielen Wellen gewonnen), surgeFrom und surgeStep (Ansturm: ab welcher Runde, Zuschlag je Runde),
+//         eTowers (höchstens so viele Türme für den Gegner, 0 = keine Grenze), story: Kapitelnummer }
 export function newGame(mapId, kingId, opts = {}) {
   if (opts.seed != null) { let a = opts.seed >>> 0; rand = () => { a = (a + 0x6d2b79f5) >>> 0; let x = a; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; }; }
   try { return setup(mapId, kingId, opts); } finally { rand = Math.random; }
@@ -63,7 +64,8 @@ function setup(mapId, kingId, opts) {
   const map = MAPS[mapId], mode = opts.mode || 'duel', diff = opts.diff || 'ritter';
   const others = Object.keys(KINGS).filter(k => k !== kingId);
   const G = { mapId, mode, diff, nextUid: 1, turn: 'p', phase: 'play', round: 0, winner: null, speed: 2, log: [], fx: [], wave: null, slots: [], waveNo: 0, nextWave: null, tutorial: !!opts.tutorial, story: opts.story ?? null, daily: opts.daily || null,
-    stackMax: opts.stackMax || RULES.stackMax, maxLevel: opts.maxLevel || RULES.maxLevel, waveLimit: opts.waves || 0, hordeStars: opts.hordeStars ?? true };
+    stackMax: opts.stackMax || RULES.stackMax, maxLevel: opts.maxLevel || RULES.maxLevel, waveLimit: opts.waves || 0, hordeStars: opts.hordeStars ?? true,
+    surgeFrom: opts.surgeFrom || RULES.surgeFrom, surgeStep: opts.surgeStep || RULES.surgeStep, eTowers: opts.eTowers || 0 };
   const last = map.rows.length - 1;
   map.rows.forEach((n, r) => {
     if (r === 0 || r === last) return;
@@ -102,6 +104,13 @@ function draw(G, pid, n = 1) {
 }
 
 // ---------- Züge ----------
+/** Ansturm im Duell: Zuschlag auf Leben und Angriff jeder Welle in Runde `round`. 0 = noch keiner. */
+export function surge(G, round = G.round) {
+  if (G.mode !== 'duel') return 0;
+  // Partien aus Version 1.6.0 und älter haben die Felder nicht
+  return Math.max(0, round - (G.surgeFrom || RULES.surgeFrom) + 1) * (G.surgeStep || RULES.surgeStep);
+}
+
 export function startTurn(G, pid) {
   const P = G.players[pid], D = DIFFS[G.diff] || DIFFS.ritter;
   G.turn = pid;
@@ -116,8 +125,9 @@ export function startTurn(G, pid) {
   const bonus = pid === 'e' ? D.energy : 0;
   P.energy = Math.max(1, Math.min(RULES.energyBase + P.turns + bonus, RULES.energyCap + Math.max(0, bonus)));
   draw(G, pid, pid === 'e' ? Math.floor(D.draw) + (Math.random() < D.draw % 1 ? 1 : 0) : 1);
-  if (G.round > 24) {
-    const dmg = Math.min(5, G.round - 24);
+  if (pid === 'p' && surge(G) > 0 && !surge(G, G.round - 1)) log(G, t('Der Ansturm beginnt: Ab jetzt werden alle Wellen jede Runde stärker.'), 'big');
+  if (G.round >= RULES.tiredFrom) {
+    const dmg = Math.min(5, G.round - RULES.tiredFrom + 1);
     P.hp = Math.max(0, P.hp - dmg);
     log(G, pid === 'p' ? t('Belagerungsmüdigkeit: deine Burg verliert {n} Leben.', { n: dmg }) : t('Belagerungsmüdigkeit: gegnerische Burg verliert {n} Leben.', { n: dmg }));
     fx(G, { t: 'kinghit', pid, dmg });
@@ -215,6 +225,7 @@ export function canPlay(G, pid, uid, slotId) {
     const s = G.slots.find(s => s.id === slotId);
     if (!s) return t('Wähle einen Turmplatz.');
     if (s.side !== pid) return t('Nur auf deiner Feldseite.');
+    if (!s.tower && towersFull(G, pid)) return t('Kein weiterer Turm erlaubt.');
     if (s.tower && s.tower.kind !== baseOf(card.id)) return t('Dort steht ein anderer Turm.');
     if (s.tower && s.tower.level >= G.maxLevel) return G.maxLevel === 1 ? t('Türme stapeln kannst du noch nicht.') : t('Turm hat schon die Höchststufe ({n}).', { n: G.maxLevel });
     return '';
@@ -224,9 +235,12 @@ export function canPlay(G, pid, uid, slotId) {
   return '';
 }
 
+// Grenze für neue Türme des Gegners (Lernkapitel); vorhandene darf er weiter stapeln
+const towersFull = (G, pid) => pid === 'e' && G.eTowers > 0 && G.slots.filter(s => s.side === 'e' && s.tower).length >= G.eTowers;
+
 export function validSlots(G, pid, kind) {
-  const b = baseOf(kind);
-  return G.slots.filter(s => s.side === pid && (!s.tower || (s.tower.kind === b && s.tower.level < G.maxLevel))).map(s => s.id);
+  const b = baseOf(kind), full = towersFull(G, pid);
+  return G.slots.filter(s => s.side === pid && (s.tower ? s.tower.kind === b && s.tower.level < G.maxLevel : !full)).map(s => s.id);
 }
 
 export function playCard(G, pid, uid, slotId) {
@@ -293,7 +307,8 @@ function releaseStack(G, pid, full) {
   const cards = P.stack.splice(0);
   P.charged = false;
   const royal = full && cards.some(c => c.id === 'king');
-  const m = { atk: 0, atkMul: full ? RULES.fullBonus : 1, hpMul: full ? RULES.fullBonus : 1, armor: 0, spd: 1, towerRate: 1, extra: 0 };
+  const push = (full ? RULES.fullBonus : 1) * (1 + surge(G));
+  const m = { atk: 0, atkMul: push, hpMul: push, armor: 0, spd: 1, towerRate: 1, extra: 0 };
   const enemyTowers = () => G.slots.filter(s => s.side === O.id && s.tower);
   for (const c of cards) {
     if (CARDS[c.id].type === 'spell') fx(G, { t: 'spell', id: c.id, pid });

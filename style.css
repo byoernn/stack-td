@@ -348,15 +348,25 @@ body.viewing #banner{opacity:0}
 .bcctl b{font-size:24px;color:var(--gold-hi)}.bcctl small{display:block;color:var(--muted)}
 
 /* ---------- Sprache ---------- */
-#resumeBox{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0}
-#resumeBox[hidden]{display:none}
-#resumeInfo{color:var(--muted)}
+/* Startbildschirm: Inhalt scrollt, die Leiste mit dem Startknopf bleibt unten stehen */
+#start:not(.hidden){display:flex;flex-direction:column;align-items:stretch;overflow:hidden;padding:0}
+#start [hidden]{display:none}
+#start .panel{flex:1 1 auto;min-height:0;overflow:auto;width:100%;padding-bottom:16px}
+#start .panel>*{max-width:760px}
+.startbar{flex:none;padding:10px clamp(18px,3vw,34px) max(12px,env(safe-area-inset-bottom));background:#0b0910f2;border-top:1px solid var(--edge)}
+.startbtns{display:flex;gap:10px;max-width:760px}
+.startbtns .big{flex:1 1 0;min-width:0;padding:8px 12px}
+#resumeBtn:not([hidden]){flex-grow:1.4}
+#start #resumeBtn:not([hidden]),#start #resumeBtn:not([hidden])+#startBtn{font-size:18px}
+#resumeInfo{display:block;color:var(--muted);font-size:14px;margin-bottom:6px}
+#resumeInfo[hidden]{display:none}
+.cdesc{margin:8px 0 0;color:var(--muted);font-size:15px;max-width:68ch}
+.cdesc b{color:var(--ember)}
 .age{color:var(--muted);font-size:14px;margin:8px 0 0}
 .langsel{display:inline-flex;align-items:center;gap:6px;margin-top:12px;color:var(--muted);font-size:14px}
 .langsel select{font:inherit;color:var(--ink);background:#1a1418;border:1px solid var(--edge);border-radius:6px;padding:6px 8px;min-height:36px}
 
 /* ---------- Story ---------- */
-.choice.locked{opacity:.55;filter:grayscale(.6)}
 .chapters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .chap{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 10px;font-weight:400;color:var(--ink);text-shadow:none;min-height:54px}
 .chap .cn{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--gold);font-family:"Grenze Gotisch",serif;font-weight:800;color:var(--gold-hi);background:#1a1418}
@@ -418,6 +428,7 @@ body.viewing #banner{opacity:0}
   .overlay.intro{background:#07060ad9;place-items:center}
   .cgrid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:18px 8px}
   .chapters{grid-template-columns:repeat(2,1fr)}
+  .chap{gap:7px;padding:7px 6px}.chap .cn{width:26px;height:26px}.chap b{font-size:15.5px}
   .card .stars{font-size:11px;top:calc(62% - 8px)}
   .ctl{gap:3px}.ctl button{width:28px;min-height:30px;font-size:17px}.ctl .cnt{min-width:38px}.ctl .cnt b{font-size:15px}
   .chips.filt{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
@@ -431,6 +442,13 @@ body.viewing #banner{opacity:0}
   .bigwrap .card{transform:scale(1.8)}
   .startrow{gap:8px}
   .startrow button.big{width:100%}
+  #start .choices{grid-template-columns:repeat(2,1fr);gap:8px}
+  #start .choice{flex-direction:column;justify-content:center;text-align:center;padding:7px 4px;gap:5px}
+  #start .choice b{font-size:17px;line-height:1.05;max-width:100%}
+  #start .choice svg{width:52px;height:44px}
+  #start .choice .kp,#start .choice .mi{width:42px;height:42px;font-size:20px}
+  .startbtns .big{font-size:21px}
+  #start h1{font-size:46px}
 }
 @media (max-width:820px) and (max-height:740px){
   body #cardView{top:82px}
@@ -493,6 +511,13 @@ body.viewing #banner{opacity:0}
   .chap{min-height:44px;padding:5px 7px}
   .chapintro{padding:8px 12px}.chapintro h3{font-size:18px}.chapintro p{font-size:13.5px}
   .startrow button.big{font-size:20px;padding:6px 20px}
+  .startbar{padding:6px 8px max(8px,env(safe-area-inset-bottom))}
+  .startbtns .big{font-size:20px;min-height:44px;padding:4px 12px}
+  #start .choices{grid-template-columns:repeat(4,1fr)}
+  #start .choice{padding:5px 7px;gap:7px}
+  #start .choice b{font-size:16px;line-height:1.05}
+  #start .choice svg{width:46px;height:38px}
+  #start .choice .kp,#start .choice .mi{width:36px;height:36px;font-size:18px}
   .panel.wide{padding:12px}
   .cgrid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:16px 8px}
   .bigwrap .card{transform:scale(1.5)}

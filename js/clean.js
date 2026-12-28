@@ -66,6 +66,8 @@ const waveOk = (W, map) => isObj(W) && ((W.attacker === 'p' && W.defender === 'e
 export function cleanGame(G) {
   if (!isObj(G) || !has(MAPS, G.mapId) || !['duel', 'endless'].includes(G.mode) || !has(DIFFS, G.diff) || !PHASES.includes(G.phase) || !['p', 'e'].includes(G.turn)) return null;
   if (![G.nextUid, G.round, G.waveNo, G.waveLimit].every(v => isInt(v)) || ![1, 2, 4].includes(G.speed) || !isInt(G.stackMax, 1, 20) || !isInt(G.maxLevel, 1, 5)) return null;
+  // Felder ab 1.7.0; ältere Partien haben sie nicht
+  if (![G.surgeFrom ?? 1, G.eTowers ?? 0].every(v => isInt(v, 0, 99)) || !isNum(G.surgeStep ?? 0, 0, 5)) return null;
   if (!(G.story === null || isInt(G.story, 0, CHAPTER_COUNT - 1)) || !(G.daily === null || isDay(G.daily)) || !(G.winner === null || (G.phase === 'wave' && ['p', 'e'].includes(G.winner)))) return null;   // In der letzten Welle steht der Sieger schon fest
   if (!isObj(G.players) || !playerOk(G.players.p, 'p') || !playerOk(G.players.e, 'e') || !isObj(G.maxHp) || !isNum(G.maxHp.p, 1) || !isNum(G.maxHp.e, 1)) return null;
   if (!cardsOk(G.slots, slotOk) || (G.phase === 'wave' ? !waveOk(G.wave, G.mapId) : G.wave !== null)) return null;
