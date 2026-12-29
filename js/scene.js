@@ -9,7 +9,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MAPS, RULES, CARDS, baseOf, starOf } from './data.js';
-import { diag } from './diag.js';
+import { diag, measureGpu } from './diag.js';
 import { lanes, towerStats } from './game.js';
 import * as T from './gfx/textures.js';
 import { M, TEAM, initMaterials, mesh, free, finishUnit, castleStage, castleFall, shardGeometry, towerModel, eliteHalo, unitModel, animateUnit, castleModel, kingModel, spellModel, pineGeometry, deadTreeGeometry, rockGeometry, graveGeometry, pillarModel, brazierModel } from './gfx/models.js';
@@ -645,7 +645,7 @@ export class Scene3D {
     this.controls.autoRotate = !G; this.controls.autoRotateSpeed = 0.35;
     this.controls.update();
     this.vignette.uniforms.time.value = t;
-    this.composer.render();
+    measureGpu(this.renderer.getContext(), () => this.composer.render());
   }
 
   // ---------- Kartenbilder aus den 3D-Modellen ----------

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.10.2 – 29.12.2026
+
+- Lernhinweise und der volle Stack leuchten jetzt, ohne das Handy zu bremsen.
+- Die Diagnose zeigt, ob Rechenzeit oder Grafik ein Handy bremst.
+
 ## 1.10.1 – 28.12.2026
 
 - Auf Handys passt sich die Bildschärfe in kleinen Schritten an, damit das Spiel flüssiger läuft. Hilft das nicht, bleibt das Bild scharf.

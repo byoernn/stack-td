@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.10.1 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 28.12.2026 · Status: abgenommen · Version 1.10.2 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -250,7 +250,7 @@ Die Diagnose folgt dem TrueGames-Standard in `truegames-core`, Datei `docs/diagn
 - Beim Einschalten entsteht eine Lauf-ID mit 10 Zeichen. Solange die Diagnose läuft, zeigt das Spiel oben das Band „Diagnose aktiv · Lauf-ID“ mit „Datei speichern“ und „Beenden“.
 - Nach 24 h schaltet sich die Diagnose selbst aus. „Beenden“ löscht die Einträge.
 - Die Einträge liegen als OTLP-LogRecords in `localStorage['truegames.diag.v1']`, höchstens 400 KB.
-- Erfasst werden: Fehler, abgelehnte Promises, `console.error`, `console.warn`, Ladezeiten, Bildrate alle 5 s, Gerät und Grafikchip beim Start, Grafikstufe, Start und Ende jeder Partie.
+- Erfasst werden: Fehler, abgelehnte Promises, `console.error`, `console.warn`, Ladezeiten, alle 5 s die Bildrate, die Rechenzeit und die Zeit des Grafikchips je Bild mit Bereich, Leinwandgröße und Zahl der laufenden Effekte, Gerät und Grafikchip beim Start, Grafikstufe, Start und Ende jeder Partie.
 - `redact()` aus dem Kern schwärzt jeden Eintrag. Das Spiel übergibt an `diag.log()` keine Namen, keinen Freitext und keinen Spielstand.
 - `service.name` ist `stack-td`. `service.version` steht in `js/diag.js` (`VERSION`).
 
@@ -311,6 +311,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | Jede Karte ist auf dem Handy lesbar, bevor sie ausgespielt wird. Die Kartenansicht verdeckt keinen eigenen Sockel. | `npm run e2e` (`tests/cards.mjs`), auch mit `SIZE=360x640` und `SIZE=844x390` |
 | Das Spiel startet ohne Netz und bei hängendem Netz. Updates kommen von selbst an und stören keine Schlacht. | `npm run e2e` (`tests/offline.mjs`) |
 | Karten, Türme, Stack, Wellen, Booster und Schmiede folgen den Regeln. Jede Partie der KI endet. | `npm test` (`tests/game.test.js`, `tests/meta.test.js`) |
+| Leuchten und Lernhinweise zeichnen die Oberfläche nicht in jedem Bild neu. | `npm run e2e` (`tests/paint.mjs`): weniger als 0,2 Zeichenaufträge je Bild |
 | Der Abriss von Türmen bringt keinen Vorteil beim Angriff. | `node scripts/sell.mjs`: höchstens 5 Punkte mehr Siege |
 | Ein Neuling schafft Kapitel 1 mit Touch. | `npm run e2e` (`tests/story1.mjs`), auch mit `SIZE=360x640` und `SIZE=844x390` |
 | Die Diagnose ist anfangs aus und erzeugt gültige OTLP-Dateien. | Browser-Test mit Playwright: Ein- und Ausschalten, Export, Versand auf der Worker-Adresse |
@@ -329,7 +330,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 
 | Risiko | Folge | Gegenmaßnahme |
 | --- | --- | --- |
-| Schwache oder ungewöhnliche GPUs | 3D-Feld schwarz oder langsam | 8-Bit-Rückfall, automatische Grafikstufe, Diagnose. Auf echten Geräten noch nicht bestätigt. |
+| Schwache oder ungewöhnliche GPUs | 3D-Feld schwarz oder langsam | 8-Bit-Rückfall, automatische Grafikstufe, Diagnose. Auf einem HMD Skyline (Adreno 710) ist das Feld im Browser und in der TrueGames-App sichtbar. In der App läuft die Partie dort nur mit etwa 20 Bildern pro Sekunde (O11). |
 | `localStorage` wird gelöscht | Spielstand weg | Kriegskammer → „Spielstand“: als Code oder Datei sichern |
 | `truegames-diag` kennt `stack-td` nicht mehr | Sammeldienst lehnt die Einträge ab. | `stack-td` muss in `SERVICES` von `truegames-diag` stehen (Stand 23.12.2026: eingetragen). |
 | Wrangler lädt Static Assets aus einer Cloud-Session nicht hoch | Ausrollen von Hand scheitert mit 401. | Ausrollen nur über Workers Builds. Der Proxy ersetzt den Upload-Schlüssel durch den API-Schlüssel. |

@@ -16,7 +16,6 @@ Stand: 28.12.2026 · Status: abgenommen
 
 | Nr. | Punkt | Status |
 | --- | --- | --- |
-| O1 | Das 3D-Feld auf echten Handys im Browser und in der TrueGames-App prüfen. Im Emulator blieb es schwarz. Der 8-Bit-Rückfall ist eingebaut, aber nicht auf einem Gerät bestätigt. | wartet auf Test des Inhabers |
 | O5 | Vorschlag: Sichtbare Texte in Sprachkataloge verschieben, wie es die TrueGames-Schreibregeln verlangen. Heute ist der deutsche Text der Schlüssel (Entscheidung E4). | offen, Inhaber entscheidet |
-| O6 | Vibration auf einem echten Handy prüfen, im Browser und in der TrueGames-App. In der App braucht sie vermutlich die Android-Berechtigung `VIBRATE`. iPhones unterstützen sie im Browser nicht. | wartet auf Test des Inhabers |
 | O9 | Die neuen Bilder und der Text aus `promo/` stehen noch nicht im Katalog `truegames-catalog`. | offen, eigener Auftrag im Katalog |
+| O11 | In der TrueGames-App läuft die Partie auf einem HMD Skyline mit etwa 20 Bildern pro Sekunde, das Menü mit 60 (1.10.1). Der Puls der Lernhinweise erklärt nur die Zeit vor der ersten Welle und ist seit 1.10.2 behoben. Der Rest ist ungeklärt: In der Testumgebung kosten Menü und Partie gleich viel. | wartet auf Diagnose-Datei mit 1.10.2 (`perf.detail`) |

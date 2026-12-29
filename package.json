@@ -1,13 +1,13 @@
 {
   "name": "stack-td",
-  "version": "1.10.1",
+  "version": "1.10.2",
   "private": true,
   "type": "module",
   "description": "Stack & Siege: Worker für die Webseite auf workers.dev (Auslieferung und Diagnose-Weiterleitung)",
   "license": "GPL-3.0-only",
   "scripts": {
     "release:check": "node tools/check-version.mjs && node tools/sw-hashes.mjs --check && node scripts/i18n-keys.mjs en",
-    "e2e": "node tests/navigation.mjs && node tests/cards.mjs && node tests/start.mjs && node tests/gfx.mjs && node tests/story1.mjs && node tests/offline.mjs",
+    "e2e": "node tests/navigation.mjs && node tests/cards.mjs && node tests/start.mjs && node tests/paint.mjs && node tests/gfx.mjs && node tests/story1.mjs && node tests/offline.mjs",
     "test": "node --import ./tests/cf-stub.mjs --test tests/*.test.js"
   },
   "engines": {

@@ -7,7 +7,7 @@
 import { createDiag } from '../vendor/truegames-core/client/diag.js';
 import { saveFile } from '../vendor/truegames-core/client/files.js';
 
-export const VERSION = '1.10.1';
+export const VERSION = '1.10.2';
 export const SERVICE = 'stack-td';
 window.STACKSIEGE_VERSION = VERSION;
 
@@ -33,8 +33,31 @@ function startInfo() {
   diag.log('INFO', 'gfx.info', glInfo());
 }
 
+// Wohin geht die Zeit? Rechenzeit (Spiellogik und Zeichenbefehle) und Zeit des Grafikchips je Bild, nur bei laufender Diagnose.
+// Die Grafikzeit misst jedes achte Bild. Kann der Browser das nicht, steht „?“ in der Zeile.
+const cost = { cpu: 0, n: 0, gpu: 0, g: 0, i: 0, ext: undefined, query: null };
+/** Führt draw() aus und misst dabei die Zeit des Grafikchips. */
+export function measureGpu(gl, draw) {
+  if (!diag.active) return draw();
+  if (cost.ext === undefined) cost.ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  const { ext, query } = cost;
+  if (!ext) return draw();
+  if (query && gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE)) {
+    if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) { cost.gpu += gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6; cost.g++; }
+    gl.deleteQuery(query); cost.query = null;
+  }
+  if (cost.query || cost.i++ % 8) return draw();
+  const q = gl.createQuery();
+  gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+  try { draw(); } finally { gl.endQuery(ext.TIME_ELAPSED_EXT); cost.query = q; }
+}
+/** Rechenzeit eines Bildes in ms melden. */
+export function frameCost(ms) { if (diag.active) { cost.cpu += ms; cost.n++; } }
+
 // Bildrate: Mittelwert über 5 s als Messwert perf.fps, nur bei laufender Diagnose
-let fpsOn = false;
+let fpsOn = false, situation = () => '';
+/** Beschreibt für die Diagnose, was gerade läuft: nur technische Angaben, kein Spielstand. */
+export function setSituation(f) { situation = f; }
 function fpsLoop() {
   if (fpsOn) return;
   fpsOn = true;
@@ -44,6 +67,8 @@ function fpsLoop() {
     frames++;
     if (now - t0 >= 5000) {
       if (!document.hidden) diag.metric('perf.fps', Math.round(frames * 1000 / (now - t0)), '1/s');
+      if (!document.hidden) diag.log('INFO', 'perf.detail', `Rechenzeit ${cost.n ? (cost.cpu / cost.n).toFixed(1) : '?'} ms, Grafikzeit ${cost.g ? (cost.gpu / cost.g).toFixed(1) : '?'} ms, ${situation()}`);
+      cost.cpu = cost.n = cost.gpu = cost.g = 0;
       frames = 0; t0 = now;
     }
     requestAnimationFrame(tick);

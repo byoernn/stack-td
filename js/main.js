@@ -1,5 +1,5 @@
 // Verbindet Spiellogik, 3D-Szene, Sound und Oberfläche.
-import { diag, startDiag, exportDiag, summary, ONLINE, VERSION } from './diag.js';
+import { diag, startDiag, exportDiag, summary, frameCost, setSituation, ONLINE, VERSION } from './diag.js';
 import * as Backup from './backup.js';
 import * as Resume from './resume.js';
 import * as Daily from './daily.js';
@@ -258,6 +258,10 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('rulesBtn').onclick = $('helpBtn').onclick = showRules;
   // Partie ohne Belohnung verlassen und zurück zum Startbildschirm
   $('leaveBtn').onclick = () => { $('rules').classList.add('hidden'); $('log').classList.remove('on'); G = null; sel = null; coachStop(); sound.setBattle(false); Resume.clearGame(); $('start').classList.remove('hidden'); renderChoices(); };
+  setSituation(() => {
+    const where = !G ? 'Menü' : G.phase === 'wave' ? 'Welle' : G.phase === 'over' ? 'Ende' : 'Zug';
+    return `${where}, Leinwand ${scene.canvas.width}×${scene.canvas.height}, Grafik ${quality}${autoQ.fixed ? ' (selbst gewählt)' : ''}, laufende Effekte ${document.getAnimations().filter(a => a.playState === 'running').length}`;
+  });
   // ---------- Diagnose nach TrueGames-Standard (js/diag.js): einschalten, Band, Datei ----------
   const diagJson = () => JSON.stringify(diag.exportRequest(), null, 1);
   function diagRender() {
@@ -911,6 +915,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   // ---------- Hauptschleife ----------
   let prev = performance.now(), wasPhase = '', wasTurn = '';
   function frame(now) {
+    const begin = performance.now();
     autoQuality(now - prev);
     const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
     // Offene Regeln oder Diagnose halten die Partie an, genau wie „Pause“
@@ -1013,6 +1018,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     document.body.classList.toggle('nogame', !G);
     slowT = Math.max(0, slowT - dt);
     scene.sync(G, hold ? 0 : slowT > 0 ? dt * 0.55 : dt);
+    frameCost(performance.now() - begin);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
