@@ -110,7 +110,7 @@ const FILES = [
 // Fingerabdrücke (SHA-256, gekürzt), erzeugt mit tools/sw-hashes.mjs
 const HASHES = {
   "./": 'addeb433280226f3',
-  "style.css": 'a2c582bd52cd40f4',
+  "style.css": '67932c4a885b4d62',
   "fonts/alegreya-sans-latin-1.woff2": 'b2a5a35a2563a2f9',
   "fonts/alegreya-sans-latin-3.woff2": '55b61d22cc7afd0b',
   "fonts/alegreya-sans-latin-5.woff2": '5acd19a588614d23',
