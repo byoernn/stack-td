@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.10.4 – 31.12.2026
+
+- Behoben: War das Spiel in zwei Fenstern offen, zum Beispiel in der App und im Browser-Tab, überschrieb das ältere Fenster Gold, Karten und Siege des neueren. Jetzt übernimmt jedes Fenster den neuesten Stand und legt seine Belohnung dazu.
+
 ## 1.10.3 – 31.12.2026
 
 - Behoben: Eine neue Version kam oft erst nach dem Zurückkehren aus einer anderen App an. Das Spiel fragt jetzt gleich beim Öffnen danach.
