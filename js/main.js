@@ -10,6 +10,7 @@ import { CHAPTERS } from './story.js';
 import { ACHIEVEMENTS, achTitle, checkAchievements, onAchievement, progress as xpProgress } from './achievements.js';
 import * as Game from './game.js';
 import { Scene3D, PORTRAIT_SPECS } from './scene.js';
+import { cardArt } from './gfx/art.js';
 import { Sound } from './audio.js';
 import { AutoQuality } from './autoquality.js';
 import { Haptics } from './haptics.js';
@@ -903,9 +904,13 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
     renderChoices();
     scene.build({ mapId: choice.map, slots: [], fx: [] });
     if (data && data.G && data.G.players) start(data.G);
-    // Kartenbilder aus den 3D-Modellen rendern, sobald die Seite steht
-    setTimeout(() => {
-      try { PORT = Scene3D.portraits(PORTRAIT_SPECS()); } catch (err) { console.warn('Kartenbilder fehlgeschlagen', err); }
+    // Fertige Kartenillustrationen laden; nur fehlende Bilder prozedural rendern.
+    setTimeout(async () => {
+      try {
+        PORT = await cardArt();
+        const missing = PORTRAIT_SPECS().filter(spec => !PORT[spec.id]);
+        if (missing.length) Object.assign(PORT, Scene3D.portraits(missing));
+      } catch (err) { console.warn('Kartenbilder fehlgeschlagen', err); }
       $('loading').style.display = 'none';
       renderChoices(); dirty = true; lastKey = '';
     }, 60);

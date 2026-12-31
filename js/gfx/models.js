@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from './textures.js';
+import { artTexture } from './art.js';
 
 export const TEAM = { p: 0x6f9fd8, e: 0xd0473b };
 const V2 = THREE.Vector2;
@@ -20,6 +21,10 @@ export function initMaterials() {
   const roofP = T.shingleTex(0x385b88, 5), roofE = T.shingleTex(0x8c4033, 6), wood = T.plankTex(0x95734b, 7), cob = T.cobbleTex(0xb3a38b, 11), ground = T.groundTex(13);
   const metal = T.metalTex(0x9ca1a3, 17), dark = T.metalTex(0x4b5155, 18);
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, ...o });
+  const skin=T.creatureTex('skin',93),leather=T.creatureTex('leather',42),cloth=T.creatureTex('cloth',53),scale=T.creatureTex('scales',17);
+  const surface=(t,k)=>({map:t.map,bumpMap:t.bump,bumpScale:k});
+  const rock=artTexture('surfaces/rock.webp',stoneD.map);
+  const skinFinish=surface(skin,.012),leatherFinish=surface(leather,.015),clothFinish=surface(cloth,.008),scaleFinish=surface(scale,.017);
   M = {
     stone: std({ map: stone.map, bumpMap: stone.bump, bumpScale: 0.075 }),
     stoneD: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 0.075 }),
@@ -41,25 +46,26 @@ export function initMaterials() {
     window: glow(3, 1.6, 0.5),
     gem: glow(3, 2.2, 0.6),
     eyeY: glow(4, 3.2, 0.4), eyeR: glow(4, 0.5, 0.2), eyeG: glow(0.6, 4, 1.4), eyeO: glow(4, 1.6, 0.2), eyeB: glow(1.2, 2.4, 4),
-    skinGob: std({ color: 0x7c9353, roughness: 0.75 }), skinOrc: std({ color: 0x6b7946, roughness: 0.75 }),
-    skinTroll: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 0.045, color: 0x7d9078, roughness: 0.95 }),
-    skin: std({ color: 0xd2a487, roughness: 0.7 }),
+    skinGob: std({ ...skinFinish,color: 0x82934e, roughness: 0.84 }), skinOrc: std({ ...skinFinish,color: 0x697b43, roughness: 0.84 }),
+    skinTroll: std({ ...surface(leather,.027),color: 0x848b7e, roughness: 0.95 }),
+    skin: std({ ...skinFinish,color: 0xd2a487, roughness: 0.81 }),
     trim: std({ color:0xb8ab94, roughness:.94 }), trimDark: std({ color:0x777066,roughness:.96 }),
-    darkLeather:std({color:0x433525,roughness:.91}),
-    bone: std({ color: 0xd6cdb4, roughness: 0.8 }), boneDark: std({ color: 0x9a9078, roughness: 0.9 }),
-    fur: std({ color: 0x2b2230, roughness: 1 }), membrane: std({ color: 0x3a2a3c, roughness: 0.8, side: THREE.DoubleSide }),
-    cloth: std({ color: 0x3b2f28, roughness: 1, side: THREE.DoubleSide }), leather: std({ color: 0x4a3322, roughness: 0.8 }),
-    clothTeam: { p: std({ color: 0x365b93, roughness: 1, side: THREE.DoubleSide }), e: std({ color: 0x99372c, roughness: 1, side: THREE.DoubleSide }) },
+    darkLeather:std({...leatherFinish,color:0x554435,roughness:.91}),
+    bone: std({ ...skinFinish,color: 0xd6cdb4, roughness: 0.8 }), boneDark: std({ color: 0x9a9078, roughness: 0.9 }),
+    fur: std({ ...leatherFinish,color: 0x3e302c, roughness: 1 }), membrane: std({ ...skinFinish,color: 0x61463e, roughness: 0.8, side: THREE.DoubleSide }),
+    cloth: std({ ...clothFinish,color: 0x3b2f28, roughness: 1, side: THREE.DoubleSide }), leather: std({ ...leatherFinish,color: 0x4f3927, roughness: 0.8 }),
+    clothTeam: { p: std({ ...clothFinish,color: 0x365b93, roughness: 1, side: THREE.DoubleSide }), e: std({ ...clothFinish,color: 0x99372c, roughness: 1, side: THREE.DoubleSide }) },
     robeMira: std({ color: 0x2c2448, roughness: 0.9 }), hair: std({ color: 0x6b4a2a, roughness: 1 }), beard: std({ color: 0x8a6a48, roughness: 1 }),
     black: std({ color: 0x0c0c0e, roughness: 1 }),
-    robeShaman: std({ color: 0x2e3a26, roughness: 1, side: THREE.DoubleSide }),
+    robeShaman: std({ ...clothFinish,color: 0x34472d, roughness: 1, side: THREE.DoubleSide }),
     venom: new THREE.MeshStandardMaterial({ color: 0x6cff4a, emissive: 0x3cdc2a, emissiveIntensity: 1.6, roughness: 0.2 }),
     venomGlow: glow(0.9, 3.6, 0.5), bolt: glow(1.6, 2.6, 5), healGlow: glow(1.2, 3.4, 1.2),
-    mossStone: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 0.075, color: 0x7a8a6a }),
+    mossStone: std({ map:rock,bumpMap:rock,bumpScale:.035,color:0x9ca48b }),
+    rawStone:std({map:rock,bumpMap:rock,bumpScale:.045,color:0xc2bcb1}),
     ghost: new THREE.MeshStandardMaterial({ color: 0xbfd6ff, emissive: 0x5a7cc8, emissiveIntensity: 0.9, roughness: 0.6, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
     eyeGhost: glow(1.4, 2.6, 4.5),
-    drake: { p: std({ color: 0x1f5584, roughness: 0.55, metalness: 0.15 }), e: std({ color: 0x9a3024, roughness: 0.55, metalness: 0.15 }) }, drakeBelly: std({ color: 0xc89a5a, roughness: 0.7 }),
-    drakeWing: { p: std({ color: 0x1f4a78, roughness: 0.75, side: THREE.DoubleSide }), e: std({ color: 0x6a201a, roughness: 0.75, side: THREE.DoubleSide }) },
+    drake: { p: std({ ...scaleFinish,color: 0x36688b, roughness: 0.55, metalness: 0.15 }), e: std({ ...scaleFinish,color: 0xa64634, roughness: 0.55, metalness: 0.15 }) }, drakeBelly: std({ ...scaleFinish,color: 0xc89a5a, roughness: 0.7 }),
+    drakeWing: { p: std({ ...skinFinish,color: 0x38698e, roughness: 0.75, side: THREE.DoubleSide }), e: std({ ...skinFinish,color: 0x8e4538, roughness: 0.75, side: THREE.DoubleSide }) },
     fog: new THREE.MeshStandardMaterial({ color: 0xb8c2d2, emissive: 0x4a5668, emissiveIntensity: 0.6, roughness: 1, transparent: true, opacity: 0.42, depthWrite: false, flatShading: true }),
     banner: { p: std({ map: T.bannerTex('#315e99', 'p'), side: THREE.DoubleSide, roughness: 1 }), e: std({ map: T.bannerTex('#993a30', 'e'), side: THREE.DoubleSide, roughness: 1 }) },
     shieldFace: { p: std({ color: 0x4f86c8, roughness: 0.55, metalness: 0.3 }), e: std({ color: 0xc23c30, roughness: 0.55, metalness: 0.3 }) },
@@ -184,13 +190,20 @@ export function roughen(geo, amt, seed = 1) {
 // Gliedmaße mit Gelenk oben: Pivot an (x,y,z), Mesh hängt nach unten
 function limb(geo, mat, len, x, y, z = 0) {
   const pv = new THREE.Group(); pv.position.set(x, y, z);
-  // Sanftere Gelenkübergänge bei Körpern; Waffen und Rüstung bleiben getrennt.
   if(geo.type==='CylinderGeometry'){
-    const r=geo.parameters.radiusTop;
-    pv.add(mesh(sphere(r*.9,8,6),mat,0,-r*.55,0));
-    const joint=mesh(sphere(r*.83,8,6),mat,0,-len*.89,0);joint.scale.y=1.1;pv.add(joint);
+    const {radiusTop:r,radiusBottom:rb}=geo.parameters;
+    const natural=mat===M.skinGob||mat===M.skinOrc||mat===M.skinTroll||mat===M.skin;
+    if(natural){
+      // Schulter/Oberschenkel, Gelenk, Unterarm und Handgelenk: eine einzige
+      // durchgehende Silhouette, weniger Kugelgelenke im Bild.
+      const k=mat===M.skinTroll?1.32:1.16;
+      const shape=lathe([[rb*.70,-len*.50],[rb,-len*.42],[rb*k,-len*.19],[r*.83,-len*.02],[r*k,len*.25],[r,len*.44],[r*.76,len*.50]],9);
+      geo.dispose();geo=shape;
+    }else{
+      const joint=mesh(sphere(r*.9,8,6),mat,0,-len*.80,0);joint.scale.y=1.1;pv.add(joint);
+    }
   }
-  pv.add(mesh(geo, mat, 0, -len / 2, 0)); return pv;
+  pv.add(mesh(geo,mat,0,-len/2,0));return pv;
 }
 function eyes(parent, mat, y, z, dx, r = 0.022) {
   parent.add(mesh(sphere(r, 6, 4), mat, -dx, y, z), mesh(sphere(r, 6, 4), mat, dx, y, z));
@@ -493,6 +506,44 @@ function roundShield(pid, r = 0.12) {
   g.add(mesh(sphere(0.035, 8, 6), M.gold, -0.015, 0, 0));
   return g;
 }
+// A shaped weapon blade and sculptural facial features replace thin boxes.
+function bladeModel(length,width,mat=M.steel) {
+  const sh=new THREE.Shape();
+  sh.moveTo(-width*.45,0);sh.lineTo(width*.45,0);sh.lineTo(width*.5,-length*.73);sh.lineTo(0,-length);sh.lineTo(-width*.5,-length*.73);sh.closePath();
+  return mesh(new THREE.ExtrudeGeometry(sh,{depth:width*.15,bevelEnabled:true,bevelThickness:width*.1,bevelSize:width*.10,bevelSegments:1,steps:1}),mat);
+}
+function facePlanes(head,skin,size,wide=1){
+  for(const s of [-1,1]){
+    const cheek=mesh(sphere(size*.36,8,5),skin,s*size*.57,-size*.22,size*.64);cheek.scale.set(1.0,.62,.65);head.add(cheek);
+    const socket=mesh(sphere(size*.25,8,5),M.darkLeather,s*size*.40,size*.18,size*.83);socket.scale.set(1,.55,.42);head.add(socket);
+    const brow=mesh(sphere(size*.39,8,5),skin,s*size*.42,size*.31,size*.78);brow.scale.set(wide,.35,.50);brow.rotation.z=s*.21;head.add(brow);
+  }
+  const muzzle=mesh(sphere(size*.36,9,6),skin,0,-size*.30,size*.71);muzzle.scale.set(1.2,.65,.76);head.add(muzzle);
+}
+function rivets(g,x,y,z,r=.018){
+  for(const side of [-1,1])g.add(mesh(sphere(r,6,4),M.bronze,x*side,y,z));
+}
+function leatherStrap(g,w,h,x,y,z,rot){
+  const strap=mesh(beveled(w,h,.024,.004),M.darkLeather,x,y,z);strap.rotation.z=rot;g.add(strap);
+}
+// An organic membrane has curved ribs, not a rigid flat silhouette.
+function livingWing(w,s,dragon,pid){
+  const scale=dragon?1:.69, points=[[0,.015,.05],[.21,.075,.10],[.46,.045,.02],[.64,0,-.045],[.49,-.025,-.18],[.32,.014,-.23],[.15,-.025,-.17],[.04,0,-.055]].map(([x,y,z])=>new THREE.Vector3(s*x*scale,y*scale,z*scale));
+  const mid=new THREE.Vector3(s*.23*scale,.033*scale,-.026*scale);
+  const pts=[],uv=[],indices=[];
+  for(const p of [...points,mid]){pts.push(p.x,p.y,p.z);uv.push(Math.abs(p.x)/(.65*scale),(p.z/scale+.25)/.37);}
+  for(let i=0;i<points.length;i++)indices.push(8,i,(i+1)%points.length);
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();
+  w.add(mesh(geo,dragon?M.drakeWing[pid]:M.membrane));
+  // Leading arm and delicate finger bones lie on the membrane.
+  const link=(a,b,r1,r2)=>{
+    const dir=b.clone().sub(a),p=a.clone().add(b).multiplyScalar(.5);
+    const o=mesh(cyl(r2*scale,r1*scale,dir.length(),5),dragon?M.drake[pid]:M.fur,p.x,p.y+.006,p.z);
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());w.add(o);
+  };
+  link(points[0],points[1],.035,.021);link(points[1],points[2],.021,.013);link(points[2],points[3],.013,.003);
+  for(const i of [4,5,6])link(points[1],points[i],.016,.005);
+}
 function buildUnit(kind, pid) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const A = { legs: [], arms: [], wings: [], cape: null, body, kind, fly: false, gait: 9, swing: 0.6 };
@@ -510,10 +561,14 @@ function buildUnit(kind, pid) {
     torso.add(mesh(cyl(0.135, 0.135, 0.035, 9), M.leather, 0, 0.08, 0));
     const nose = mesh(cone(0.03, 0.12, 6), M.skinGob, 0, -0.01, 0.13); nose.rotation.x = Math.PI / 2 + 0.3; head.add(nose);
     for (const s of [-1, 1]) { const e = mesh(cone(0.035, 0.24, 5), M.skinGob, s * 0.15, 0.04, -0.02); e.rotation.set(-0.3, 0, -s * 1.25); head.add(e); }
-    eyes(head, M.eyeY, 0.03, 0.1, 0.045);
+    facePlanes(head,M.skinGob,.118,1.14);
+    eyes(head, M.eyeY, 0.025, 0.111, 0.044,.015);
+    torso.add(mesh(beveled(.19,.135,.045,.014),M.darkLeather,0,.14,.118));
+    leatherStrap(torso,.035,.28,0,.14,.149,-.52);rivets(torso,.074,.10,.15,.012);
+    const hoodTrim=mesh(new THREE.TorusGeometry(.098,.021,5,13,Math.PI*1.50),M.clothTeam[pid],0,.006,.065);hoodTrim.rotation.z=Math.PI*.22;head.add(hoodTrim);
     A.arms.push(limb(cyl(0.025, 0.02, 0.2, 5), M.skinGob, 0.2, -0.13, 0.24), limb(cyl(0.025, 0.02, 0.2, 5), M.skinGob, 0.2, 0.13, 0.24));
     A.arms.forEach(a => torso.add(a));
-    A.arms[1].add(mesh(box(0.025, 0.26, 0.05), M.steel, 0, -0.32, 0.05), mesh(box(0.09, 0.025, 0.05), M.bronze, 0, -0.2, 0.04));
+    const dagger=bladeModel(.26,.061);dagger.position.set(0,-.20,.05);A.arms[1].add(dagger,mesh(box(.09,.025,.05),M.bronze,0,-.20,.04));
     A.gait = 13; g.scale.setScalar(1.05);
   } else if (kind === 'bat') {
     A.fly = true; body.position.y = 1.0;
@@ -522,11 +577,9 @@ function buildUnit(kind, pid) {
     head.add(mesh(sphere(0.08), M.fur));
     for (const s of [-1, 1]) { const e = mesh(cone(0.045, 0.2, 4), M.fur, s * 0.055, 0.12, 0); e.rotation.z = -s * 0.3; head.add(e); }
     eyes(head, M.eyeR, 0.02, 0.07, 0.03, 0.016);
-    const ws = new THREE.Shape();
-    ws.moveTo(0, 0.04); ws.lineTo(0.2, 0.1); ws.lineTo(0.42, 0.04); ws.quadraticCurveTo(0.36, -0.04, 0.32, -0.1); ws.quadraticCurveTo(0.26, -0.04, 0.2, -0.1); ws.quadraticCurveTo(0.14, -0.03, 0.08, -0.09); ws.lineTo(0, -0.04);
     for (const s of [-1, 1]) {
       const w = new THREE.Group(); w.position.set(s * 0.08, 0.02, 0);
-      const m = mesh(new THREE.ShapeGeometry(ws), M.membrane); m.rotation.x = -Math.PI / 2; m.scale.x = s; w.add(m);
+      livingWing(w,s,false,pid);
       body.add(w); A.wings.push(w);
     }
     g.scale.setScalar(1.3);
@@ -537,7 +590,12 @@ function buildUnit(kind, pid) {
     for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.08 - i * 0.008, 0.012, 4, 10, Math.PI * 1.4), M.bone); r.rotation.set(Math.PI / 2, 0, -Math.PI * 0.2 + Math.PI); r.position.set(0, 0.38 + i * 0.045, 0.01); body.add(r); }
     const head = new THREE.Group(); head.position.y = 0.6; body.add(head);
     head.add(mesh(sphere(0.085), M.bone)); head.add(mesh(box(0.08, 0.04, 0.07), M.boneDark, 0, -0.07, 0.03));
-    eyes(head, M.eyeG, 0.01, 0.07, 0.03, 0.018);
+    for(const v of [-1,1]){
+      const hollow=mesh(sphere(.031,8,5),M.black,v*.033,.012,.075);hollow.scale.set(1,.83,.5);head.add(hollow);
+      const jaw=mesh(sphere(.035,8,5),M.bone,v*.036,-.052,.027);jaw.scale.set(.73,.65,1.1);head.add(jaw);
+    }
+    for(let i=0;i<5;i++)head.add(mesh(box(.012,.018,.012),M.bone,-.03+i*.015,-.046,.072));
+    eyes(head, M.eyeG, 0.01, 0.089, 0.031, 0.012);
     for (const s of [-1, 1]) A.arms.push(limb(cyl(0.014, 0.012, 0.24, 5), M.bone, 0.24, s * 0.11, 0.54));
     A.arms.forEach(a => body.add(a));
     A.arms[1].add(mesh(box(0.025, 0.38, 0.055), M.steel, 0, -0.38, 0.05), mesh(box(0.1, 0.025, 0.05), M.bronze, 0, -0.22, 0.05));
@@ -562,7 +620,14 @@ function buildUnit(kind, pid) {
     torso.add(mesh(beveled(.27,.20,.06,.025),M.darkSteel,0,.26,.19));
     torso.add(mesh(beveled(.11,.20,.02,.008),M.clothTeam[pid],0,.26,.23));
     for (const s of [-1, 1]) { const t = mesh(cone(0.015, 0.06, 4), M.bone, s * 0.05, -0.03, 0.11); head.add(t); }
-    eyes(head, M.eyeR, 0.02, 0.095, 0.04);
+    facePlanes(head,M.skinOrc,.113,1.16);
+    eyes(head,M.eyeR,.024,.114,.044,.014);
+    torso.add(mesh(sphere(.11,10,7),M.skinOrc,0,.41,.035));
+    for(const v of [-1,1]){
+      torso.add(mesh(beveled(.135,.15,.12,.021),M.darkSteel,v*.183,.314,.129));
+      for(let j=0;j<3;j++)torso.add(mesh(sphere(.015,6,4),M.bronze,v*(.12+j*.027),.34,.194));
+    }
+    leatherStrap(torso,.055,.36,.025,.20,.235,-.67);rivets(torso,.078,.115,.239,.014);
     for (const s of [-1, 1]) A.arms.push(limb(cyl(0.045, 0.04, 0.28, 6), M.skinOrc, 0.28, s * 0.26, 0.34));
     A.arms.forEach(a => torso.add(a));
     const axe = new THREE.Group(); axe.position.y = -0.32; A.arms[1].add(axe);
@@ -583,11 +648,14 @@ function buildUnit(kind, pid) {
     for (const s of [-1, 1]) torso.add(mesh(sphere(0.095, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.steel, s * 0.2, 0.31, 0));
     const chest=mesh(sphere(.18,12,8),M.steel,0,.22,.07);chest.scale.set(1,.93,.8);torso.add(chest);
     torso.add(mesh(box(.055,.20,.022),M.gold,0,.22,.22));
+    for(let i=0;i<3;i++)torso.add(mesh(beveled(.30-i*.029,.065,.09,.013),M.darkSteel,0,.06+i*.059,.14));
+    for(const v of [-1,1])for(let i=0;i<2;i++)torso.add(mesh(beveled(.115,.065,.15,.013),M.steel,v*.206,.30-i*.056,.015));
+    rivets(torso,.092,.225,.21,.012);
     head.add(mesh(beveled(.18,.065,.037,.008),M.steel,0,-.015,.10));
     for(const xx of [-.06,-.02,.02,.06])head.add(mesh(box(.009,.032,.006),M.black,xx,-.015,.124));
     for (const s of [-1, 1]) A.arms.push(limb(cyl(0.04, 0.035, 0.27, 6), M.darkSteel, 0.27, s * 0.22, 0.32));
     A.arms.forEach(a => torso.add(a));
-    A.arms[1].add(mesh(box(0.03, 0.52, 0.065), M.steel, 0, -0.5, 0.06), mesh(box(0.16, 0.03, 0.05), M.gold, 0, -0.26, 0.06));
+    const blade=bladeModel(.52,.074);blade.position.set(0,-.26,.06);A.arms[1].add(blade,mesh(box(.16,.03,.05),M.gold,0,-.26,.06));
     const sh = new THREE.Shape(); sh.moveTo(-0.11, 0.12); sh.lineTo(0.11, 0.12); sh.lineTo(0.1, -0.02); sh.lineTo(0, -0.16); sh.lineTo(-0.1, -0.02);
     const shield = mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 1 }), M.shieldFace[pid], -0.05, -0.2, 0.06);
     shield.scale.setScalar(1.35); shield.rotation.y = -Math.PI / 2; A.arms[0].add(shield);
@@ -602,7 +670,14 @@ function buildUnit(kind, pid) {
     const head = new THREE.Group(); head.position.set(0, 0.58, 0.2); torso.add(head);
     head.add(mesh(roughen(sphere(0.13, 10, 8), 0.02, 5), M.skinTroll));
     head.add(mesh(box(0.16, 0.06, 0.1), M.skinTroll, 0, -0.08, 0.06));
-    eyes(head, M.eyeO, 0.03, 0.11, 0.05, 0.02);
+    facePlanes(head,M.skinTroll,.135,1.35);
+    const nose=mesh(sphere(.059,10,6),M.skinTroll,0,.003,.137);nose.scale.set(1.25,.78,.85);head.add(nose);
+    eyes(head,M.eyeO,.035,.131,.053,.015);
+    for(const v of [-1,1]){
+      const shoulder=mesh(roughen(sphere(.175,10,7),.028,9+v),M.skinTroll,v*.31,.47,.02);shoulder.scale.set(1.25,1.05,1);torso.add(shoulder);
+      const pec=mesh(sphere(.17,10,7),M.skinTroll,v*.13,.36,.23);pec.scale.set(1.12,.84,.57);torso.add(pec);
+    }
+    leatherStrap(torso,.10,.46,0,.30,.31,-.57);rivets(torso,.14,.08,.28,.019);
     for (const s of [-1, 1]) A.arms.push(limb(cyl(0.08, 0.07, 0.5, 7), M.skinTroll, 0.5, s * 0.4, 0.45));
     A.arms.forEach(a => torso.add(a));
     const club = mesh(roughen(lathe([[0.03, 0], [0.04, 0.3], [0.1, 0.5], [0.08, 0.6], [0, 0.62]], 8), 0.015, 2), M.woodDark, 0, -0.85, 0.05);
@@ -622,7 +697,10 @@ function buildUnit(kind, pid) {
     const head = new THREE.Group(); head.position.y = 0.5; torso.add(head);
     head.add(mesh(sphere(0.09), M.skinGob));
     const hood = mesh(sphere(0.12, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.62), M.robeShaman, 0, 0.01, -0.01); head.add(hood);
-    const mask = mesh(box(0.11, 0.13, 0.02), M.bone, 0, -0.01, 0.09); head.add(mask);
+    facePlanes(head,M.skinGob,.09,.95);
+    const mask=mesh(beveled(.085,.075,.014,.006),M.bone,0,-.036,.092);head.add(mask);
+    torso.add(mesh(new THREE.TorusGeometry(.052,.008,5,14),M.bronze,0,.27,.12),mesh(new THREE.OctahedronGeometry(.035),M.venom,0,.27,.13));
+    for(const v of [-1,1])leatherStrap(torso,.026,.32,v*.053,.18,.12,v*.20);
     eyes(head, M.eyeG, 0.02, 0.1, 0.03, 0.016);
     for (const s of [-1, 1]) { const h = mesh(cone(0.026, 0.24, 5), M.bone, s * 0.11, 0.18, -0.02); h.rotation.z = -s * 0.5; head.add(h); const h2 = mesh(cone(0.016, 0.12, 4), M.bone, s * 0.17, 0.19, -0.02); h2.rotation.z = -s * 1.2; head.add(h2); }
     head.scale.setScalar(1.2);
@@ -681,33 +759,41 @@ function buildUnit(kind, pid) {
     const neck = mesh(cyl(0.06, 0.09, 0.26, 8), M.drake[pid], 0, 0.1, 0.26); neck.rotation.x = 0.9; body.add(neck);
     const head = new THREE.Group(); head.position.set(0, 0.2, 0.4); body.add(head);
     const skull = mesh(sphere(0.09, 10, 8), M.drake[pid]); skull.scale.set(0.9, 0.8, 1.3); head.add(skull);
-    const snout = mesh(box(0.1, 0.06, 0.14), M.drake[pid], 0, -0.02, 0.1); head.add(snout);
+    const snout=mesh(sphere(.071,10,7),M.drake[pid],0,-.025,.105);snout.scale.set(.77,.57,1.45);head.add(snout);
+    for(const v of [-1,1]){
+      head.add(mesh(sphere(.012,6,4),M.black,v*.032,.0,.173));
+      head.add(mesh(cone(.013,.05,5),M.bone,v*.04,-.055,.128));
+      const leg=mesh(sphere(.065,8,6),M.drake[pid],v*.12,-.08,-.06);leg.scale.set(.63,1.35,.86);body.add(leg);
+      for(let i=0;i<2;i++){const claw=mesh(cone(.014,.064,5),M.bone,v*.115+(i-.5)*.032,-.155,.0);claw.rotation.x=.8;body.add(claw);}
+    }
     for (const s of [-1, 1]) { const h = mesh(cone(0.025, 0.16, 5), M.bone, s * 0.05, 0.07, -0.06); h.rotation.x = -1.1; head.add(h); }
     eyes(head, M.eyeO, 0.03, 0.07, 0.045, 0.016);
     const tail = mesh(cone(0.08, 0.5, 7), M.drake[pid], 0, 0, -0.42); tail.rotation.x = -Math.PI / 2 - 0.2; body.add(tail);
     for (let i = 0; i < 5; i++) body.add(mesh(cone(0.025, 0.07, 4), M.bone, 0, 0.13 - i * 0.012, 0.15 - i * 0.1));
-    const ws = new THREE.Shape();
-    ws.moveTo(0, 0.06); ws.lineTo(0.3, 0.16); ws.lineTo(0.62, 0.08); ws.quadraticCurveTo(0.52, -0.02, 0.48, -0.14); ws.quadraticCurveTo(0.38, -0.05, 0.3, -0.16); ws.quadraticCurveTo(0.2, -0.05, 0.1, -0.14); ws.lineTo(0, -0.06);
     for (const s of [-1, 1]) {
       const w = new THREE.Group(); w.position.set(s * 0.1, 0.06, 0.02);
-      const m = mesh(new THREE.ShapeGeometry(ws), M.drakeWing[pid]); m.rotation.x = -Math.PI / 2; m.scale.x = s; w.add(m);
+      livingWing(w,s,true,pid);
       body.add(w); A.wings.push(w);
     }
     g.scale.setScalar(1.25);
   } else if (kind === 'golem') {
     // Steingolem: grobe Felsbrocken mit glühendem Runenkern
-    for (const s of [-1, 1]) A.legs.push(limb(roughen(cyl(0.12, 0.1, 0.32, 6), 0.03, 2), M.stone, 0.32, s * 0.17, 0.34));
+    for (const s of [-1, 1]) A.legs.push(limb(roughen(cyl(0.12, 0.1, 0.32, 6), 0.03, 2), M.rawStone, 0.32, s * 0.17, 0.34));
     const torso = new THREE.Group(); torso.position.y = 0.34; torso.rotation.x = 0.2; body.add(torso);
-    const b = mesh(roughen(new THREE.DodecahedronGeometry(0.34, 1), 0.07, 9), M.stone, 0, 0.3, 0); b.scale.set(1.15, 1, 0.85); torso.add(b);
-    torso.add(mesh(new THREE.OctahedronGeometry(0.08), M.rune.e, 0, 0.32, 0.3));
-    for (const s of [-1, 1]) torso.add(mesh(roughen(new THREE.DodecahedronGeometry(0.16, 0), 0.04, 4 + s), M.stoneD, s * 0.38, 0.5, 0));
+    const b = mesh(roughen(new THREE.DodecahedronGeometry(0.34, 1), 0.07, 9), M.rawStone, 0, 0.3, 0); b.scale.set(1.15, 1, 0.85); torso.add(b);
+    torso.add(mesh(new THREE.OctahedronGeometry(.080),M.rune[pid],0,.32,.30));
+    for(const v of [-1,1]){
+      const rock=mesh(roughen(new THREE.DodecahedronGeometry(.16,1),.037,7+v),M.mossStone,v*.17,.32,.23);rock.scale.set(1,1.45,.65);torso.add(rock);
+      const lower=mesh(roughen(new THREE.DodecahedronGeometry(.14,0),.027,13+v),M.rawStone,v*.22,.12,.12);lower.scale.set(1.3,1,.95);torso.add(lower);
+    }
+    for (const s of [-1, 1]) torso.add(mesh(roughen(new THREE.DodecahedronGeometry(0.16, 0), 0.04, 4 + s), M.rawStone, s * 0.38, 0.5, 0));
     const head = new THREE.Group(); head.position.set(0, 0.66, 0.08); torso.add(head);
-    head.add(mesh(roughen(box(0.22, 0.17, 0.2), 0.03, 6), M.stoneD));
+    head.add(mesh(roughen(box(0.22, 0.17, 0.2), 0.03, 6), M.rawStone));
     eyes(head, M.eyeO, 0.01, 0.1, 0.055, 0.024);
     for (let i = 0; i < 3; i++) torso.add(mesh(roughen(new THREE.IcosahedronGeometry(0.05, 0), 0.02, i), M.mossStone, -0.2 + i * 0.18, 0.62 - (i % 2) * 0.1, -0.22));
-    for (const s of [-1, 1]) A.arms.push(limb(roughen(cyl(0.1, 0.12, 0.52, 6), 0.03, 3 + s), M.stone, 0.52, s * 0.44, 0.5));
+    for (const s of [-1, 1]) A.arms.push(limb(roughen(cyl(0.1, 0.12, 0.52, 6), 0.03, 3 + s), M.rawStone, 0.52, s * 0.44, 0.5));
     A.arms.forEach(a => torso.add(a));
-    for (const a of A.arms) a.add(mesh(roughen(new THREE.DodecahedronGeometry(0.13, 0), 0.03, 8), M.stoneD, 0, -0.56, 0));
+    for (const a of A.arms) a.add(mesh(roughen(new THREE.DodecahedronGeometry(0.13, 0), 0.03, 8), M.rawStone, 0, -0.56, 0));
     for (const s of [-1, 1]) { const k = mesh(new THREE.OctahedronGeometry(0.11), M.rune[pid], s * 0.38, 0.68, -0.02); k.scale.y = 1.7; k.rotation.z = -s * 0.35; torso.add(k); }
     A.gait = 4.5; A.swing = 0.35; g.scale.setScalar(1.3);
   } else if (kind === 'recruit') {
@@ -729,7 +815,7 @@ function buildUnit(kind, pid) {
     A.gait = 9; A.swing = 0.5; g.scale.setScalar(1.05);
   }
   if(['orc','knight','troll','goblin','healer','recruit'].includes(kind)){
-    const heavy=kind==='orc'||kind==='troll',k=kind==='troll'?1.5:heavy?1.18:kind==='knight'?1:.72;
+    const heavy=kind==='orc'||kind==='troll',k=kind==='troll'?1.8:heavy?1.28:kind==='knight'?1.05:.77;
     const armor=kind==='knight'?M.steel:M.darkLeather;
     for(const leg of A.legs){
       const shoe=mesh(sphere(.075*k,10,7),armor,0,-leg.position.y+.04,.035*k);shoe.scale.set(.84,.65,1.45);leg.add(shoe);

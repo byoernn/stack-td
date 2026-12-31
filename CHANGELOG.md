@@ -2,6 +2,11 @@
 
 ## 1.11.0 – 31.12.2026
 
+- 32 neue handgemalt wirkende Kartenbilder für Monster, Türme, Zauber und Könige.
+- Felsen mit gebrochenen Schichten und Naturtexturen, dichte Vegetation und Schneefichten.
+- Räumlich modellierte Flügel, plastischere Monster, Rüstungen und Materialstruktur.
+- Die neuen Grafiken liegen im Offline-Cache. Fehlende Bilder haben prozeduralen Ersatz.
+
 - Die 5 Felder liegen in geformten Landschaften mit Felsen, Vegetation und Wasser, Schnee oder Lava.
 - Burgen, Türme und Figuren erhalten neue Details, Materialien und Licht.
 - Kartenbilder und Oberfläche erhalten einen gemeinsamen mittelalterlichen Stil.

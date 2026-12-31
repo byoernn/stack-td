@@ -1,5 +1,6 @@
 // Prozedurale Texturen (Canvas): Stein, Ziegel, Holz, Pflaster, Boden, Partikel, Runen.
 import * as THREE from 'three';
+import { artTexture } from './art.js';
 
 // ---------- Rauschen ----------
 function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
@@ -217,7 +218,9 @@ export function landscapeTex(seed=67) {
     const k=.82+.035*band+.08*fine;
     return [k*255,k*255,k*255,.5+.025*band+.1*fine];
   });
-  return {map:tex(c),bump:tex(h,false),water:tex(wave.c),waterBump:tex(wave.h,false)};
+  const map=tex(c),bump=tex(h,false);
+  const surface=Object.fromEntries(['rock','turf','snow','dirt'].map(id=>[id,artTexture('surfaces/'+id+'.webp',map)]));
+  return {map,bump,surface,water:tex(wave.c),waterBump:tex(wave.h,false)};
 }
 
 // Kleine Illustrationsbühnen für die gerenderten Spielmodelle. Die Figur bleibt
@@ -259,4 +262,25 @@ export function portraitBackdrop(w,h,id) {
   }
   for(let i=0;i<350;i++){x.fillStyle=i%2?'rgba(255,235,195,.045)':'rgba(15,20,20,.055)';x.fillRect(r()*w,r()*h,1+r()*2,1+r()*2);}
   return c;
+}
+
+
+// Materialstruktur von Haut, Leder, Schuppen und Stoff; neutral, damit die
+// Teamfarbe und Beleuchtung nicht in die Textur eingebrannt werden.
+export function creatureTex(kind,seed=91) {
+  const {c,h}=paint(128,(u,v,x,y)=>{
+    const a=fbm(u,v,seed,4,5),b=fbm(u,v,seed+7,3,22),n=hash(x,y,seed+13);
+    let rel=.34+a*.26+b*.22+n*.18;
+    if(kind==='skin')rel=.45+a*.20+b*.16+n*.19;
+    else if(kind==='leather')rel=.32+a*.29+b*.19+n*.2;
+    else if(kind==='scales'){
+      const row=Math.floor(v*18),w=((u*12+(row%2)*.5)%1)-.5,z=(v*18%1)-.5;
+      const seam=Math.abs(w)+Math.abs(z)*.66;
+      rel=seam>.5?.34:.53+(.5-seam)*.65+n*.06;
+    }else if(kind==='cloth'){
+      rel=.47+a*.2+.10*Math.sin(x*2.4)+.10*Math.sin(y*2.4)+n*.06;
+    }
+    const k=.74+rel*.33;return [255*k,252*k,246*k,rel];
+  });
+  return {map:tex(c),bump:tex(h,false)};
 }

@@ -12,8 +12,9 @@ import { MAPS, RULES, CARDS, baseOf, starOf } from './data.js';
 import { diag, measureGpu } from './diag.js';
 import { lanes, towerStats } from './game.js';
 import * as T from './gfx/textures.js';
-import { BIOMES, buildLandscape, valleyHeight } from './gfx/landscape.js';
-import { M, TEAM, initMaterials, mesh, free, finishUnit, castleStage, castleFall, shardGeometry, towerModel, eliteHalo, unitModel, animateUnit, castleModel, kingModel, spellModel, pineGeometry, deadTreeGeometry, rockGeometry, graveGeometry, pillarModel, ruinArchModel, brazierModel } from './gfx/models.js';
+import { BIOMES, buildLandscape, valleyHeight, rockGeo } from './gfx/landscape.js';
+import { plantGeometry, plantMaterial } from './gfx/art.js';
+import { M, TEAM, initMaterials, mesh, free, finishUnit, castleStage, castleFall, shardGeometry, towerModel, eliteHalo, unitModel, animateUnit, castleModel, kingModel, spellModel, deadTreeGeometry, graveGeometry, pillarModel, ruinArchModel, brazierModel } from './gfx/models.js';
 
 const S = 2.2; // Welt-Einheiten pro Rasterfeld
 const FOG = 0x1d1a22;
@@ -95,27 +96,27 @@ export class Scene3D {
     this.canvas = canvas;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
         r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.94;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.99;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(FOG);
     this.scene.fog = new THREE.FogExp2(FOG, 0.03);
     const pm = new THREE.PMREMGenerator(r);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.52;
+    this.scene.environmentIntensity = 0.40;
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
     const wide = canvas.clientWidth > canvas.clientHeight * 1.15;
-    this.camera.position.set(wide ? 15 : 0, wide ? 12 : 15, wide ? 6 : 14);
+    this.camera.position.set(wide ? 15 : 0, wide ? 10.6 : 15, wide ? 6 : 14);
     const c = this.controls = new OrbitControls(this.camera, canvas);
     c.target.set(0, 0, 0.6); c.enablePan = false; c.enableDamping = true;
     c.minPolarAngle = 0.25; c.maxPolarAngle = 1.25; c.minDistance = 8; c.maxDistance = 42;
     // Warmes Sonnenlicht, kühles Fülllicht und Himmelsreflexe
-    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x75674e, 1.15); this.scene.add(this.hemi);
-    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 2.65);
+    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x75674e, 0.87); this.scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 3.05);
     sun.position.set(-10, 15, 5); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 });
     this.scene.add(sun);
-    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.6); moon.position.set(5, 13, 10); this.scene.add(moon);
+    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.48); moon.position.set(5, 13, 10); this.scene.add(moon);
     this.sky = skyDome(); this.scene.add(this.sky);
     this.board = new THREE.Group(); this.scene.add(this.board);
     this.dyn = new THREE.Group(); this.scene.add(this.dyn);
@@ -212,7 +213,7 @@ export class Scene3D {
   resetView() {
     this.controls.target.set(0, 0, 0.6); this.pol = undefined;
     const wide = this.canvas.clientWidth > this.canvas.clientHeight * 1.15;
-    this.camera.position.set(wide ? 15 : 0, wide ? 12 : 15, wide ? 6 : 14);
+    this.camera.position.set(wide ? 15 : 0, wide ? 10.6 : 15, wide ? 6 : 14);
     this.resize();
   }
 
@@ -267,7 +268,9 @@ export class Scene3D {
     ['top', 'mid', 'hor'].forEach((k, i) => this.sky.userData.u[k].value.set(look.sky[i]));
     const biome=BIOMES[G.mapId]||BIOMES.kristall;
     this.sun.color.set(biome.light); this.hemi.color.set(biome.ambient);
-    this.groundMat.color.set(biome.earth);
+    const terrainMap=this.landDetail.surface[biome.snow?'snow':biome.lava?'rock':G.mapId==='oedland'?'dirt':'turf'];
+    this.groundMat.map=terrainMap;this.groundMat.bumpMap=terrainMap;this.groundMat.bumpScale=.035;
+    this.groundMat.color.set(0xffffff).lerp(new THREE.Color(biome.earth),.32);
     this.fogBase *= .86;
     this.emberPts.material.size *= .55;
     this.runeTex ||= T.runeRingTex();
@@ -278,7 +281,7 @@ export class Scene3D {
       o.rotation.y=Math.PI/4; this.board.add(o);
     }
     // Pflasterwege mit Randsteinen
-    const curbs = [], roadMat = M.cobble.clone(); roadMat.userData = {}; roadMat.color.set(G.mapId === 'dreizack' ? 0xf3ebd8 : look.road); roadMat.bumpScale=.055;
+    const curbs = [], roadMat = M.cobble.clone(); roadMat.userData = {}; roadMat.map=this.landDetail.surface.dirt;roadMat.bumpMap=this.landDetail.surface.dirt;roadMat.color.set(G.mapId==='flanke'?0xb19a86:0xf4eee2);roadMat.bumpScale=.05;
     for (const L of lanes(G.mapId)) {
       const pts = [];
       for (let i = 1; i < L.pts.length; i++) {
@@ -342,9 +345,9 @@ export class Scene3D {
     };
     const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: 0xffffff }), rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: look.ground });
     const nearCastle = (x, z) => Math.abs(x) < 3 && Math.abs(z) > 6 && Math.abs(z) < 11;
-    if (look.pines) scatter(pineGeometry(biome.snow), vc, look.pines, 10.5, 37, 1.25, 2.5, nearCastle);
+    if (look.pines) scatter(plantGeometry(1.32,2.25,3), plantMaterial(biome.snow?'snow-spruce':'spruce'), look.pines, 10.5, 37, 1.25, 2.5, nearCastle);
     scatter(deadTreeGeometry(), vc, look.dead, 10, 22, 1, 1.8, nearCastle);
-    scatter(rockGeometry(3), rock, 40, 10.6, 29, 0.3, 1.0, nearCastle);
+    scatter(rockGeo(7,3),new THREE.MeshStandardMaterial({vertexColors:true,map:this.landDetail.surface.rock,bumpMap:this.landDetail.surface.rock,bumpScale:.08,roughness:.95,color:0xbdb6a9}),40,10.6,29,.28,.8,nearCastle);
     scatter(graveGeometry(), rock, look.graves, 9.6, 14, 0.9, 1.3, (x, z) => z > -4 || nearCastle(x, z));
     if (look.shard) { const [color, emissive, emissiveIntensity, n] = look.shard; scatter(shardGeometry(), new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, roughness: 0.25, flatShading: true }), n, 9.2, 17, 0.7, 1.7, nearCastle); }
     for (let i = 0; i < 4; i++) {
