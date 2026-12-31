@@ -73,6 +73,20 @@ try {
   assert.equal(await version(), '99.0.1');
   assert.deepEqual(await page.evaluate(() => caches.keys()), ['stacksiege-v99.0.1']);
   console.log('ok gemischter Stand: bisherige Version bleibt');
+
+  // Update nur durch Öffnen, mit frischem Profil: Hier stößt der Test die Prüfung nicht an
   assert.deepEqual(errors, []);
-} catch (e) { failed = true; console.log('FEHLER', e.message); } finally { await browser.close(); server.closeAllConnections(); server.close(); }
+  changed = {}; await ctx.close();
+  const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'de-DE' });
+  await ctx2.addInitScript(() => { localStorage.setItem('stacksiege-quality', 'low'); });
+  const before = await ctx2.newPage(); await before.goto(url + '?sw=1');
+  await before.waitForFunction(async () => { const reg = await navigator.serviceWorker.getRegistration(); return reg?.active?.state === 'activated' && !!navigator.serviceWorker.controller; }, null, { timeout: 30000 });
+  await before.close();
+  changed = { 'js/diag.js': diag('99.0.3'), 'sw.js': sw('99.0.3') };
+  const after = await ctx2.newPage(); await after.goto(url + '?sw=1');
+  after.on('pageerror', e => errors.push(e.message));
+  await after.waitForFunction(() => window.STACKSIEGE_VERSION === '99.0.3', null, { timeout: 15000 });
+  console.log('ok Update kommt gleich beim Öffnen an');
+  assert.deepEqual(errors, []);
+} catch (e) { failed = true; console.log('FEHLER', e.stack); } finally { await browser.close(); server.closeAllConnections(); server.close(); }
 process.exit(failed ? 1 : 0);

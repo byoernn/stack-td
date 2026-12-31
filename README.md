@@ -1,6 +1,6 @@
 # Stack & Siege
 
-Stand: 28.12.2026 · Status: spielbar, Version 1.10.2
+Stand: 31.12.2026 · Status: spielbar, Version 1.10.3
 
 **[▶ Jetzt im Browser spielen](https://stack-td.byoernn.workers.dev)**: kostenlos, ohne Installation, auf Desktop und Handy.
 

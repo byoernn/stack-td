@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.10.3 – 31.12.2026
+
+- Behoben: Eine neue Version kam oft erst nach dem Zurückkehren aus einer anderen App an. Das Spiel fragt jetzt gleich beim Öffnen danach.
+
 ## 1.10.2 – 29.12.2026
 
 - Lernhinweise und der volle Stack leuchten jetzt, ohne das Handy zu bremsen.

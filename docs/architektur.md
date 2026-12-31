@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.10.2 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 31.12.2026 · Status: abgenommen · Version 1.10.3 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -121,7 +121,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 
 ### Update
 
-1. Der Browser vergleicht `sw.js` beim Start und bei der Rückkehr in die App mit dem Server.
+1. `js/update.js` lässt den Browser `sw.js` beim Start und bei der Rückkehr in die App mit dem Server vergleichen.
 2. Ein neuer Service Worker lädt alle Dateien aus `FILES` und prüft jede gegen ihren Fingerabdruck in `HASHES`.
 3. Passt eine Datei nach drei Versuchen nicht, bleibt die bisherige Version. Der Browser versucht es später erneut.
 4. Passen alle Dateien, ersetzt der neue Cache den alten.

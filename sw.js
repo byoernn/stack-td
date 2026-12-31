@@ -2,7 +2,7 @@
 // Alle Dateien kommen zuerst aus dem Cache. Eine neue Version ersetzt den Cache als Ganzes.
 // Nach jeder Änderung an einer Datei aus FILES: node tools/sw-hashes.mjs. Bei jeder Version den Cache-Namen anheben.
 const PREFIX = 'stacksiege-';
-const CACHE = PREFIX + 'v1.10.2';
+const CACHE = PREFIX + 'v1.10.3';
 // './' steht für index.html
 const FILES = [
   "./",
@@ -98,7 +98,7 @@ const HASHES = {
   "js/gfx/textures.js": '41fecd605c33f476',
   "js/haptics.js": '11398e1f05e7fe21',
   "js/i18n.js": '83240bbff443ff6e',
-  "js/diag.js": '4a6afc3bb70fe8ec',
+  "js/diag.js": 'e1da45404dc4548e',
   "vendor/truegames-core/client/diag.js": 'b7713e39cac0d0ad',
   "vendor/truegames-core/client/files.js": 'c314a6e13eabc805',
   "vendor/truegames-core/client/navigation.js": '305a28d5b728c529',
@@ -109,7 +109,7 @@ const HASHES = {
   "js/main.js": '4e5f71d9096da406',
   "js/meta.js": 'bd8779fe41d02d45',
   "js/story.js": '3fd9e9ab27a69f76',
-  "js/update.js": '6baeb2d6e78e4a87',
+  "js/update.js": '2ac1e5e1a898c911',
   "js/scene.js": '3203e550415f4359',
   "vendor/three.module.min.js": '08fd7545d13d2c7f',
   "vendor/addons/postprocessing/Pass.js": 'b3c6128340eaa37e',
