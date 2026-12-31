@@ -12,6 +12,8 @@ export function watchUpdates({ busy = () => false } = {}) {
     reload();
   });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    // Beim Öffnen fragt der Browser oft nicht selbst nach. Ohne diese Zeile bleibt eine kurze Sitzung auf der alten Version
+    if (known) reg.update().catch(() => { /* ohne Netz egal */ });
     // Eine installierte App bleibt oft tagelang offen: beim Zurückkehren nach einem Update sehen
     document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => { /* ohne Netz egal */ }); });
   }).catch(err => console.warn('Offline-Modus nicht verfügbar', err));

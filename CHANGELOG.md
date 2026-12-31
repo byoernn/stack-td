@@ -14,6 +14,14 @@
 - Kartenbilder und Oberfläche erhalten einen gemeinsamen mittelalterlichen Stil.
 - Die Spielregeln, Wege, Sockel, Werte und Spielstände bleiben gleich.
 
+## 1.10.4 – 31.12.2026
+
+- Behoben: War das Spiel in zwei Fenstern offen, zum Beispiel in der App und im Browser-Tab, überschrieb das ältere Fenster Gold, Karten und Siege des neueren. Jetzt übernimmt jedes Fenster den neuesten Stand und legt seine Belohnung dazu.
+
+## 1.10.3 – 31.12.2026
+
+- Behoben: Eine neue Version kam oft erst nach dem Zurückkehren aus einer anderen App an. Das Spiel fragt jetzt gleich beim Öffnen danach.
+
 ## 1.10.2 – 29.12.2026
 
 - Lernhinweise und der volle Stack leuchten jetzt, ohne das Handy zu bremsen.

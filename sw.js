@@ -2,7 +2,7 @@
 // Alle Dateien kommen zuerst aus dem Cache. Eine neue Version ersetzt den Cache als Ganzes.
 // Nach jeder Änderung an einer Datei aus FILES: node tools/sw-hashes.mjs. Bei jeder Version den Cache-Namen anheben.
 const PREFIX = 'stacksiege-';
-const CACHE = PREFIX + 'v1.11.0' + '-glb3';
+const CACHE = PREFIX + 'v1.11.0';
 // './' steht für index.html
 const FILES = [
   "js/gfx/diorama-glb.js",
@@ -237,10 +237,10 @@ const HASHES = {
   "vendor/truegames-core/shared/engine.js": '89512476965b642a',
   "js/icons.js": '00389b56c337b9d6',
   "js/lang/en.js": '5032610e3063cb89',
-  "js/main.js": 'f0f2d265a71955ec',
-  "js/meta.js": 'bd8779fe41d02d45',
+  "js/main.js": '8e188070884a0c50',
+  "js/meta.js": '279812fbe0f6b506',
   "js/story.js": '3fd9e9ab27a69f76',
-  "js/update.js": '6baeb2d6e78e4a87',
+  "js/update.js": '2ac1e5e1a898c911',
   "js/scene.js": '3023261f2e820b32',
   "vendor/three.module.min.js": '08fd7545d13d2c7f',
   "vendor/addons/postprocessing/Pass.js": 'b3c6128340eaa37e',

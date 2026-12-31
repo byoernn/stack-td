@@ -123,7 +123,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 
 ### Update
 
-1. Der Browser vergleicht `sw.js` beim Start und bei der Rückkehr in die App mit dem Server.
+1. `js/update.js` lässt den Browser `sw.js` beim Start und bei der Rückkehr in die App mit dem Server vergleichen.
 2. Ein neuer Service Worker lädt alle Dateien aus `FILES` und prüft jede gegen ihren Fingerabdruck in `HASHES`.
 3. Passt eine Datei nach drei Versuchen nicht, bleibt die bisherige Version. Der Browser versucht es später erneut.
 4. Passen alle Dateien, ersetzt der neue Cache den alten.
@@ -142,7 +142,8 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 
 1. `meta.js` schreibt den Spielstand nach `stacksiege-meta`.
 2. Danach schreibt `achievements.js` die Datei `truegames.progress`.
-3. `resume.js` schreibt die laufende Partie nach jeder Aktion und beim Start jeder Welle nach `stacksiege-battle`. Am Ende oder beim Verlassen der Partie löscht das Spiel den Eintrag.
+3. Vor jeder Änderung holt `Meta.sync()` den Stand, falls ein anderes Fenster gespeichert hat. Ohne diesen Schritt überschreibt ein altes Fenster den neueren Stand. Die Anzeige folgt bei `storage`, `focus` und beim Zurückkehren.
+4. `resume.js` schreibt die laufende Partie nach jeder Aktion und beim Start jeder Welle nach `stacksiege-battle`. Am Ende oder beim Verlassen der Partie löscht das Spiel den Eintrag.
 
 ## 7. Verteilungssicht
 
@@ -319,6 +320,7 @@ Das Spiel hat kein Tracking, keine Werbung, keine Käufe und keine Anmeldung. Es
 | Falsche oder alte Spielstände verhindern den Start nicht. Jede laufende Partie lässt sich fortsetzen. | `npm test` (`tests/save.test.js`) |
 | Die CSP passt zu `index.html`, die Dateiliste und die Fingerabdrücke des Service Workers stimmen, die Version ist überall gleich. | `npm test` (`tests/headers.test.js`) |
 | Jede Karte ist auf dem Handy lesbar, bevor sie ausgespielt wird. Die Kartenansicht verdeckt keinen eigenen Sockel. | `npm run e2e` (`tests/cards.mjs`), auch mit `SIZE=360x640` und `SIZE=844x390` |
+| Zwei offene Fenster überschreiben sich keinen Spielstand. | `tests/meta.test.js`, `npm run e2e` (`tests/windows.mjs`) |
 | Das Spiel startet ohne Netz und bei hängendem Netz. Updates kommen von selbst an und stören keine Schlacht. | `npm run e2e` (`tests/offline.mjs`) |
 | Karten, Türme, Stack, Wellen, Booster und Schmiede folgen den Regeln. Jede Partie der KI endet. | `npm test` (`tests/game.test.js`, `tests/meta.test.js`) |
 | Leuchten und Lernhinweise zeichnen die Oberfläche nicht in jedem Bild neu. | `npm run e2e` (`tests/paint.mjs`): weniger als 0,2 Zeichenaufträge je Bild |

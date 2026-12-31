@@ -80,3 +80,36 @@ test('Gespeichert und geladen bleibt der Spielstand gleich. Voller Speicher stö
   globalThis.localStorage.setItem = () => { throw new Error('voll'); };
   assert.equal(Meta.earn(5), 5);
 });
+
+// Zwei Fenster teilen sich den Speicher, jedes hat aber seinen eigenen Stand im Arbeitsspeicher
+const other = change => { const s = JSON.parse(localStorage.getItem('stacksiege-meta')); change(s); localStorage.setItem('stacksiege-meta', JSON.stringify(s)); };
+const stored = () => JSON.parse(localStorage.getItem('stacksiege-meta'));
+
+test('Zweites Fenster: Jede Aktion setzt auf dem neuesten Stand auf', () => {
+  const actions = {
+    earn: () => Meta.earn(10), openPack: () => Meta.openPack(), forge: () => Meta.forge('goblin'),
+    remove: () => Meta.remove(Meta.s.deck[0]), add: () => { Meta.remove(Meta.s.deck[0]); other(s => { s.packs = 7; }); Meta.add(Meta.s.deck[0]); }, autoFill: () => Meta.autoFill(true),
+  };
+  for (const [name, run] of Object.entries(actions)) {
+    start({ gold: 5000, coll: { ...fresh().coll, goblin: 9 } }); Meta.save();
+    other(s => { s.packs = 7; s.cleared = ['knappe']; });
+    run();
+    assert.ok(stored().packs >= 7, `${name}: Booster des anderen Fensters`);
+    assert.deepEqual(stored().cleared, ['knappe'], `${name}: Sieg des anderen Fensters`);
+  }
+});
+
+test('Zweites Fenster: Gold beider Fenster zählt, auch mit Erfolgen beim Speichern', () => {
+  start(); const gold = Meta.s.gold; Meta.save();
+  Meta.onSave = () => { Meta.s.ach ||= {}; const first = !Meta.s.ach.first_booster; Meta.s.ach.first_booster = '2026-12-31T00:00:00.000Z'; return first; };
+  Meta.earn(100); assert.equal(Meta.sync(), false, 'eigenes Speichern ist kein fremder Stand');
+  other(s => { s.gold += 40; }); assert.equal(Meta.sync(), true); assert.equal(Meta.s.gold, gold + 140);
+  Meta.earn(5); assert.equal(stored().gold, gold + 145);
+});
+
+test('Ohne Speicher und mit geleertem Speicher bleibt der Stand im Fenster', () => {
+  start({ gold: 77 }); Meta.save(); localStorage.removeItem('stacksiege-meta');
+  assert.equal(Meta.sync(), false); Meta.earn(1); assert.equal(stored().gold, 78);
+  globalThis.localStorage = { getItem() { throw new Error('gesperrt'); }, setItem() { throw new Error('gesperrt'); } };
+  assert.equal(Meta.sync(), false); Meta.earn(1); assert.equal(Meta.s.gold, 79);
+});

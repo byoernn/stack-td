@@ -26,19 +26,30 @@ export function fresh() {
 
 export const Meta = {
   s: null,
+  text: null,   // so stand der Spielstand zuletzt im Speicher: gelesen oder selbst geschrieben
   load() {
     let raw = null;
-    try { raw = JSON.parse(localStorage.getItem(KEY)); } catch { raw = null; }
+    try { this.text = localStorage.getItem(KEY); raw = JSON.parse(this.text); } catch { raw = null; }
     // Alte Elite-Karten (5 gleiche) entsprechen jetzt 2 Sternen
     if (Array.isArray(raw?.deck)) raw.deck = raw.deck.map(id => (typeof id === 'string' && id.endsWith('_e') ? id.slice(0, -2) + '_s2' : id));
     this.s = cleanMeta(raw, fresh());
     for (const k of ['coll', 'seen']) for (const id of Object.keys(this.s[k])) if (id.endsWith('_e')) { const n = id.slice(0, -2) + '_s2'; this.s[k][n] = (this.s[k][n] || 0) + this.s[k][id]; delete this.s[k][id]; }
     return this;
   },
+  /**
+   * Übernimmt den Stand eines anderen Fensters. Muss vor jeder Änderung an `s` laufen, sonst überschreibt `save()` ihn.
+   * Gibt true zurück, wenn der Stand neu ist. Dann ist `Meta.s` ein neues Objekt.
+   */
+  sync() {
+    try { const now = localStorage.getItem(KEY); if (now === null || now === this.text) return false; } catch { return false; }
+    this.load();
+    return true;
+  },
+  write() { const text = JSON.stringify(this.s); try { localStorage.setItem(KEY, text); this.text = text; } catch { /* egal */ } },
   onSave: null,   // z. B. Erfolge prüfen (js/achievements.js)
   save() {
-    try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* egal */ }
-    if (this.onSave && !this.saving) { this.saving = true; try { if (this.onSave()) localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* egal */ } this.saving = false; }
+    this.write();
+    if (this.onSave && !this.saving) { this.saving = true; try { if (this.onSave()) this.write(); } catch { /* egal */ } this.saving = false; }
   },
 
   // ---------- Freischaltungen durch den Story-Modus ----------
@@ -64,8 +75,8 @@ export const Meta = {
     if (this.inDeck(id) >= this.owned(id)) return t('Keine weitere Karte in der Sammlung.');
     return '';
   },
-  add(id) { const e = this.canAdd(id); if (!e) { this.s.deck.push(id); this.save(); } return e; },
-  remove(id) { const i = this.s.deck.lastIndexOf(id); if (i < 0) return t('Nicht im Deck.'); this.s.deck.splice(i, 1); this.save(); return ''; },
+  add(id) { this.sync(); const e = this.canAdd(id); if (!e) { this.s.deck.push(id); this.save(); } return e; },
+  remove(id) { this.sync(); const i = this.s.deck.lastIndexOf(id); if (i < 0) return t('Nicht im Deck.'); this.s.deck.splice(i, 1); this.save(); return ''; },
   recruits() { return Math.max(0, ECON.deckSize - this.s.deck.length); },
   // Deck für die Schlacht: fehlende Plätze füllen Rekruten
   playDeck() { return [...this.s.deck, ...Array(this.recruits()).fill('recruit')]; },
@@ -79,6 +90,7 @@ export const Meta = {
 
   // Deck automatisch: ausgewogene Mischung, stärkste Karten zuerst
   autoFill(reset = false) {
+    this.sync();
     if (reset) this.s.deck = [];
     const want = { monster: 14, spell: 7, tower: 9 };
     const have = { monster: 0, spell: 0, tower: 0 };
@@ -101,7 +113,7 @@ export const Meta = {
     this.save();
   },
 
-  earn(n) { this.s.gold += n; this.s.earned = (this.s.earned || 0) + n; this.save(); return n; },
+  earn(n) { this.sync(); this.s.gold += n; this.s.earned = (this.s.earned || 0) + n; this.save(); return n; },
 
   // ---------- Booster ----------
   rollStar() {
@@ -111,6 +123,7 @@ export const Meta = {
     return 1;
   },
   openPack() {
+    this.sync();
     if (this.s.gold < ECON.packPrice) return { err: t('Nicht genug Gold.') };
     this.s.gold -= ECON.packPrice;
     const stars = Array.from({ length: ECON.packSize }, () => this.rollStar());
@@ -141,6 +154,7 @@ export const Meta = {
     return '';
   },
   forge(id) {
+    this.sync();
     const err = this.canForge(id);
     if (err) return { err };
     const up = starId(baseOf(id), starOf(id) + 1);

@@ -215,7 +215,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   $('chapters').addEventListener('click', e => { const b = e.target.closest('[data-chap]'); if (b) { chapterSel = +b.dataset.chap; renderChoices(); } });
   $('skipStory').onclick = () => {
     if (!confirm(t('Story überspringen? Alle Funktionen werden sofort freigeschaltet.'))) return;
-    Meta.s.storyDone = true; Meta.s.story = CHAPTERS.length; Meta.save(); choice.mode = 'duel'; renderChoices(); toast(t('Alles freigeschaltet.'));
+    Meta.sync(); Meta.s.storyDone = true; Meta.s.story = CHAPTERS.length; Meta.save(); choice.mode = 'duel'; renderChoices(); toast(t('Alles freigeschaltet.'));
   };
   $('diffChoice').addEventListener('click', e => { const b = e.target.closest('[data-diff]'); if (b) { choice.diff = b.dataset.diff; renderChoices(); } });
   $('mapChoice').addEventListener('click', e => { const b = e.target.closest('[data-map]'); if (b) { choice.map = b.dataset.map; renderChoices(); scene.build({ mapId: choice.map, slots: [], fx: [] }); } });
@@ -900,6 +900,13 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   window.__stackSiege = { scene, get G() { return G; } };
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => (G ? { G: { ...G, fx: [] } } : {}));
+  // Zwei Fenster: Speichert das andere, zeigt dieses gleich den neuen Stand
+  const follow = () => {
+    if (document.hidden || !Meta.sync()) return;
+    if (!$('coll').classList.contains('hidden')) renderColl();
+    renderChoices();
+  };
+  addEventListener('storage', follow); addEventListener('focus', follow); document.addEventListener('visibilitychange', follow);
   async function boot(data) {
     await loadDioramaAssets();
     checkAchievements();
@@ -943,6 +950,7 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
       if (coachI >= 0) coachTick();
       if (G.phase === 'over' && !G.shownOver) {
         G.shownOver = true;
+        Meta.sync();   // Die Belohnung kommt zum neuesten Stand dazu, auch wenn ein anderes Fenster gespeichert hat
         Resume.clearGame();
         const won = G.winner === 'p';
         diag.log('INFO', 'game.end', `${won ? 'Sieg' : 'Niederlage'} nach ${G.round} Runden${G.mode === 'endless' ? ', Welle ' + G.waveNo : ''}`);
