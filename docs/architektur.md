@@ -400,3 +400,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Workers Builds | Dienst von Cloudflare, der einen Worker bei jedem Push aus dem Repo baut und ausrollt |
 | XP | Erfahrungspunkte: 1 je verdientem Gold, 100 je Erfolg |
 | Zug | Abschnitt, in dem eine Person Karten spielt |
+
+### Diorama-GLB
+
+`assets/models/` enthält 21 lokale glTF-2.0-Modelle und einen gemeinsamen Atlas. `js/gfx/diorama-glb.js` lädt sie vor dem ersten Feldaufbau mit Zeitgrenze und Ersatzmodellen. Ein skinned Mesh je Figur (individuelle Bone-Instanz, geteilte Geometrie/Textur), zweiteiliger Turm und modulare Schadensstufen für Burgen. Auf Low werden statische Gebäudeschatten zwischengespeichert und animierte Monsterschatten durch die vorhandenen Teamschimmer ersetzt. Die Modellquelle liegt in `tools/build-diorama-glb.py`; Spielzustand und Kampfwerte bleiben unabhängig von Grafik-Assets.

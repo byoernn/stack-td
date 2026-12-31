@@ -11,6 +11,7 @@ import { ACHIEVEMENTS, achTitle, checkAchievements, onAchievement, progress as x
 import * as Game from './game.js';
 import { Scene3D, PORTRAIT_SPECS } from './scene.js';
 import { cardArt } from './gfx/art.js';
+import { loadDioramaAssets } from './gfx/diorama-glb.js';
 import { Sound } from './audio.js';
 import { AutoQuality } from './autoquality.js';
 import { Haptics } from './haptics.js';
@@ -899,7 +900,8 @@ import { t, num, LANG, LANGS, setLang, translateDom } from './i18n.js';
   window.__stackSiege = { scene, get G() { return G; } };
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => (G ? { G: { ...G, fx: [] } } : {}));
-  function boot(data) {
+  async function boot(data) {
+    await loadDioramaAssets();
     checkAchievements();
     renderChoices();
     scene.build({ mapId: choice.map, slots: [], fx: [] });

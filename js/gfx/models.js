@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from './textures.js';
 import { artTexture } from './art.js';
+import { glbUnit, glbTower, glbCastle } from './diorama-glb.js';
 
 export const TEAM = { p: 0x6f9fd8, e: 0xd0473b };
 const V2 = THREE.Vector2;
@@ -84,6 +85,7 @@ export function free(o) {
     if (c.geometry && !c.geometry.userData.shared) c.geometry.dispose();
     for (const m of c.material ? [c.material].flat() : []) if (!m.userData.shared) m.dispose();
     if (c.isInstancedMesh) c.dispose();
+    if (c.isSkinnedMesh) c.skeleton.dispose();
   });
 }
 // Fasst unbewegte Teile derselben Gruppe mit gleichem Material zusammen: viel weniger Zeichenaufrufe.
@@ -325,6 +327,7 @@ function flag(pid, w = 0.32, h = 0.2) {
 
 export function towerModel(kind, level, pid) {
   initMaterials();
+  const authored=glbTower(kind,level,pid);if(authored)return authored;
   return template(`t${kind}${level}${pid}`, () => rimmed(compact(buildTower(kind, level, pid)), pid, 0.14));
 }
 function buildTower(kind, level, pid) {
@@ -496,6 +499,7 @@ function buildHalo(r, y, star) {
 // ---------- Monster ----------
 export function unitModel(kind, pid) {
   initMaterials();
+  const authored=glbUnit(kind,pid);if(authored)return attachUnitUI(authored.g,authored.A,kind,pid,authored.barHeight);
   return template(`u${kind}${pid}`, () => rimmed(compact(buildUnit(kind, pid)), pid, 0.26));
 }
 // Wappenschild am linken Arm
@@ -828,6 +832,9 @@ function buildUnit(kind, pid) {
     }
   }
   A.legs.forEach(l => body.add(l));
+  return attachUnitUI(g,A,kind,pid);
+}
+function attachUnitUI(g,A,kind,pid,height){
   // Teamschimmer am Boden
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.245, 28), new THREE.MeshBasicMaterial({ color: pid === 'p' ? 0x58b4ff : 0xff4a38, transparent: true, opacity: 0.58, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
@@ -836,9 +843,9 @@ function buildUnit(kind, pid) {
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.085), new THREE.MeshBasicMaterial({ color: 0x0a0808, depthTest: false, transparent: true, opacity: 0.8 }));
   const fg = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.05), new THREE.MeshBasicMaterial({ color: pid === 'p' ? 0x8fc8ff : 0xff5a46, depthTest: false }));
   fg.position.z = 0.001; bg.renderOrder = 10; fg.renderOrder = 11; bg.castShadow = fg.castShadow = false;
-  bar.add(bg, fg); bar.position.y = A.fly ? 1.4 : kind === 'troll' || kind === 'golem' ? 1.3 : 0.95;
+  bar.add(bg, fg); bar.position.y = height ?? (A.fly ? 1.4 : kind === 'troll' || kind === 'golem' ? 1.3 : 0.95);
   g.add(bar);
-  g.userData = { A, bar, fg };
+  Object.assign(g.userData,{ A, bar, fg });
   return g;
 }
 
@@ -883,6 +890,7 @@ export function finishUnit(g, k, mode) {
 // ---------- Burg ----------
 export function castleModel(pid) {
   initMaterials();
+  const authored=glbCastle(pid);if(authored)return authored;
   const c = template('c' + pid, () => rimmed(compact(buildCastle(pid)), pid, 0.12));
   c.userData.stage = 0; c.userData.fall = 0;
   return c;

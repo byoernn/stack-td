@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { fbm, rng } from './textures.js';
 import { plantGeometry, plantMaterial } from './art.js';
+import { glbRockGeometry } from './diorama-glb.js';
 
 export const BIOMES = {
   kristall: { earth:0x747a45, turf:0x829c4b, rock:0x69767b, cliff:0x56646c, leaf:0xb1c17d, light:0xfff0ce, ambient:0xc2dcf5, water:0x285e72, snow:false, crystal:0x51b9ee },
@@ -34,6 +35,7 @@ function mat(c,other={}) {return new THREE.MeshStandardMaterial({color:c,roughne
 // Fractured sediment layers: flat rock faces, rounded erosion and tall
 // clefts. The same coordinates on adjacent faces receive the same displacement.
 export function rockGeo(seed, resolution=4) {
+  const authored=glbRockGeometry(seed);if(authored)return authored;
   const g=new THREE.BoxGeometry(2,2,2,resolution,resolution+1,resolution), p=g.attributes.position;
   const a=new Float32Array(p.count*3), c=color(0xffffff), uv=g.attributes.uv;
   for(let i=0;i<p.count;i++){

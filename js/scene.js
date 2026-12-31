@@ -102,7 +102,7 @@ export class Scene3D {
     this.scene.fog = new THREE.FogExp2(FOG, 0.03);
     const pm = new THREE.PMREMGenerator(r);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.40;
+    this.scene.environmentIntensity = 0.34;
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
     const wide = canvas.clientWidth > canvas.clientHeight * 1.15;
     this.camera.position.set(wide ? 15 : 0, wide ? 10.6 : 15, wide ? 6 : 14);
@@ -110,13 +110,13 @@ export class Scene3D {
     c.target.set(0, 0, 0.6); c.enablePan = false; c.enableDamping = true;
     c.minPolarAngle = 0.25; c.maxPolarAngle = 1.25; c.minDistance = 8; c.maxDistance = 42;
     // Warmes Sonnenlicht, kühles Fülllicht und Himmelsreflexe
-    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x75674e, 0.87); this.scene.add(this.hemi);
-    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 3.05);
+    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x75674e, 0.75); this.scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 3.20);
     sun.position.set(-10, 15, 5); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 });
     this.scene.add(sun);
-    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.48); moon.position.set(5, 13, 10); this.scene.add(moon);
+    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.39); moon.position.set(5, 13, 10); this.scene.add(moon);
     this.sky = skyDome(); this.scene.add(this.sky);
     this.board = new THREE.Group(); this.scene.add(this.board);
     this.dyn = new THREE.Group(); this.scene.add(this.dyn);
@@ -204,6 +204,8 @@ export class Scene3D {
     if (c.renderTarget1.samples !== samples) for (const t of [c.renderTarget1, c.renderTarget2]) { t.samples = samples; t.dispose(); }
     const ratio = this.ratio = Math.min(devicePixelRatio, low ? 1 : high ? 2 : DETAIL[detail]);
     this.renderer.setPixelRatio(ratio); c.setPixelRatio(ratio);
+    // Low: cache the static shadow map between changes to buildings.
+    this.sun.shadow.autoUpdate = !low; this.sun.shadow.needsUpdate = true;
     const size = high ? 2048 : low ? 1024 : 1536;
     if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.emberPts.geometry.setDrawRange(0, high ? 210 : 100);
@@ -252,6 +254,7 @@ export class Scene3D {
 
   build(G) {
     // Altes Feld samt Geometrien und eigenen Materialien freigeben, sonst wächst der Grafikspeicher mit jeder Partie
+    this.sun.shadow.needsUpdate = true;
     free(this.board); free(this.dyn);
     this.board.clear(); this.dyn.clear(); this.parts = []; this.leaving = [];
     for (const l of this.lights) { this.scene.remove(l); l.dispose(); }
@@ -530,7 +533,7 @@ export class Scene3D {
         e = { key, g, pop: 0 };
         this.towers.set(s.id, e);
       }
-      if (e.pop < 1) { e.pop = Math.min(1, e.pop + dt * 2.5); const k = 1 - Math.pow(1 - e.pop, 3); e.g.scale.set(1, k, 1); }
+      if (e.pop < 1) { this.sun.shadow.needsUpdate = true; e.pop = Math.min(1, e.pop + dt * 2.5); const k = 1 - Math.pow(1 - e.pop, 3); e.g.scale.set(1, k, 1); }
       // Rückstoß beim Schuss
       if (e.kick > 0) { e.kick = Math.max(0, e.kick - dt * 4); const k = Math.sin(e.kick * Math.PI) * (e.kick > 0.5 ? 1 : 0.6); const hd = e.g.userData.head; if (hd.userData.spin) hd.scale.setScalar(1 + k * 0.3); else { hd.position.x = -Math.sin(hd.rotation.y) * k * 0.16; hd.position.z = -Math.cos(hd.rotation.y) * k * 0.16; } }
       const ud = e.g.userData, h = ud.head;
@@ -543,7 +546,7 @@ export class Scene3D {
       for (const f of ud.cloths) this.clothWave(f, t + s.x);
       if (ud.halo) ud.halo.rotation.y += dt * 0.6;
     }
-    for (const [id, e] of this.towers) if (!seen.has(id)) { this.dyn.remove(e.g); free(e.g); this.towers.delete(id); }
+    for (const [id, e] of this.towers) if (!seen.has(id)) { this.sun.shadow.needsUpdate = true; this.dyn.remove(e.g); free(e.g); this.towers.delete(id); }
 
     // Monster
     const W = G && G.wave, live = new Set();
@@ -552,6 +555,13 @@ export class Scene3D {
       live.add(u.uid);
       let e = this.units.get(u.uid);
       if (!e) { e = unitModel(u.kind, W.attacker); const st = u.star || 1; e.scale.multiplyScalar(u.boss ? 2.05 : 1.68 * (1 + (st - 1) * 0.08)); if (st > 1 || u.boss) e.add(eliteHalo(0.3, 0.04, u.boss ? 5 : st)); e.userData.size = e.scale.x; e.userData.hp = u.hp; e.userData.flinch = 0; this.dyn.add(e); this.units.set(u.uid, e); this.puff(u.x * S, 0.2, u.z * S, 0x3a3028, 3, 0.4, 0.8, 0.4); }
+      // On low/mobile quality, the cached static shadow map and contact rings
+      // replace per-unit animated shadow renders.
+      const lowShadow=this.quality==='low';
+      if(e.userData.shadowLow!==lowShadow){
+        e.traverse(m=>{if(!m.isMesh)return;if(m.userData.originalShadow===undefined)m.userData.originalShadow=m.castShadow;m.castShadow=!lowShadow&&m.userData.originalShadow;});
+        e.userData.shadowLow=lowShadow;
+      }
       e.position.set(u.x * S, 0.03, u.z * S);
       if (u.dx || u.dz) { const target = Math.atan2(u.dx, u.dz); e.rotation.y += (((target - e.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10); }
       animateUnit(e, t + u.uid, true, u.slow > 0);
@@ -632,9 +642,9 @@ export class Scene3D {
       const P = G?.players?.[pid], mx = G?.maxHp?.[pid] || RULES.kingHp;
       if (P) {
         const lost = G.phase === 'over' && G.winner && G.winner !== pid, share = P.hp / mx, stage = G.mode === 'endless' && pid === 'e' ? 0 : share <= 0.25 ? 2 : share <= 0.5 ? 1 : 0;
-        if (stage !== c.userData.stage) { if (stage > c.userData.stage && G.phase !== 'over') { this.puff(pid === 'p' ? 1 : -1, 1.6, c.position.z, 0x8a8072, 10, 0.9, 1.6, 0.7); this.shockwave(0, c.position.z, new THREE.Color(2.4, 1.6, 0.8), 2.4, 0.9); } castleStage(c, stage); }
+        if (stage !== c.userData.stage) { this.sun.shadow.needsUpdate = true; if (stage > c.userData.stage && G.phase !== 'over') { this.puff(pid === 'p' ? 1 : -1, 1.6, c.position.z, 0x8a8072, 10, 0.9, 1.6, 0.7); this.shockwave(0, c.position.z, new THREE.Color(2.4, 1.6, 0.8), 2.4, 0.9); } castleStage(c, stage); }
         if (lost && c.userData.fall < 1) {
-          const before = c.userData.fall; castleFall(c, Math.min(1, before + dt / 1.6)); this.shake[pid] = Math.max(this.shake[pid], 0.2);
+          this.sun.shadow.needsUpdate = true; const before = c.userData.fall; castleFall(c, Math.min(1, before + dt / 1.6)); this.shake[pid] = Math.max(this.shake[pid], 0.2);
           if (Math.floor(before * 9) !== Math.floor(c.userData.fall * 9)) { const x = (Math.random() - 0.5) * 2.4; this.puff(x, 0.4, c.position.z, 0x9a8f80, 7, 1.1, 1.8, 0.75); this.sparks(x, 0.8, c.position.z, new THREE.Color(4, 1.8, 0.5), 10, 4, 0.8, 0.13); }
           if (before < 0.75 && c.userData.fall >= 0.75) { this.shockwave(0, c.position.z, new THREE.Color(4, 2.4, 0.8), 7, 1.2); this.puff(0, 0.6, c.position.z, 0xa89c8a, 16, 1.6, 2.4, 0.7); }
         }

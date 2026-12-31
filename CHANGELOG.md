@@ -2,6 +2,8 @@
 
 ## 1.11.0 – 31.12.2026
 
+- 21 lokale GLB-Modelle mit eigenem Texturatlas: animierte Figuren, Türme, modular zerstörbare Burgen und Felsen. Zusammenhängende Meshes begrenzen Zeichenaufrufe; Low nutzt statische, zwischengespeicherte Gebäudeschatten und Teamschimmer statt zusätzlicher Monsterschatten.
+
 - 32 neue handgemalt wirkende Kartenbilder für Monster, Türme, Zauber und Könige.
 - Felsen mit gebrochenen Schichten und Naturtexturen, dichte Vegetation und Schneefichten.
 - Räumlich modellierte Flügel, plastischere Monster, Rüstungen und Materialstruktur.
