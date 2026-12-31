@@ -1,4 +1,4 @@
-// 3D-Szene: Dämmerungs-Diorama mit Bloom, Nebel, Fackellicht und Partikeln.
+// 3D-Szene: lebendes Fantasy-Diorama mit Lichtstimmungen je Landschaft.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -12,7 +12,8 @@ import { MAPS, RULES, CARDS, baseOf, starOf } from './data.js';
 import { diag, measureGpu } from './diag.js';
 import { lanes, towerStats } from './game.js';
 import * as T from './gfx/textures.js';
-import { M, TEAM, initMaterials, mesh, free, finishUnit, castleStage, castleFall, shardGeometry, towerModel, eliteHalo, unitModel, animateUnit, castleModel, kingModel, spellModel, pineGeometry, deadTreeGeometry, rockGeometry, graveGeometry, pillarModel, brazierModel } from './gfx/models.js';
+import { BIOMES, buildLandscape, valleyHeight } from './gfx/landscape.js';
+import { M, TEAM, initMaterials, mesh, free, finishUnit, castleStage, castleFall, shardGeometry, towerModel, eliteHalo, unitModel, animateUnit, castleModel, kingModel, spellModel, pineGeometry, deadTreeGeometry, rockGeometry, graveGeometry, pillarModel, ruinArchModel, brazierModel } from './gfx/models.js';
 
 const S = 2.2; // Welt-Einheiten pro Rasterfeld
 const FOG = 0x1d1a22;
@@ -26,13 +27,13 @@ const WEATHER = {
 };
 
 // Aussehen je Feld: Platten, Weg, Boden, Bäume, Himmel (oben, Mitte, Horizont), Nebel, Licht von vorn und Besonderheit am Rand.
-// Das Brett ist hell, die Umgebung bleibt dunkel.
+// Jede Landschaft hat eine eigene Farbe für Wege, Atmosphäre und Licht.
 const LOOK = {
-  kristall: { plate: 0x8c9ab4, road: 0xffe9c6, ground: 0x5c6880, tree: 0x8fa6c0, sky: [0x0a1024, 0x24305a, 0x4a5c9a], fog: 0x171c30, key: 0xdfe8ff, pines: 120, dead: 8, graves: 6, shard: [0x9fe4ff, 0x2f9fe0, 1.1, 34] },
-  zwilling: { plate: 0x84977a, road: 0xf2dcb4, ground: 0x64755a, tree: 0x9fc090, sky: [0x0c1418, 0x243436, 0x4c5c52], fog: 0x18211f, key: 0xe4f2e6, pines: 230, dead: 10, graves: 34 },
-  oedland:  { plate: 0xb8935f, road: 0xffe6bc, ground: 0x9a7a54, tree: 0xc0a070, sky: [0x1c1218, 0x57362c, 0xb8703c], fog: 0x2a1e1a, key: 0xffeed2, pines: 0, dead: 70, graves: 26 },
-  flanke:   { plate: 0x8a716c, road: 0xffd8b4, ground: 0x5c4644, tree: 0x7c5c54, sky: [0x100a10, 0x3c1a1e, 0xa03c1c], fog: 0x20141a, key: 0xffe4d2, pines: 50, dead: 44, graves: 10, shard: [0x3a2420, 0xe0440c, 0.75, 26] },
-  dreizack: { plate: 0xb4c4da, road: 0xf2dcc0, ground: 0xa0b2cc, tree: 0xd0e4f6, sky: [0x101a30, 0x3a4e74, 0x8296b8], fog: 0x27324a, key: 0xeef4ff, pines: 180, dead: 14, graves: 6, shard: [0xd8f2ff, 0x3f7ca8, 0.4, 16] },
+  kristall: { plate: 0x8c9ab4, road: 0xffe9c6, ground: 0x5c6880, tree: 0x8fa6c0, sky: [0x587a9b, 0x8cabc0, 0xc3d2d7], fog: 0x9caebd, key: 0xe2edff, pines: 120, dead: 8, graves: 6, shard: [0x9fe4ff, 0x2f9fe0, 1.1, 34] },
+  zwilling: { plate: 0x84977a, road: 0xf2dcb4, ground: 0x64755a, tree: 0x9fc090, sky: [0x526d7a, 0x91a99e, 0xc1c6b0], fog: 0x91a799, key: 0xe7f5e1, pines: 230, dead: 10, graves: 34 },
+  oedland:  { plate: 0xb8935f, road: 0xffe6bc, ground: 0x9a7a54, tree: 0xc0a070, sky: [0x7890a0, 0xbab5a4, 0xd4c19e], fog: 0xb7ad98, key: 0xffeed2, pines: 0, dead: 70, graves: 26 },
+  flanke:   { plate: 0x8a716c, road: 0xffd8b4, ground: 0x5c4644, tree: 0x7c5c54, sky: [0x52606d, 0x857979, 0xb68b6f], fog: 0x867c77, key: 0xd9e4ed, pines: 50, dead: 44, graves: 10, shard: [0x3a2420, 0xe0440c, 0.75, 26] },
+  dreizack: { plate: 0xb4c4da, road: 0xf2dcc0, ground: 0xa0b2cc, tree: 0xd0e4f6, sky: [0x6689b1, 0xa4bacd, 0xdbe5ec], fog: 0xb7c9da, key: 0xeef4ff, pines: 180, dead: 14, graves: 6, shard: [0xd8f2ff, 0x3f7ca8, 0.4, 16] },
 };
 const clamp01 = x => Math.max(0, Math.min(1, x));
 
@@ -42,10 +43,10 @@ const VignetteShader = {
   fragmentShader: `uniform sampler2D tDiffuse; uniform float time; varying vec2 vUv;
     void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = vUv - 0.5;
       float v = smoothstep(0.9, 0.2, length(d * vec2(1.15, 1.0)));
-      c.rgb *= mix(0.45, 1.0, v);
+      c.rgb *= mix(0.83, 1.0, v);
       float n = fract(sin(dot(vUv * 731.0 + time, vec2(12.9898, 78.233))) * 43758.5453);
-      c.rgb += (n - 0.5) * 0.015;
-      c.rgb = mix(c.rgb, c.rgb * vec3(1.06, 0.98, 0.9), 0.6);
+      c.rgb += (n - 0.5) * 0.004;
+      c.rgb = mix(c.rgb, c.rgb * vec3(1.02, 1.0, 0.98), 0.3);
       gl_FragColor = c; }`,
 };
 
@@ -58,7 +59,7 @@ function skyDome() {
     fragmentShader: `uniform vec3 top, mid, hor; varying vec3 vP;
       void main(){ float h = vP.y; vec3 c = h > 0.08 ? mix(mid, top, smoothstep(0.08, 0.6, h)) : mix(hor, mid, smoothstep(-0.05, 0.08, h));
         float glowSun = pow(max(0.0, dot(vP, normalize(vec3(-0.6, 0.12, -0.8)))), 12.0);
-        c += vec3(0.9, 0.45, 0.2) * glowSun * 0.8; gl_FragColor = vec4(c, 1.0); }`,
+        c += vec3(0.8, 0.65, 0.45) * glowSun * 0.18; gl_FragColor = vec4(c, 1.0); }`,
   });
   const m = new THREE.Mesh(geo, mat); m.userData.u = mat.uniforms; return m;
 }
@@ -94,26 +95,27 @@ export class Scene3D {
     this.canvas = canvas;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
         r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.3;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.94;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(FOG);
     this.scene.fog = new THREE.FogExp2(FOG, 0.03);
     const pm = new THREE.PMREMGenerator(r);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.52;
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
-    this.camera.position.set(0, 15, 13);
+    const wide = canvas.clientWidth > canvas.clientHeight * 1.15;
+    this.camera.position.set(wide ? 15 : 0, wide ? 12 : 15, wide ? 6 : 14);
     const c = this.controls = new OrbitControls(this.camera, canvas);
     c.target.set(0, 0, 0.6); c.enablePan = false; c.enableDamping = true;
     c.minPolarAngle = 0.25; c.maxPolarAngle = 1.25; c.minDistance = 8; c.maxDistance = 42;
-    // Licht: tiefe Abendsonne von hinten, kühles Mondlicht von vorn, Himmel/Boden
-    this.scene.add(new THREE.HemisphereLight(0xa8b4d8, 0x4a3a2a, 1.25));
-    const sun = this.sun = new THREE.DirectionalLight(0xffb478, 2.8);
-    sun.position.set(-9, 8, -10); sun.castShadow = true;
+    // Warmes Sonnenlicht, kühles Fülllicht und Himmelsreflexe
+    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x75674e, 1.15); this.scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 2.65);
+    sun.position.set(-10, 15, 5); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 });
     this.scene.add(sun);
-    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 1.9); moon.position.set(5, 13, 10); this.scene.add(moon);
+    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.6); moon.position.set(5, 13, 10); this.scene.add(moon);
     this.sky = skyDome(); this.scene.add(this.sky);
     this.board = new THREE.Group(); this.scene.add(this.board);
     this.dyn = new THREE.Group(); this.scene.add(this.dyn);
@@ -129,7 +131,7 @@ export class Scene3D {
     if (!this.floatRT) diag.log('WARN', 'gfx.fallback', 'Keine Halbfloat-Puffer: Nachbearbeitung mit 8 Bit, ohne Bloom');
     this.composer = this.floatRT ? new EffectComposer(r) : new EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.UnsignedByteType }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.55, 1.0);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.42, 1.25);
     this.bloom.enabled = this.floatRT;
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
@@ -209,26 +211,29 @@ export class Scene3D {
 
   resetView() {
     this.controls.target.set(0, 0, 0.6); this.pol = undefined;
-    this.camera.position.set(0, 15, 13);
+    const wide = this.canvas.clientWidth > this.canvas.clientHeight * 1.15;
+    this.camera.position.set(wide ? 15 : 0, wide ? 12 : 15, wide ? 6 : 14);
     this.resize();
   }
 
   terrain() {
-    const geo = new THREE.PlaneGeometry(140, 140, 150, 150); geo.rotateX(-Math.PI / 2);
+    const geo = new THREE.PlaneGeometry(140, 140, 100, 100); geo.rotateX(-Math.PI / 2);
     const p = geo.attributes.position, col = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), z = p.getZ(i);
-      const e = Math.hypot(x / 9.5, z / 10.5);
       const n = T.fbm(((x / 60) % 1 + 1) % 1, ((z / 60) % 1 + 1) % 1, 5, 5, 3);
-      const rise = Math.max(0, Math.min(1, (e - 1) / 1.6));
-      const y = -0.55 + rise * rise * (n * 5 + Math.max(0, e - 2.5) * 0.9);
+      const y = valleyHeight(x,z);
       p.setY(i, y);
-      const k = 0.55 + n * 0.6;
+      const k = 0.82 + n * 0.3;
       col[i * 3] = k * 0.95; col[i * 3 + 1] = k; col[i * 3 + 2] = k * 0.85;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.computeVertexNormals();
-    this.groundMat = M.ground.clone(); const t = new THREE.Mesh(geo, this.groundMat); t.receiveShadow = true;
+    this.groundMat = M.ground.clone();
+    this.landDetail = T.landscapeTex(); this.groundMat.map=this.landDetail.map; this.groundMat.bumpMap=this.landDetail.bump; this.groundMat.bumpScale=.1;
+    // Eigene UV-Skalierung des Weltbodens, damit die Textur des Spielareals unverändert bleibt.
+    this.landDetail.map.repeat.set(1,1); this.landDetail.bump.repeat.set(1,1);
+    const uv=geo.attributes.uv; for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*38,uv.getY(i)*38); const t = new THREE.Mesh(geo, this.groundMat); t.receiveShadow = true;
     this.scene.add(t);
   }
 
@@ -259,24 +264,21 @@ export class Scene3D {
     this.fogBase = this.weather.fog;
     const look = this.look = LOOK[G.mapId] || LOOK.flanke;
     this.scene.fog.color.set(look.fog); this.scene.background.set(look.fog); this.key.color.set(look.key);
-    this.groundMat.color.set(look.ground);
     ['top', 'mid', 'hor'].forEach((k, i) => this.sky.userData.u[k].value.set(look.sky[i]));
-    // Steinplateau
-    const sh = new THREE.Shape(), RX = 7.4, RZ = 8.4;
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const x = Math.sin(a) * RX, z = Math.cos(a) * RZ; i ? sh.lineTo(x, z) : sh.moveTo(x, z); }
-    const plateGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.7, bevelEnabled: true, bevelSize: 0.25, bevelThickness: 0.15, bevelSegments: 2 });
-    plateGeo.rotateX(Math.PI / 2); plateGeo.translate(0, 0, 0);
-    if (!this.plateTex) { this.plateTex = T.stoneTex(0xb4b0aa, 31, 7); for (const t of [this.plateTex.map, this.plateTex.bump]) t.repeat.set(0.34, 0.34); this.runeTex = T.runeRingTex(); }
-    const ft = this.plateTex;
-    const plate = mesh(plateGeo, new THREE.MeshStandardMaterial({ map: ft.map, bumpMap: ft.bump, bumpScale: 2, roughness: 0.92, color: look.plate }), 0, -0.15, 0);
-    this.board.add(plate);
-    // Mittellinie aus Runensteinen
-    for (let x = -6; x <= 6; x += 0.8) {
-      const s = mesh(new THREE.BoxGeometry(0.22, 0.06, 0.22), M.stoneD, x, 0.03, 0); s.rotation.y = Math.PI / 4; this.board.add(s);
-      const g = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), M.gem); g.rotation.x = -Math.PI / 2; g.rotation.z = Math.PI / 4; g.position.set(x, 0.065, 0); this.board.add(g);
+    const biome=BIOMES[G.mapId]||BIOMES.kristall;
+    this.sun.color.set(biome.light); this.hemi.color.set(biome.ambient);
+    this.groundMat.color.set(biome.earth);
+    this.fogBase *= .86;
+    this.emberPts.material.size *= .55;
+    this.runeTex ||= T.runeRingTex();
+    const edgeWidth=buildLandscape(this.board,G,map.rows,lanes(G.mapId),S,this.landDetail);
+    // Diskrete Grenzsteine: gut sichtbar, aber keine magische Leuchtkette.
+    for(let x=-3.6;x<=3.6;x+=1.2) {
+      const o=mesh(new THREE.BoxGeometry(.13,.06,.13),M.bronze,x,.008,0);
+      o.rotation.y=Math.PI/4; this.board.add(o);
     }
     // Pflasterwege mit Randsteinen
-    const curbs = [], roadMat = M.cobble.clone(); roadMat.userData = {}; roadMat.color.set(look.road);
+    const curbs = [], roadMat = M.cobble.clone(); roadMat.userData = {}; roadMat.color.set(G.mapId === 'dreizack' ? 0xf3ebd8 : look.road); roadMat.bumpScale=.055;
     for (const L of lanes(G.mapId)) {
       const pts = [];
       for (let i = 1; i < L.pts.length; i++) {
@@ -286,16 +288,16 @@ export class Scene3D {
       }
       // Ecken abrunden
       const sm = pts.map((p, i) => i === 0 || i === pts.length - 1 ? p : { x: (pts[i - 1].x + p.x * 2 + pts[i + 1].x) / 4, z: (pts[i - 1].z + p.z * 2 + pts[i + 1].z) / 4 });
-      const road = new THREE.Mesh(ribbon(sm, 0.95), roadMat); road.receiveShadow = true; this.board.add(road);
+      const road = new THREE.Mesh(ribbon(sm, 1.1), roadMat); road.receiveShadow = true; this.board.add(road);
       for (let i = 1; i < sm.length - 1; i += 1) {
         const a = sm[i - 1], b = sm[i + 1], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
         for (const s of [-1, 1]) curbs.push({ x: sm[i].x - dz / l * 0.52 * s, z: sm[i].z + dx / l * 0.52 * s, r: Math.atan2(dx, dz) });
       }
     }
-    const curbMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.08, 0.26), M.stoneD, curbs.length);
+    const curbMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.105, 0.07, 0.24), M.stoneD, curbs.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     curbs.forEach((c, i) => { q.setFromAxisAngle(up, c.r + (rnd() - 0.5) * 0.2); sc.set(1, 0.7 + rnd() * 0.6, 1); m4.compose(new THREE.Vector3(c.x, 0.04, c.z), q, sc); curbMesh.setMatrixAt(i, m4); });
-    curbMesh.castShadow = curbMesh.receiveShadow = true; this.board.add(curbMesh);
+    curbMesh.castShadow = false; curbMesh.receiveShadow = true; this.board.add(curbMesh);
     // Turmplätze: Sockel mit Runenkreis
     const runeTex = this.runeTex;
     for (const s of G.slots) {
@@ -303,8 +305,10 @@ export class Scene3D {
       const base = mesh(new THREE.LatheGeometry([[0.78, 0], [0.78, 0.08], [0.7, 0.14], [0.68, 0.2], [0, 0.2]].map(([a, b]) => new THREE.Vector2(a, b)), 8), M.stone);
       base.rotation.y = Math.PI / 8; base.userData.slotId = s.id;
       const runeMat = new THREE.MeshBasicMaterial({ alphaMap: runeTex, color: new THREE.Color(TEAM[s.side]).multiplyScalar(1.4), transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
-      const rune = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), runeMat); rune.rotation.x = -Math.PI / 2; rune.position.y = 0.205;
-      g.add(base, rune); this.board.add(g);
+      const rune = new THREE.Mesh(new THREE.PlaneGeometry(1.24, 1.24), runeMat); rune.rotation.x = -Math.PI / 2; rune.position.y = 0.205;
+      g.add(base, rune);
+      const rim=mesh(new THREE.TorusGeometry(.68,.038,5,20),M.bronze,0,.156,0); rim.rotation.x=Math.PI/2; g.add(rim);
+      this.board.add(g);
       this.slotMeshes.set(s.id, { g, base, rune, color: new THREE.Color(TEAM[s.side]).multiplyScalar(1.4) });
     }
     // Burgen mit Fackellicht
@@ -314,14 +318,15 @@ export class Scene3D {
     this.castles.p.position.set(0, 0, (last - 2.5) * S + 0.9); this.castles.p.rotation.y = Math.PI;
     for (const pid of ['e', 'p']) {
       const c = this.castles[pid]; this.board.add(c);
-      const l = new THREE.PointLight(0xff9a4a, 7, 7, 1.6); l.position.set(c.position.x, 1.2, c.position.z + (pid === 'p' ? -1.3 : 1.3));
+      const l = new THREE.PointLight(0xff9a4a, 3, 5, 1.8); l.position.set(c.position.x, 1.2, c.position.z + (pid === 'p' ? -1.3 : 1.3));
       this.scene.add(l); this.lights.push(l);
     }
     // Feuerschalen an den Rändern
     this.braziers = [];
-    for (const [x, z] of [[-7.6, 0], [7.6, 0]]) {
+    const edgeX=Math.min(6.1,edgeWidth-.35);
+    for (const [x, z] of [[-edgeX, 0], [edgeX, 0]]) {
       const b = brazierModel(); b.position.set(x, 0, z); this.board.add(b); this.braziers.push(b);
-      const l = new THREE.PointLight(0xff8a3a, 5, 6, 1.6); l.position.set(x, 1.3, z); this.scene.add(l); this.lights.push(l);
+      const l = new THREE.PointLight(0xff8a3a, 2, 4, 1.8); l.position.set(x, 1.3, z); this.scene.add(l); this.lights.push(l);
     }
     // Wald, Felsen, Ruinen, Gräber
     const scatter = (geo, mat, n, rmin, rmax, smin, smax, avoid) => {
@@ -329,25 +334,23 @@ export class Scene3D {
       for (let i = 0; i < n * 4 && k < n; i++) {
         const a = rnd() * Math.PI * 2, d = rmin + rnd() * (rmax - rmin), x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d;
         if (avoid && avoid(x, z)) continue;
-        const e = Math.hypot(x / 9.5, z / 10.5), rise = Math.max(0, Math.min(1, (e - 1) / 1.6));
-        const nn = T.fbm(((x / 60) % 1 + 1) % 1, ((z / 60) % 1 + 1) % 1, 5, 5, 3);
-        const y = -0.55 + rise * rise * (nn * 5 + Math.max(0, e - 2.5) * 0.9);
+        const y = valleyHeight(x,z);
         q.setFromAxisAngle(up, rnd() * 6.3); const s = smin + rnd() * (smax - smin); sc.set(s, s * (0.85 + rnd() * 0.3), s);
         m4.compose(new THREE.Vector3(x, y, z), q, sc); im.setMatrixAt(k++, m4);
       }
-      im.count = k; im.castShadow = true; im.receiveShadow = true; this.board.add(im);
+      im.count = k; im.castShadow = false; im.receiveShadow = true; this.board.add(im);
     };
-    const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: look.tree }), rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: look.ground });
+    const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: 0xffffff }), rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: look.ground });
     const nearCastle = (x, z) => Math.abs(x) < 3 && Math.abs(z) > 6 && Math.abs(z) < 11;
-    if (look.pines) scatter(pineGeometry(), vc, look.pines, 11, 42, 1.4, 3.2, nearCastle);
+    if (look.pines) scatter(pineGeometry(biome.snow), vc, look.pines, 10.5, 37, 1.25, 2.5, nearCastle);
     scatter(deadTreeGeometry(), vc, look.dead, 10, 22, 1, 1.8, nearCastle);
-    scatter(rockGeometry(3), rock, 60, 9.6, 30, 0.3, 1.4, nearCastle);
+    scatter(rockGeometry(3), rock, 40, 10.6, 29, 0.3, 1.0, nearCastle);
     scatter(graveGeometry(), rock, look.graves, 9.6, 14, 0.9, 1.3, (x, z) => z > -4 || nearCastle(x, z));
     if (look.shard) { const [color, emissive, emissiveIntensity, n] = look.shard; scatter(shardGeometry(), new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, roughness: 0.25, flatShading: true }), n, 9.2, 17, 0.7, 1.7, nearCastle); }
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 4; i++) {
       const a = rnd() * Math.PI * 2, d = 10 + rnd() * 3, x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d;
       if (nearCastle(x, z)) continue;
-      const p = pillarModel(rnd); p.position.set(x, -0.4, z); this.board.add(p);
+      const p = i<2 ? ruinArchModel(rnd) : pillarModel(rnd); p.position.set(x, valleyHeight(x,z), z); this.board.add(p);
     }
     // Reichweitenring
     this.rangeRing = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.7, 0.8), transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }));
@@ -355,7 +358,7 @@ export class Scene3D {
     this.board.add(this.rangeRing);
     // Punkte, die immer im Bild sein müssen
     const v = (x, y, z) => new THREE.Vector3(x, y, z), zc = 2.5 * S + 0.9;
-    this.bounds = [v(-1.5, 0, zc + 1.15), v(1.5, 0, zc + 1.15), v(0, 2.6, -zc), v(-1.5, 2, -zc), v(1.5, 2, -zc)];
+    this.bounds = [v(-1.5, 0, zc + 1.15), v(1.5, 0, zc + 1.15), v(0, 3.3, -zc), v(-1.5, 2.1, -zc), v(1.5, 2.1, -zc), v(0,3.3,zc), v(-1.5,0,-zc-1.15), v(1.5,0,-zc-1.15)];
     for (const { pts } of lanes(G.mapId)) for (const [x, z] of pts) this.bounds.push(v(x * S - 0.5, 0, z * S), v(x * S + 0.5, 0, z * S));
     for (const s of MAPS[G.mapId].rows.flatMap((n, i) => [[-(n - 1) / 2, i - 2.5], [(n - 1) / 2, i - 2.5]])) this.bounds.push(v(s[0] * S - 0.85, 0.2, s[1] * S), v(s[0] * S + 0.85, 0.2, s[1] * S));
     this.frame();
@@ -637,7 +640,7 @@ export class Scene3D {
       }
       for (const fl of c.userData.flames) fl.scale.set(1, 1.5 + Math.sin(t * 17 + fl.position.x * 9) * 0.25, 1);
     }
-    this.lights.forEach((l, i) => { l.intensity = (i < 2 ? 9 : 6) * (0.85 + Math.sin(t * 11 + i * 3) * 0.08 + Math.sin(t * 23 + i) * 0.06); });
+    this.lights.forEach((l, i) => { l.intensity = (i < 2 ? 3.4 : 2.2) * (0.85 + Math.sin(t * 11 + i * 3) * 0.08 + Math.sin(t * 23 + i) * 0.06); });
     if (this.braziers) for (const b of this.braziers) { const f = b.userData.flame; f.scale.set(1 + Math.sin(t * 13) * 0.06, 1 + Math.sin(t * 9 + b.position.x) * 0.15, 1); if (Math.random() < dt * 10) this.spawn({ x: b.position.x, y: 1.1, z: b.position.z, color: new THREE.Color(4, 1.6, 0.3), add: true, size: 0.12, life: 0.9, g: 1.5, v: new THREE.Vector3((Math.random() - 0.5) * 0.3, 0.8, (Math.random() - 0.5) * 0.3) }); }
     const pulse = 0.65 + Math.sin(t * 5) * 0.3;
     for (const id of this.highlighted) { const m = this.slotMeshes.get(id); if (m) m.rune.material.opacity = pulse; }
@@ -651,16 +654,16 @@ export class Scene3D {
   // ---------- Kartenbilder aus den 3D-Modellen ----------
   static portraits(kinds) {
     initMaterials();
-    const W = 300, H = 220;
+    const W = 360, H = 264;
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setSize(W, H, false); r.setPixelRatio(1);
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.94;
     const scene = new THREE.Scene();
     const pm = new THREE.PMREMGenerator(r);
-    scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.35;
-    scene.add(new THREE.HemisphereLight(0x8090b0, 0x201810, 0.8));
-    const key = new THREE.DirectionalLight(0xffc89a, 3); key.position.set(-3, 4, 4); scene.add(key);
-    const rim = new THREE.DirectionalLight(0x8ab0ff, 3.5); rim.position.set(3, 2, -4); scene.add(rim);
+    scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.65;
+    scene.add(new THREE.HemisphereLight(0xd0dce8, 0x75634d, 1.35));
+    const key = new THREE.DirectionalLight(0xffe2c0, 3.2); key.position.set(-3, 4, 4); scene.add(key);
+    const rim = new THREE.DirectionalLight(0x9bbbe6, 2.0); rim.position.set(3, 2, -4); scene.add(rim);
     const cam = new THREE.PerspectiveCamera(30, W / H, 0.01, 50);
     const out = {};
     for (const { id, make, view } of kinds) {
@@ -677,10 +680,16 @@ export class Scene3D {
       cam.position.set(ctr.x + Math.sin(az) * Math.cos(el) * dist, ctr.y + Math.sin(el) * dist, ctr.z + Math.cos(az) * Math.cos(el) * dist);
       cam.lookAt(ctr);
       r.render(scene, cam);
-      out[id] = r.domElement.toDataURL('image/png');
-      scene.remove(obj);
+      const art=T.portraitBackdrop(W,H,id),ctx=art.getContext('2d');
+      ctx.drawImage(r.domElement,0,0,W,H);
+      // Dezente Vignette innerhalb der Karte, nicht auf dem Spielfeld.
+      const shade=ctx.createRadialGradient(W*.5,H*.44,H*.12,W*.5,H*.48,W*.65);
+      shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(15,12,10,.42)');
+      ctx.fillStyle=shade;ctx.fillRect(0,0,W,H);
+      out[id] = art.toDataURL('image/webp',.94);
+      scene.remove(obj); free(obj);
     }
-    r.dispose(); r.forceContextLoss();
+    scene.environment?.dispose(); pm.dispose(); r.dispose(); r.forceContextLoss();
     return out;
   }
 }

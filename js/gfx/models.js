@@ -1,4 +1,4 @@
-// Modelle im Dark-Fantasy-Miniaturstil: Türme, Monster, Burgen, Könige, Zauber, Umgebung.
+// Modelle im lebenden Fantasy-Diorama: Türme, Monster, Burgen, Könige, Zauber, Umgebung.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from './textures.js';
@@ -16,50 +16,52 @@ const glow = (r, g, b) => {
 };
 export function initMaterials() {
   if (M) return M;
-  const stone = T.stoneTex(0x8a857a, 3), stoneD = T.stoneTex(0x5e5a55, 4, 5), arc = T.stoneTex(0x4a3f5c, 8, 8), frostS = T.stoneTex(0x5f6f7e, 9, 7);
-  const roofP = T.shingleTex(0x34465e, 5), roofE = T.shingleTex(0x6a2420, 6), wood = T.plankTex(0x6b4a2e, 7), cob = T.cobbleTex(0xa08a68, 11), ground = T.groundTex(13);
-  const metal = T.metalTex(0x50545a, 17), dark = T.metalTex(0x26272c, 18);
+  const stone = T.stoneTex(0xb1a697, 3, 8), stoneD = T.stoneTex(0x80786c, 4, 8), arc = T.stoneTex(0x7d778b, 8, 9), frostS = T.stoneTex(0x8397a7, 9, 8);
+  const roofP = T.shingleTex(0x385b88, 5), roofE = T.shingleTex(0x8c4033, 6), wood = T.plankTex(0x95734b, 7), cob = T.cobbleTex(0xb3a38b, 11), ground = T.groundTex(13);
+  const metal = T.metalTex(0x9ca1a3, 17), dark = T.metalTex(0x4b5155, 18);
   const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.9, metalness: 0, ...o });
   M = {
-    stone: std({ map: stone.map, bumpMap: stone.bump, bumpScale: 3 }),
-    stoneD: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 3 }),
-    arcane: std({ map: arc.map, bumpMap: arc.bump, bumpScale: 2, roughness: 0.7 }),
-    frostStone: std({ map: frostS.map, bumpMap: frostS.bump, bumpScale: 2 }),
-    roof: { p: std({ map: roofP.map, bumpMap: roofP.bump, bumpScale: 3, roughness: 0.8 }), e: std({ map: roofE.map, bumpMap: roofE.bump, bumpScale: 3, roughness: 0.8 }) },
-    wood: std({ map: wood.map, bumpMap: wood.bump, bumpScale: 2 }),
+    stone: std({ map: stone.map, bumpMap: stone.bump, bumpScale: 0.075 }),
+    stoneD: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 0.075 }),
+    arcane: std({ map: arc.map, bumpMap: arc.bump, bumpScale: 0.06, roughness: 0.7 }),
+    frostStone: std({ map: frostS.map, bumpMap: frostS.bump, bumpScale: 0.06 }),
+    roof: { p: std({ map: roofP.map, bumpMap: roofP.bump, bumpScale: 0.075, roughness: 0.8 }), e: std({ map: roofE.map, bumpMap: roofE.bump, bumpScale: 0.075, roughness: 0.8 }) },
+    wood: std({ map: wood.map, bumpMap: wood.bump, bumpScale: 0.06 }),
     woodDark: std({ color: 0x3a2818, roughness: 0.85 }),
-    cobble: std({ map: cob.map, bumpMap: cob.bump, bumpScale: 2 }),
-    ground: std({ map: ground.map, bumpMap: ground.bump, bumpScale: 3, vertexColors: true }),
+    cobble: std({ map: cob.map, bumpMap: cob.bump, bumpScale: 0.06 }),
+    ground: std({ map: ground.map, bumpMap: ground.bump, bumpScale: 0.075, vertexColors: true }),
     iron: std({ map: metal, metalness: 0.85, roughness: 0.45 }),
     darkSteel: std({ map: dark, metalness: 0.9, roughness: 0.35 }),
-    gold: std({ color: 0xc9a050, metalness: 1, roughness: 0.32 }),
-    bronze: std({ color: 0x8a5a2c, metalness: 0.9, roughness: 0.4 }),
-    ice: new THREE.MeshStandardMaterial({ color: 0xa8ecff, emissive: 0x2aa8e0, emissiveIntensity: 1.4, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.88 }),
-    orb: glow(2.2, 0.9, 4), orbSoft: new THREE.MeshStandardMaterial({ color: 0x7a3cc8, emissive: 0x9a4cff, emissiveIntensity: 1.6 }),
-    rune: { p: glow(0.5, 1.1, 2.4), e: glow(2.6, 0.5, 0.35) },
+    gold: std({ color: 0xc6a060, metalness: 0.72, roughness: 0.37 }),
+    bronze: std({ color: 0xa78652, metalness: 0.65, roughness: 0.46 }),
+    ice: new THREE.MeshStandardMaterial({ color: 0x79c6eb, emissive: 0x166ea7, emissiveIntensity: 0.58, roughness: 0.2, metalness: 0.16 }),
+    orb: new THREE.MeshStandardMaterial({ color:0x9a77d7, emissive:0x7846b8, emissiveIntensity:1.0, roughness:.24, metalness:.16 }), orbSoft: new THREE.MeshStandardMaterial({ color: 0x7a3cc8, emissive: 0x9a4cff, emissiveIntensity: 1.6 }),
+    rune: { p: glow(0.3, 0.65, 1.4), e: glow(1.45, 0.35, 0.22) },
     frostRune: glow(0.4, 1.8, 2.6),
     window: glow(3, 1.6, 0.5),
     gem: glow(3, 2.2, 0.6),
     eyeY: glow(4, 3.2, 0.4), eyeR: glow(4, 0.5, 0.2), eyeG: glow(0.6, 4, 1.4), eyeO: glow(4, 1.6, 0.2), eyeB: glow(1.2, 2.4, 4),
-    skinGob: std({ color: 0x5f7a3c, roughness: 0.75 }), skinOrc: std({ color: 0x4d5a30, roughness: 0.75 }),
-    skinTroll: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 4, color: 0x7d9078, roughness: 0.95 }),
+    skinGob: std({ color: 0x7c9353, roughness: 0.75 }), skinOrc: std({ color: 0x6b7946, roughness: 0.75 }),
+    skinTroll: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 0.045, color: 0x7d9078, roughness: 0.95 }),
     skin: std({ color: 0xd2a487, roughness: 0.7 }),
+    trim: std({ color:0xb8ab94, roughness:.94 }), trimDark: std({ color:0x777066,roughness:.96 }),
+    darkLeather:std({color:0x433525,roughness:.91}),
     bone: std({ color: 0xd6cdb4, roughness: 0.8 }), boneDark: std({ color: 0x9a9078, roughness: 0.9 }),
     fur: std({ color: 0x2b2230, roughness: 1 }), membrane: std({ color: 0x3a2a3c, roughness: 0.8, side: THREE.DoubleSide }),
     cloth: std({ color: 0x3b2f28, roughness: 1, side: THREE.DoubleSide }), leather: std({ color: 0x4a3322, roughness: 0.8 }),
-    clothTeam: { p: std({ color: 0x2f4f7e, roughness: 1, side: THREE.DoubleSide }), e: std({ color: 0x7a1e1a, roughness: 1, side: THREE.DoubleSide }) },
+    clothTeam: { p: std({ color: 0x365b93, roughness: 1, side: THREE.DoubleSide }), e: std({ color: 0x99372c, roughness: 1, side: THREE.DoubleSide }) },
     robeMira: std({ color: 0x2c2448, roughness: 0.9 }), hair: std({ color: 0x6b4a2a, roughness: 1 }), beard: std({ color: 0x8a6a48, roughness: 1 }),
     black: std({ color: 0x0c0c0e, roughness: 1 }),
     robeShaman: std({ color: 0x2e3a26, roughness: 1, side: THREE.DoubleSide }),
     venom: new THREE.MeshStandardMaterial({ color: 0x6cff4a, emissive: 0x3cdc2a, emissiveIntensity: 1.6, roughness: 0.2 }),
     venomGlow: glow(0.9, 3.6, 0.5), bolt: glow(1.6, 2.6, 5), healGlow: glow(1.2, 3.4, 1.2),
-    mossStone: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 3, color: 0x7a8a6a }),
+    mossStone: std({ map: stoneD.map, bumpMap: stoneD.bump, bumpScale: 0.075, color: 0x7a8a6a }),
     ghost: new THREE.MeshStandardMaterial({ color: 0xbfd6ff, emissive: 0x5a7cc8, emissiveIntensity: 0.9, roughness: 0.6, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }),
     eyeGhost: glow(1.4, 2.6, 4.5),
     drake: { p: std({ color: 0x1f5584, roughness: 0.55, metalness: 0.15 }), e: std({ color: 0x9a3024, roughness: 0.55, metalness: 0.15 }) }, drakeBelly: std({ color: 0xc89a5a, roughness: 0.7 }),
     drakeWing: { p: std({ color: 0x1f4a78, roughness: 0.75, side: THREE.DoubleSide }), e: std({ color: 0x6a201a, roughness: 0.75, side: THREE.DoubleSide }) },
     fog: new THREE.MeshStandardMaterial({ color: 0xb8c2d2, emissive: 0x4a5668, emissiveIntensity: 0.6, roughness: 1, transparent: true, opacity: 0.42, depthWrite: false, flatShading: true }),
-    banner: { p: std({ map: T.bannerTex('#2f5f9e', 'p'), side: THREE.DoubleSide, roughness: 1 }), e: std({ map: T.bannerTex('#9a2620', 'e'), side: THREE.DoubleSide, roughness: 1 }) },
+    banner: { p: std({ map: T.bannerTex('#315e99', 'p'), side: THREE.DoubleSide, roughness: 1 }), e: std({ map: T.bannerTex('#993a30', 'e'), side: THREE.DoubleSide, roughness: 1 }) },
     shieldFace: { p: std({ color: 0x4f86c8, roughness: 0.55, metalness: 0.3 }), e: std({ color: 0xc23c30, roughness: 0.55, metalness: 0.3 }) },
     steel: std({ map: metal, color: 0xdfe6ee, metalness: 0.75, roughness: 0.38 }),
     char: std({ color: 0x1a1512, roughness: 1 }),
@@ -158,7 +160,7 @@ function template(key, make) {
 export function mesh(geo, mat, x = 0, y = 0, z = 0) {
   const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; return o;
 }
-const lathe = (pts, seg = 12) => new THREE.LatheGeometry(pts.map(([r, y]) => new V2(r, y)), seg);
+const lathe = (pts, seg = 16) => new THREE.LatheGeometry(pts.map(([r, y]) => new V2(r, y)), seg);
 const cyl = (rt, rb, h, seg = 10, ...rest) => new THREE.CylinderGeometry(rt, rb, h, seg, ...rest);
 const cone = (r, h, seg = 10) => new THREE.ConeGeometry(r, h, seg);
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -182,11 +184,113 @@ export function roughen(geo, amt, seed = 1) {
 // Gliedmaße mit Gelenk oben: Pivot an (x,y,z), Mesh hängt nach unten
 function limb(geo, mat, len, x, y, z = 0) {
   const pv = new THREE.Group(); pv.position.set(x, y, z);
+  // Sanftere Gelenkübergänge bei Körpern; Waffen und Rüstung bleiben getrennt.
+  if(geo.type==='CylinderGeometry'){
+    const r=geo.parameters.radiusTop;
+    pv.add(mesh(sphere(r*.9,8,6),mat,0,-r*.55,0));
+    const joint=mesh(sphere(r*.83,8,6),mat,0,-len*.89,0);joint.scale.y=1.1;pv.add(joint);
+  }
   pv.add(mesh(geo, mat, 0, -len / 2, 0)); return pv;
 }
 function eyes(parent, mat, y, z, dx, r = 0.022) {
   parent.add(mesh(sphere(r, 6, 4), mat, -dx, y, z), mesh(sphere(r, 6, 4), mat, dx, y, z));
 }
+
+
+// Gestalt statt reiner Grundkörper: gebrochene Kanten, tragende Werksteine,
+// Bogenöffnungen und Wappen. Die Teile werden wie die übrigen Modelle kompakt
+// zusammengefasst; keine neuen Materialien pro Objekt.
+function beveled(w,h,d,b=.025) {
+  b=Math.min(b,w/5,h/5,d/4);
+  const a=new THREE.Shape();a.moveTo(-w/2+b,-h/2+b);a.lineTo(w/2-b,-h/2+b);
+  a.lineTo(w/2-b,h/2-b);a.lineTo(-w/2+b,h/2-b);a.closePath();
+  return new THREE.ExtrudeGeometry(a,{depth:d-b*2,bevelEnabled:true,bevelSize:b,bevelThickness:b,bevelSegments:1,steps:1,curveSegments:2}).translate(0,0,-(d-b*2)/2);
+}
+function stoneBlock(g,w,h,d,x,y,z,rot=0,dark=false){
+  const m=mesh(beveled(w,h,d,.025),dark?M.trimDark:M.trim,x,y,z);m.rotation.y=rot;g.add(m);return m;
+}
+function archOpening(g,w,h,z,x=0,y=0,door=false) {
+  const sh=new THREE.Shape(),r=w/2;
+  sh.moveTo(-r,0);sh.lineTo(r,0);sh.lineTo(r,h-r);
+  sh.absarc(0,h-r,r,0,Math.PI,false);sh.lineTo(-r,0);
+  const o=mesh(new THREE.ShapeGeometry(sh,12),door?M.wood:M.black,x,y,z);g.add(o);
+  if(door){
+    for(let i=1;i<5;i++){const xx=x-w/2+w*i/5;g.add(mesh(box(.012,h-r*.72,.012),M.woodDark,xx,y+(h-r*.72)/2,z+.007));}
+    for(const dy of [.13,.42])g.add(mesh(box(w*.89,.035,.025),M.iron,x,y+h*dy,z+.016));
+  }
+  if(w<.18)return; // kleine Schießscharten brauchen keinen schweren Keilsteinrahmen
+  for(const a of [-1,1]) for(let j=0;j<3;j++)
+    stoneBlock(g,.10,(h-r)/3+.012,.095,x+a*(r+.035),y+(j+.5)*(h-r)/3,z+.012,0,j===0);
+  for(let i=0;i<9;i++){
+    const a=(i+.5)*Math.PI/9,m=stoneBlock(g,.105,.115,.11,x+Math.cos(a)*(r+.04),y+h-r+Math.sin(a)*(r+.04),z+.025,0,i===4);
+    m.rotation.z=a-Math.PI/2;
+  }
+}
+function foldDecoration(parent, decoration) {
+  decoration.updateMatrix();
+  for(const child of [...decoration.children]){
+    child.applyMatrix4(decoration.matrix);
+    parent.add(child);
+  }
+  decoration.removeFromParent();
+}
+function heraldry(g,pid,w,h,x,y,z,rot=0) {
+  const banner=new THREE.Group();banner.position.set(x,y,z);banner.rotation.y=rot;
+  const sh=new THREE.Shape();sh.moveTo(-w/2,h/2);sh.lineTo(w/2,h/2);sh.lineTo(w/2,-h*.29);sh.lineTo(0,-h/2);sh.lineTo(-w/2,-h*.29);sh.closePath();
+  const geo=new THREE.ShapeGeometry(sh),uv=geo.attributes.uv,ps=geo.attributes.position;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,ps.getX(i)/w+.5,ps.getY(i)/h+.5);
+  banner.add(mesh(geo,M.banner[pid],0,0,.025));
+  const beam=mesh(cyl(.025,.025,w+.11,8),M.bronze,0,h/2+.033,.025);beam.rotation.z=Math.PI/2;banner.add(beam);
+  foldDecoration(g,banner);
+}
+function collar(g,r,y,h,seg=12) {
+  g.add(mesh(lathe([[r-.045,0],[r,0.025],[r,h-.02],[r-.025,h]],seg),M.trim,0,y,0));
+}
+function towerDressing(g,kind,L,pid) {
+  const head=g.userData.head;
+  const spec={archer:[.43,.95+.28*(L-1)],cannon:[.69,.55+.1*(L-1)],ballista:[.53,.5+.14*(L-1)],mage:[.28,1.55+.3*(L-1)],frosttower:[.24,1.2+.25*(L-1)],poison:[.44,.9+.22*(L-1)],flame:[.5,.7+.16*(L-1)]}[kind];
+  if(!spec)return;
+  const [r,h]=spec,n=kind==='frosttower'?4:kind==='mage'?6:8;
+  collar(g,r+.11,.12,.12,n);collar(g,r+.04,Math.max(.32,h*.55),.07,n);
+  for(let i=0;i<n;i++){
+    const a=TAU*i/n,rr=r+.015,x=Math.sin(a)*rr,z=Math.cos(a)*rr;
+    const foot=stoneBlock(g,.16,.17,.13,x,.27,z,a,true);
+    foot.rotation.y=a;
+    if(i%2===0&&L>=2) {
+      const bh=h*(L>=4?.66:.43);
+      stoneBlock(g,.145,bh,.105,x,.23+bh*.5,z,a,false);
+      stoneBlock(g,.20,.10,.16,x,.24+bh,z,a,true);
+    }
+    if(L>=3&&i%2===0)stoneBlock(g,.22,.11,.17,Math.sin(a)*(r+.025),h*.82,Math.cos(a)*(r+.025),a,i%4===0);
+  }
+  if(kind==='archer'||kind==='cannon'||kind==='ballista'||kind==='flame'||kind==='poison'){
+    const face=new THREE.Group();face.position.z=r+.025;g.add(face);
+    const ww=kind==='archer'?.19:.25,hh=Math.min(.48,h*.65);
+    archOpening(face,ww,hh,0,0,.17,true);foldDecoration(g,face);
+    const back=new THREE.Group();back.rotation.y=Math.PI/2;back.position.x=r+.025;g.add(back);
+    heraldry(back,pid,.25,Math.min(.4,h*.58),0,.28+hh*.6,.03);foldDecoration(g,back);
+  }
+  if(kind==='mage'||kind==='frosttower'){
+    // Magischer Kern mit gefasstem Energiekristall statt eines freischwebenden Lichtpunkts.
+    const rr=kind==='mage'?.34:.27;
+    for(let i=0;i<3;i++){
+      const ring=mesh(new THREE.TorusGeometry(rr+i*.015,.017,5,28),M.bronze);
+      ring.rotation.set(i*Math.PI/3,Math.PI/2+i*Math.PI/4,.2);head.add(ring);
+    }
+    for(let i=0;i<4;i++){const a=i*Math.PI/2,sh=mesh(new THREE.OctahedronGeometry(.065),M.ice,Math.sin(a)*.31,0,Math.cos(a)*.31);sh.scale.y=1.8;head.add(sh);}
+  }
+  if(kind==='cannon'||kind==='ballista'){
+    for(const a of [-1,1]){
+      const brace=mesh(beveled(.12,.32,.38,.015),M.woodDark,a*.26,.13,-.04);brace.rotation.x=.21;head.add(brace);
+      head.add(mesh(cyl(.085,.085,.035,10).rotateZ(Math.PI/2),M.bronze,a*.33,.18,.1));
+    }
+  }
+  if(L>=4){ // Upgrade = bauliche Erweiterung, nicht nur mehr Edelsteine
+    collar(g,r+.15,h*.83,.13,n);
+    for(let i=0;i<n;i+=2){const a=i*TAU/n;stoneBlock(g,.17,.23,.17,Math.sin(a)*(r+.10),h*.86,Math.cos(a)*(r+.10),a,true);}
+  }
+}
+const TAU=Math.PI*2;
 
 // ---------- Türme ----------
 function gems(g, level, r, y) {
@@ -208,7 +312,7 @@ function flag(pid, w = 0.32, h = 0.2) {
 
 export function towerModel(kind, level, pid) {
   initMaterials();
-  return template(`t${kind}${level}${pid}`, () => rimmed(compact(buildTower(kind, level, pid)), pid, 0.35));
+  return template(`t${kind}${level}${pid}`, () => rimmed(compact(buildTower(kind, level, pid)), pid, 0.14));
 }
 function buildTower(kind, level, pid) {
   const g = new THREE.Group(), head = new THREE.Group();
@@ -227,17 +331,27 @@ function buildTower(kind, level, pid) {
     const rail = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.025, 4, 20), M.woodDark); rail.rotation.x = Math.PI / 2; rail.position.y = h + 0.38; g.add(rail);
     // Schütze
     head.position.y = h + 0.15;
-    head.add(mesh(cyl(0.08, 0.11, 0.28, 8), M.leather, 0, 0.14));
-    head.add(mesh(cone(0.1, 0.18, 8), M.clothTeam[pid], 0, 0.36));
+    head.add(mesh(cyl(0.085,0.12,.23,10),M.clothTeam[pid],0,.13));
+    head.add(mesh(sphere(.078,12,8),M.skin,0,.32,.018));
+    head.add(mesh(lathe([[.09,0],[.10,.026],[.08,.085],[0,.12]],12),M.steel,0,.34,.01));
+    for(const a of [-1,1]){const arm=mesh(cyl(.024,.031,.18,7),M.leather,a*.094,.20,.07);arm.rotation.x=1.06;arm.rotation.z=a*.3;head.add(arm);}
+
     const bow = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.012, 4, 12, Math.PI), M.woodDark); bow.position.set(0, 0.22, 0.12); bow.rotation.z = Math.PI / 2; head.add(bow);
     g.add(head);
-    // Dach
-    const roofY = h + 0.48;
-    for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2; g.add(mesh(box(0.05, 0.3, 0.05), M.woodDark, Math.cos(a) * 0.5, h + 0.33, Math.sin(a) * 0.5)); }
-    g.add(mesh(lathe([[0.74, 0], [0.66, 0.08], [0.34, 0.42], [0.08, 0.72], [0, 0.8]], 10), M.roof[pid], 0, roofY));
-    g.add(mesh(sphere(0.05), M.gold, 0, roofY + 0.82));
-    const pole = mesh(cyl(0.012, 0.012, 0.5, 4), M.woodDark, 0, roofY + 1.0); g.add(pole);
-    const f = flag(pid, 0.34 + L * 0.04, 0.2); f.position.set(0, roofY + 1.12, 0); g.add(f); g.userData.cloths.push(f);
+    // Offene Wehrplattform: der Schütze bleibt aus der Spielkamera sichtbar.
+    const roofY=h+.18;
+    collar(g,.61,h+.07,.11,12);
+    for(let i=0;i<10;i++){
+      const a=i/10*TAU;
+      if(i%2===0||L>=4)stoneBlock(g,.19,.18,.16,Math.cos(a)*.54,h+.25,Math.sin(a)*.54,Math.PI/2-a,false);
+    }
+    const pole=mesh(cyl(.018,.021,.64,6),M.woodDark,-.36,roofY+.52,-.30);g.add(pole);
+    const f=flag(pid,.39+L*.03,.24);f.position.set(-.36,roofY+.76,-.30);g.add(f);g.userData.cloths.push(f);
+    if(L>=3){
+      // gedecktes Magazin hinter der Wehrplattform, nicht über dem Schützen.
+      const shed=mesh(box(.34,.26,.31),M.wood,0,h+.25,-.33);g.add(shed);
+      const roof=mesh(cone(.28,.28,4),M.roof[pid],0,h+.52,-.33);roof.rotation.y=Math.PI/4;g.add(roof);
+    }
     gems(g, L, 0.53, 0.2);
   } else if (kind === 'cannon') {
     const h = 0.55 + 0.1 * (L - 1);
@@ -345,6 +459,7 @@ function buildTower(kind, level, pid) {
     teamRing(g, pid, 0.6, 0.12);
     gems(g, L, 0.64, 0.08);
   }
+  towerDressing(g,kind,L,pid);
   return g;
 }
 
@@ -357,7 +472,7 @@ export function eliteHalo(r = 0.62, y = 0.05, star = 5) {
 }
 function buildHalo(r, y, star) {
   const col = STAR_COL[star] || STAR_COL[5];
-  const mat = haloMats[star] ||= star >= 5 ? M.gold : new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, metalness: 0.6, roughness: 0.3 });
+  const mat = haloMats[star] ||= star >= 5 ? M.gold : new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.24, metalness: 0.6, roughness: 0.3 });
   const g = new THREE.Group();
   const ring = new THREE.Mesh(new THREE.TorusGeometry(r, star >= 4 ? 0.035 : 0.022, 6, 40), mat); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring);
   for (let i = 0; i < star; i++) { const a = i / star * Math.PI * 2, st = mesh(new THREE.OctahedronGeometry(0.06), star >= 5 ? M.gem : mat, Math.cos(a) * r, y + 0.06, Math.sin(a) * r); g.add(st); }
@@ -368,7 +483,7 @@ function buildHalo(r, y, star) {
 // ---------- Monster ----------
 export function unitModel(kind, pid) {
   initMaterials();
-  return template(`u${kind}${pid}`, () => rimmed(compact(buildUnit(kind, pid)), pid, 1));
+  return template(`u${kind}${pid}`, () => rimmed(compact(buildUnit(kind, pid)), pid, 0.26));
 }
 // Wappenschild am linken Arm
 function roundShield(pid, r = 0.12) {
@@ -439,7 +554,13 @@ function buildUnit(kind, pid) {
     const head = new THREE.Group(); head.position.set(0, 0.48, 0.05); torso.add(head);
     head.scale.setScalar(1.15);
     const mane = mesh(cone(0.05, 0.22, 5), M.hair, 0, 0.14, -0.06); mane.rotation.x = -0.6; head.add(mane);
-    head.add(mesh(sphere(0.11), M.skinOrc)); head.add(mesh(box(0.15, 0.07, 0.1), M.skinOrc, 0, -0.07, 0.05));
+    const skull=mesh(sphere(.118,14,10),M.skinOrc);skull.scale.set(1.06,.94,1.06);head.add(skull);
+    const jaw=mesh(sphere(.093,12,8),M.skinOrc,0,-.055,.054);jaw.scale.set(1,.62,1);head.add(jaw);
+    const brow=mesh(sphere(.083,12,6),M.skinOrc,0,.039,.08);brow.scale.set(1.12,.28,.46);head.add(brow);
+    const nose=mesh(sphere(.035,8,6),M.skinOrc,0,-.005,.117);nose.scale.set(1.12,.83,1.1);head.add(nose);
+    for(const v of [-1,1]){const ear=mesh(cone(.031,.12,6),M.skinOrc,v*.133,0,-.02);ear.rotation.z=-v*1.12;head.add(ear);}
+    torso.add(mesh(beveled(.27,.20,.06,.025),M.darkSteel,0,.26,.19));
+    torso.add(mesh(beveled(.11,.20,.02,.008),M.clothTeam[pid],0,.26,.23));
     for (const s of [-1, 1]) { const t = mesh(cone(0.015, 0.06, 4), M.bone, s * 0.05, -0.03, 0.11); head.add(t); }
     eyes(head, M.eyeR, 0.02, 0.095, 0.04);
     for (const s of [-1, 1]) A.arms.push(limb(cyl(0.045, 0.04, 0.28, 6), M.skinOrc, 0.28, s * 0.26, 0.34));
@@ -460,7 +581,10 @@ function buildUnit(kind, pid) {
     head.scale.setScalar(1.2);
     for (let i = 0; i < 4; i++) head.add(mesh(sphere(0.045 - i * 0.004, 7, 5), M.shieldFace[pid], 0, 0.17 - i * 0.012, 0.03 - i * 0.055));
     for (const s of [-1, 1]) torso.add(mesh(sphere(0.095, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.steel, s * 0.2, 0.31, 0));
-    torso.add(mesh(box(0.05, 0.24, 0.02), M.gold, 0, 0.18, 0.175));
+    const chest=mesh(sphere(.18,12,8),M.steel,0,.22,.07);chest.scale.set(1,.93,.8);torso.add(chest);
+    torso.add(mesh(box(.055,.20,.022),M.gold,0,.22,.22));
+    head.add(mesh(beveled(.18,.065,.037,.008),M.steel,0,-.015,.10));
+    for(const xx of [-.06,-.02,.02,.06])head.add(mesh(box(.009,.032,.006),M.black,xx,-.015,.124));
     for (const s of [-1, 1]) A.arms.push(limb(cyl(0.04, 0.035, 0.27, 6), M.darkSteel, 0.27, s * 0.22, 0.32));
     A.arms.forEach(a => torso.add(a));
     A.arms[1].add(mesh(box(0.03, 0.52, 0.065), M.steel, 0, -0.5, 0.06), mesh(box(0.16, 0.03, 0.05), M.gold, 0, -0.26, 0.06));
@@ -604,9 +728,22 @@ function buildUnit(kind, pid) {
     head.add(mesh(cyl(0.16, 0.17, 0.02, 12), M.steel, 0, 0.045, 0)); head.scale.setScalar(1.15);
     A.gait = 9; A.swing = 0.5; g.scale.setScalar(1.05);
   }
+  if(['orc','knight','troll','goblin','healer','recruit'].includes(kind)){
+    const heavy=kind==='orc'||kind==='troll',k=kind==='troll'?1.5:heavy?1.18:kind==='knight'?1:.72;
+    const armor=kind==='knight'?M.steel:M.darkLeather;
+    for(const leg of A.legs){
+      const shoe=mesh(sphere(.075*k,10,7),armor,0,-leg.position.y+.04,.035*k);shoe.scale.set(.84,.65,1.45);leg.add(shoe);
+    }
+    for(const a of A.arms){
+      const y=kind==='troll'?-.44:kind==='orc'?-.24:kind==='knight'?-.23:-.17;
+      a.add(mesh(cyl(.062*k,.052*k,.078*k,9),kind==='troll'?M.bronze:armor,0,y,0));
+      const fist=mesh(sphere(.05*k,8,6),kind==='knight'?M.steel:kind==='orc'?M.skinOrc:kind==='troll'?M.skinTroll:kind==='goblin'?M.skinGob:M.leather,0,y-.06*k,.015);
+      fist.scale.set(1,1.12,.96);a.add(fist);
+    }
+  }
   A.legs.forEach(l => body.add(l));
   // Teamschimmer am Boden
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.245, 28), new THREE.MeshBasicMaterial({ color: pid === 'p' ? 0x58b4ff : 0xff4a38, transparent: true, opacity: 0.8, depthWrite: false }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.19, 0.245, 28), new THREE.MeshBasicMaterial({ color: pid === 'p' ? 0x58b4ff : 0xff4a38, transparent: true, opacity: 0.58, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
   // Lebensbalken
   const bar = new THREE.Group();
@@ -660,7 +797,7 @@ export function finishUnit(g, k, mode) {
 // ---------- Burg ----------
 export function castleModel(pid) {
   initMaterials();
-  const c = template('c' + pid, () => rimmed(compact(buildCastle(pid)), pid, 0.25));
+  const c = template('c' + pid, () => rimmed(compact(buildCastle(pid)), pid, 0.12));
   c.userData.stage = 0; c.userData.fall = 0;
   return c;
 }
@@ -669,19 +806,29 @@ function buildCastle(pid) {
   g.userData = { cloths: [], flames: [], towers: [], fires: [] };
   const part = (x, z) => { const p = new THREE.Group(); p.position.set(x, 0, z); g.add(p); return p; };
   const wall = g.userData.wall = part(0, 0);
-  wall.add(mesh(box(2.2, wallH, 1.4), M.stone, 0, wallH / 2));
+  wall.add(mesh(beveled(2.2,wallH,1.4,.035),M.stone,0,wallH/2));
+  for (const z of [-.69,.69]) {
+    const facade=new THREE.Group(); facade.position.z=z; facade.rotation.y=z<0?Math.PI:0; wall.add(facade);
+    facade.add(mesh(beveled(2.22,.13,.14,.018),M.trim,0,.12,0),mesh(beveled(2.2,.10,.11,.018),M.trimDark,0,.85,0));
+    for(const x of [-.86,.86]){stoneBlock(facade,.22,.62,.18,x,.42,.04,0,true);stoneBlock(facade,.32,.13,.22,x,.17,.07);heraldry(facade,pid,.255,.55,x,.62,.14);}
+    archOpening(facade,.48,.72,.10,0,.025,true);foldDecoration(wall,facade);
+  }
   // Zinnen
-  for (let i = -5; i <= 5; i++) for (const z of [-0.66, 0.66]) if (i % 2 === 0) wall.add(mesh(box(0.16, 0.16, 0.12), M.stone, i * 0.2, wallH + 0.08, z));
-  // Tor
-  wall.add(mesh(box(0.5, 0.62, 0.08), M.black, 0, 0.31, 0.7), mesh(box(0.42, 0.55, 0.04), M.wood, 0, 0.28, 0.74));
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.05, 6, 12, Math.PI), M.stoneD); arch.position.set(0, 0.6, 0.72); wall.add(arch);
-  for (const x of [-0.75, 0.75]) wall.add(mesh(box(0.26, 0.5, 0.02), M.banner[pid], x, 0.55, 0.715));
+  for (let i = -5; i <= 5; i++) for (const z of [-0.66, 0.66]) if (i % 2 === 0) stoneBlock(wall,.17,.18,.15,i*.2,wallH+.08,z,0,i%4===0);
   // Ecktürme: jeder mit eigenem Dach, damit sie einzeln Schaden nehmen
   for (const [x, z] of [[-1.1, 0.7], [1.1, 0.7], [1.1, -0.7], [-1.1, -0.7]]) {
     const p = part(x, z), top = new THREE.Group(); p.add(top);
-    p.add(mesh(lathe([[0.36, 0], [0.34, 1.3], [0.4, 1.35], [0.4, 1.5], [0, 1.5]], 12), M.stone));
+    p.add(mesh(lathe([[.43,0],[.43,.13],[.38,.19],[.32,.72],[.34,1.22],[.42,1.34],[.42,1.5],[0,1.5]],16),M.stone));
+    collar(p,.43,.09,.11,12);collar(p,.37,.57,.07,12);collar(p,.44,1.27,.12,12);
+    for(let j=0;j<8;j++){
+      const a=j*TAU/8,xx=Math.sin(a)*.37,zz=Math.cos(a)*.37;
+      stoneBlock(p,.14,.19,.13,xx,1.42,zz,a,j%2===0);
+      if(j%2===0){const f=new THREE.Group();f.position.set(Math.sin(a)*.347,.76,Math.cos(a)*.347);f.rotation.y=a;p.add(f);archOpening(f,.095,.26,.012,0,0,false);foldDecoration(p,f);}
+    }
+    if(z>0)heraldry(p,pid,.27,.54,0,.85,.39);else heraldry(p,pid,.27,.54,0,.85,-.39,Math.PI);
     p.add(mesh(box(0.06, 0.14, 0.02), M.window, 0, 1.0, z > 0 ? 0.35 : -0.35));
-    top.add(mesh(lathe([[0.46, 0], [0.38, 0.1], [0.14, 0.55], [0, 0.75]], 12), roof, 0, 1.5, 0));
+    top.add(mesh(lathe([[.47,0],[.47,.055],[.39,.12],[.31,.30],[.16,.60],[.055,.79],[0,.86]],16),roof,0,1.51,0));
+    collar(top,.47,1.51,.055,12);top.add(mesh(sphere(.047,8,6),M.gold,0,2.38,0));
     if (z > 0) {
       top.add(mesh(cyl(0.015, 0.015, 0.8, 4), M.woodDark, 0, 2.55, 0));
       const geo = new THREE.PlaneGeometry(0.5, 0.32, 10, 4); geo.translate(0.25, 0, 0);
@@ -695,7 +842,13 @@ function buildCastle(pid) {
   }
   // Bergfried
   const keep = g.userData.keep = part(0, -0.1), kTop = g.userData.keepTop = new THREE.Group(); keep.add(kTop);
-  keep.add(mesh(box(0.9, 2.1, 0.9), M.stoneD, 0, 1.05, 0));
+  keep.add(mesh(beveled(.96,2.1,.96,.035),M.stoneD,0,1.05,0));
+  for(const a of [-1,1])for(const b of [-1,1]){
+    for(let j=0;j<5;j++)stoneBlock(keep,.16,.36,.15,a*.46,.22+j*.38,b*.46,0,j%2===0);
+  }
+  keep.add(mesh(beveled(1.1,.12,1.1,.025),M.trim,0,1.9,0));
+  for(const z of [-.49,.49]){const f=new THREE.Group();f.position.z=z;f.rotation.y=z<0?Math.PI:0;keep.add(f);archOpening(f,.22,.55,.02,0,1.24,false);heraldry(f,pid,.30,.64,0,.9,.09);foldDecoration(keep,f);}
+
   for (let i = 0; i < 4; i++) for (let j = -1; j <= 1; j++) { const a = i * Math.PI / 2; const m = mesh(box(0.18, 0.18, 0.12), M.stoneD, Math.cos(a) * 0.45 + Math.sin(a) * j * 0.3, 2.19, Math.sin(a) * 0.45 + Math.cos(a) * j * 0.3); m.rotation.y = a; keep.add(m); }
   const keepRoof = mesh(lathe([[0.66, 0], [0.54, 0.12], [0.2, 0.85], [0, 1.15]], 4), roof, 0, 2.15, 0); keepRoof.rotation.y = Math.PI / 4; kTop.add(keepRoof);
   for (const [x, y] of [[-0.2, 1.4], [0.2, 1.4], [0, 1.8]]) keep.add(mesh(box(0.08, 0.18, 0.02), M.window, x, y, 0.46));
@@ -852,10 +1005,16 @@ function colored(geo, hex) {
   geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return geo;
 }
-export function pineGeometry() {
-  const parts = [colored(cyl(0.05, 0.08, 0.6, 5).translate(0, 0.3, 0), 0x3a2a1c)];
-  for (let i = 0; i < 4; i++) parts.push(colored(roughen(cone(0.5 - i * 0.1, 0.7, 7), 0.06, i + 1).translate(0, 0.55 + i * 0.36, 0), [0x1f3324, 0x243a28, 0x1b2d20, 0x22382a][i]));
-  return mergeGeometries(parts.map(p => { p.deleteAttribute('uv'); return p; }));
+export function pineGeometry(snow=false) {
+  const parts=[colored(cyl(.035,.075,1.7,6).translate(0,.85,0),0x6a492f)];
+  const tones=snow?[0x3d665e,0x6a8a82,0x9ab8b7,0xbad2d8,0xdae7e9]:[0x304b31,0x405e37,0x4c6a3d,0x577349,0x5d8050];
+  for(let i=0;i<5;i++){
+    const radius=.56-i*.085,h=.75-i*.045,y=.55+i*.28;
+    const g=roughen(lathe([[0,0],[radius*.8,.02],[radius,.13],[radius*.72,.25],[0,h]],8),.06,i+4);
+    g.rotateY(i*.72);g.translate(Math.sin(i*1.6)*.035,y,Math.cos(i*1.6)*.035);
+    parts.push(colored(g,tones[i]));
+  }
+  return mergeGeometries(parts.map(p=>{p.deleteAttribute('uv');return p;}));
 }
 export function deadTreeGeometry() {
   const parts = [colored(cyl(0.05, 0.1, 1.4, 6).translate(0, 0.7, 0), 0x3b3028)];
@@ -877,6 +1036,21 @@ export function pillarModel(r) {
   if (r() < 0.5) g.add(mesh(box(0.4, 0.12, 0.4), M.stone, 0, 0.2 + h));
   g.rotation.z = (r() - 0.5) * 0.15;
   return g;
+}
+// Verfallener Bogen außerhalb des Spielfelds, aus wiederverwendeter Steinoptik.
+export function ruinArchModel(r) {
+  const g=new THREE.Group(),radius=.69;
+  for(const side of [-1,1]){
+    stoneBlock(g,.67,.21,.6,side*radius,.105,0);
+    for(let i=0;i<4;i++)stoneBlock(g,.39,.29,.45,side*radius,.34+i*.29,0,(r()-.5)*.11,i%3===0);
+    stoneBlock(g,.48,.14,.53,side*radius,1.47,0);
+  }
+  for(let i=0;i<11;i++){
+    const a=(i+.5)*Math.PI/11;
+    const b=stoneBlock(g,.225,.33,.41,Math.cos(a)*radius,1.6+Math.sin(a)*radius,0,0,i===5);
+    b.rotation.z=a-Math.PI/2;
+  }
+  g.rotation.y=r()*Math.PI;return compact(g);
 }
 export function brazierModel() {
   initMaterials();

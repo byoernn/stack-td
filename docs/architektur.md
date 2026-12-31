@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 28.12.2026 · Status: abgenommen · Version 1.10.2 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 31.12.2026 · Status: zur Prüfung · Version 1.11.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -92,6 +92,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Oberfläche | `js/main.js` | Bildschirme, Eingaben, Spielschleife, Grafikstufe, Zurück-Logik |
 | Szene | `js/scene.js` | 3D-Szene, Licht, Nachbearbeitung, Partikel, Kartenbilder |
 | Modelle | `js/gfx/models.js`, `js/gfx/textures.js` | 3D-Modelle mit Animation, prozedurale Texturen |
+| Landschaft | `js/gfx/landscape.js` | Gelände, Felsränder, Pflanzen, Wasser und Lava je Feld |
 | Ton | `js/audio.js` | Musik und Effekte mit Web Audio |
 | Vibration | `js/haptics.js` | Kurze Muster zu Ereignissen aus `G.fx` |
 | Update | `js/update.js` | Service Worker anmelden, nach einem Update neu laden |
@@ -236,6 +237,12 @@ Alle Daten liegen im `localStorage` des Geräts:
 - Wenn die GPU keine Halbfloat-Puffer kann, rendert die Nachbearbeitung mit 8 Bit und ohne Bloom.
 
 ### Grafikspeicher und Modelle
+
+- `landscape.js` formt die nicht bespielbaren Ränder und erzeugt Details mit einem festen Zufallsstartwert.
+- Der Abstand zu Wegen und Sockeln hält die Eingabefläche frei.
+- Dekorationen teilen Geometrien und Materialien in instanzierten Gruppen. Die Spiellogik bleibt unverändert.
+- Die Kartenbilder verbinden gerenderte Modelle mit gezeichneten Hintergründen.
+- Die tatsächliche Bildrate der neuen Landschaft muss noch auf dem HMD Skyline geprüft werden.
 
 - `js/gfx/models.js` baut jedes Modell einmal als Vorlage. Figuren, Türme und Burgen auf dem Feld sind Kopien mit geteilten Geometrien und Materialien (`userData.shared`).
 - `compact()` fasst unbewegte Teile mit gleichem Material zusammen. Das spart Zeichenaufrufe.

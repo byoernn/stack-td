@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.11.0 – 31.12.2026
+
+- Die 5 Felder liegen in geformten Landschaften mit Felsen, Vegetation und Wasser, Schnee oder Lava.
+- Burgen, Türme und Figuren erhalten neue Details, Materialien und Licht.
+- Kartenbilder und Oberfläche erhalten einen gemeinsamen mittelalterlichen Stil.
+- Die Spielregeln, Wege, Sockel, Werte und Spielstände bleiben gleich.
+
 ## 1.10.2 – 29.12.2026
 
 - Lernhinweise und der volle Stack leuchten jetzt, ohne das Handy zu bremsen.

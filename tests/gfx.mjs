@@ -58,7 +58,7 @@ try {
     if (!old) { assert.ok(mem.at(-1).geometries <= mem[1].geometries + 5 && mem.at(-1).textures <= mem[1].textures + 2, 'Speicher bleibt gleich'); console.log('ok Speicher bleibt bei 31 Aufbauten gleich'); }
   }
   if (want.includes('welle')) {
-    for (const [map, q] of old ? [['kristall', null], ['zwilling', null]] : [['kristall', null], ['zwilling', null], ['oedland', 'high'], ['flanke', 'low']]) {
+    for (const [map, q] of old ? [['kristall', null], ['zwilling', null]] : [['kristall', null], ['zwilling', null], ['oedland', 'high'], ['flanke', 'low'], ['dreizack', 'mid']]) {
       await prepare(map, q); await load();
       await page.locator('#resumeBtn').tap();
       await page.waitForTimeout(1800);
