@@ -7,7 +7,7 @@
 import { createDiag } from '../vendor/truegames-core/client/diag.js';
 import { saveFile } from '../vendor/truegames-core/client/files.js';
 
-export const VERSION = '1.11.4';
+export const VERSION = '1.11.5';
 export const SERVICE = 'stack-td';
 window.STACKSIEGE_VERSION = VERSION;
 

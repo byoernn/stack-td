@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.11.5 – 01.01.2027
+
+- Burgen mit geschlossenen Wehrmauern, offenen Zinnentürmen, Torbögen, Fallgittern, Wappen und Fackeln. Dieselben getrennten Schadensbauteile mit weniger Dreiecken pro Burg.
+- Feinere, verzweigte Eichen- und Fichtenkronen, echte Schneefichten und ein eigener 512²-Laubatlas für die instanzierten Vordergrundbäume. Kristalle mit gefasten Facetten, dunklen Wurzeln und Blickwinkelglanz.
+- Wasser und Wasserfälle bewegen sich über Texturkoordinaten, ohne zusätzliche transparente Schicht oder Zeichenaufrufe. Pausieren hält die Animation an. Spielregeln und Positionen unverändert.
+
 ## 1.11.4 – 01.01.2027
 
 - Neue lokal gespeicherte vertikale Schiefer-/Granittextur. Natürlichere zusammenhängende Felskanten mit Schichten und Moos-/Schneekappen, Uferbewuchs und dichterer Wald auf den Talhängen. Getönte flache Ufer, Felssickerbäche und helleres Wasser in den feuchten Landschaften.

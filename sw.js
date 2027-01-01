@@ -2,7 +2,7 @@
 // Alle Dateien kommen zuerst aus dem Cache. Eine neue Version ersetzt den Cache als Ganzes.
 // Nach jeder Änderung an einer Datei aus FILES: node tools/sw-hashes.mjs. Bei jeder Version den Cache-Namen anheben.
 const PREFIX = 'stacksiege-';
-const CACHE = PREFIX + 'v1.11.4';
+const CACHE = PREFIX + 'v1.11.5';
 // './' steht für index.html
 const FILES = [
   "js/gfx/diorama-glb.js",
@@ -30,6 +30,7 @@ const FILES = [
   "assets/models/tower-poison.glb",
   "assets/models/troll.glb",
   "assets/models/vegetation.glb",
+  "assets/models/vegetation.jpg",
 
   "./",
   "style.css",
@@ -136,11 +137,11 @@ const FILES = [
 
 // Fingerabdrücke (SHA-256, gekürzt), erzeugt mit tools/sw-hashes.mjs
 const HASHES = {
-  "js/gfx/diorama-glb.js": 'd498d605382d3c75',
+  "js/gfx/diorama-glb.js": 'df988ac79a4a4782',
   "js/gfx/motion.js": 'f7ed83c28cff792e',
   "assets/models/atlas.jpg": 'c2f488f05a4ebcf6',
   "assets/models/bat.glb": '4f19f471757cf4bd',
-  "assets/models/castle.glb": '5cc875c90d3c35d7',
+  "assets/models/castle.glb": '7e544d0c9769461b',
   "assets/models/drake.glb": '15c62a36b71f8abc',
   "assets/models/ghost.glb": 'f75a6ca261982978',
   "assets/models/goblin.glb": '890f6a54d9a6c418',
@@ -160,7 +161,8 @@ const HASHES = {
   "assets/models/tower-mage.glb": '00319d64cc62f5fe',
   "assets/models/tower-poison.glb": '84c70560a96bae39',
   "assets/models/troll.glb": '7aec94ba41b1abb5',
-  "assets/models/vegetation.glb": '59e071227c627c72',
+  "assets/models/vegetation.glb": '9f5fe775cd996ced',
+  "assets/models/vegetation.jpg": '6d4c48f7a92779ff',
   "./": 'addeb433280226f3',
   "style.css": '67932c4a885b4d62',
   "fonts/alegreya-sans-latin-1.woff2": 'b2a5a35a2563a2f9',
@@ -231,11 +233,11 @@ const HASHES = {
   "assets/art/surfaces/rock.webp": '7caf887c16f2a526',
   "assets/art/surfaces/snow.webp": 'c17e52a6c57a917e',
   "assets/art/surfaces/turf.webp": '5fb7a3f90d6e3fe6',
-  "js/gfx/landscape.js": '8345751176bc212e',
-  "js/gfx/textures.js": 'e10ff401dcab957b',
+  "js/gfx/landscape.js": '1d9296f80acba61a',
+  "js/gfx/textures.js": '24c93b27eb4ef6e5',
   "js/haptics.js": '11398e1f05e7fe21',
   "js/i18n.js": '83240bbff443ff6e',
-  "js/diag.js": '6827452bdba18379',
+  "js/diag.js": '02fde9b5e1fa003d',
   "vendor/truegames-core/client/diag.js": 'b7713e39cac0d0ad',
   "vendor/truegames-core/client/files.js": 'c314a6e13eabc805',
   "vendor/truegames-core/client/navigation.js": '305a28d5b728c529',
@@ -247,7 +249,7 @@ const HASHES = {
   "js/meta.js": '279812fbe0f6b506',
   "js/story.js": '3fd9e9ab27a69f76',
   "js/update.js": '2ac1e5e1a898c911',
-  "js/scene.js": 'b5adb47892d30c6f',
+  "js/scene.js": 'db1eff3f02cbafd2',
   "vendor/three.module.min.js": '08fd7545d13d2c7f',
   "vendor/addons/postprocessing/Pass.js": 'b3c6128340eaa37e',
   "vendor/addons/postprocessing/UnrealBloomPass.js": '3bd23a1097af75c7',
