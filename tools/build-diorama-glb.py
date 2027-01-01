@@ -196,11 +196,13 @@ class GLB:
             nodes.append(d);mat=np.identity(4,dtype=np.float32);mat[:3,3]=-np.array(p.pivot);inv.append(mat.T.flatten())
         self.g['skins']=[{'joints':list(range(1,len(nodes))),'skeleton':1,'inverseBindMatrices':self.acc(inv,'<f4',5126,'MAT4')}]
         self.g['scenes'][0]['nodes']=[0,1];self.finish({'type':'unit','triangles':tri,'vertices':vert,**meta})
-    def static(self,parts,meta={}):
+    def static(self,parts,meta={},stages=False):
         tris=verts=0
         for p in parts:
             m,t,v=self.primitive([p]);tris+=t;verts+=v;idx=len(self.g['nodes'])
             self.g['nodes'].append({'name':p.name,'mesh':m,'extras':{'pivot':list(p.pivot)}});self.g['scenes'][0]['nodes'].append(idx)
+        if stages:
+            self.g['scenes']=[{'name':'Level '+str(i+1),'nodes':[2*i,2*i+1]} for i in range(len(parts)//2)]
         self.finish({'type':'static','triangles':tris,'vertices':verts,**meta})
 
 # ------------- sculpted characters -------------
@@ -480,17 +482,17 @@ def facing_block(c,s,rot=0,seed=1):
         n=(j+1)%8;F.extend([(j,n,j+8),(n,n+8,j+8)])
     for j in range(1,7):F.append((8,8+j,8+j+1))
     return trans(raw(V,F),c,rot=rot)
-def masonry(p,radius,h,c=(0,0,0),levels=6,N=12,taper=.13):
+def masonry(p,radius,h,c=(0,0,0),levels=6,N=12,taper=.13,rng=R,tintColor=WHITE):
     # individual bevelled stone blocks on the visible outer surface, mortar seams.
     x,y,z=c;H=h/levels
-    cyl(p,(x,y+h/2,z),radius*.94,radius*(1-taper)*.94,h,STONE,14,(.64,.65,.64))
+    cyl(p,(x,y+h/2,z),radius*.94,radius*(1-taper)*.94,h,STONE,14,tuple(.64*c for c in tintColor))
     for k in range(levels):
         rr=radius*(1-taper*(k+.5)/levels)
         for j in range(N):
             a=2*pi*(j+.5*(k%2))/N
             w=2*pi*rr/N*.97; depth=.115
-            tint=.88+.16*R.random()
-            p.add(facing_block((x+sin(a)*(rr-depth*.35),y+(k+.5)*H,z+cos(a)*(rr-depth*.35)),(w,H*.96,depth),a,k*31+j),ROCK,(tint,tint,tint))
+            tint=.88+.16*rng.random()
+            p.add(facing_block((x+sin(a)*(rr-depth*.35),y+(k+.5)*H,z+cos(a)*(rr-depth*.35)),(w,H*.96,depth),a,k*31+j),ROCK,tuple(tint*c for c in tintColor))
 def battlement(p,r,y,n=10):
     cyl(p,(0,y-.045,0),r,r,.11,STONE,16)
     for j in range(n):
@@ -510,61 +512,176 @@ def arch(p,x,y,z,w,h,rot=0,door=True):
     for s in [-1,1]:
         for k in range(3):
             p.add(block((x+s*rad,y+(k+.5)*(base-y)/3,z),(w*.23,(base-y)/3*.97,.13),.18,jitter=.001),STONE)
-def tower(kind):
-    p=Part('base');H=1.02 if kind in ('archer','ballista') else .95
-    cyl(p,(0,.075,0),.57,.56,.15,STONE)
-    cyl(p,(0,.18,0),.52,.47,.12,STONE)
-    masonry(p,.43,H-.20,(0,.22,0),5,10,.17)
-    # frames, buttresses, banner ribbons, metal cables. Height silhouette is
-    # individual rather than a single cylindrical chess-piece.
-    for s in [-1,1]:
-        for z in [-.27,.27]:
-            p.add(block((s*.29,H*.48,z),(.105,H*.62,.125),.24),STONE,(.96,.97,1))
-    arch(p,0,.18,.40,.20,.49)
-    for z in [-.37,.37]:
-        p.add(ribbon([(0,.82,z,.095),(0,.58,z+.018,.086),(0,.49,z+.015,.039)],.1,depth=.009),CLOTH,TEAM,True)
-    p.add(block((0,.78,.425),(.22,.033,.08),.2),GOLD)
-    battlement(p,.49,H+.115,8 if kind in ('archer','cannon','ballista') else 6)
-    head=Part('head',(0,H+.14,0));y=H+.20
-    # local axes: +Z the attack direction, exact pivot retained
-    if kind in ('archer','ballista'):
-        head.add(block((0,y+.07,0),(.36,.14,.42),.2),WOOD)
-        head.add(tube((0,y+.04,-.14),(0,y+.35,0),.065,.047,8),IRON)
-        bowY=y+.37;span=.37 if kind=='ballista' else .31
-        head.add(curve([(-span,bowY,-.02),(-span*.65,bowY,.12),(0,bowY,.175),(span*.65,bowY,.12),(span,bowY,-.02)],[.012,.037,.045,.037,.012],9),WOOD)
-        head.add(tube((-span,bowY,-.02),(span,bowY,-.02),.006,.006,5),BONE)
-        head.add(tube((0,bowY,-.23),(0,bowY,.39),.035,.035,9),WOOD)
-        head.add(curve([(0,bowY+.036,-.23),(0,bowY+.036,.38),(0,bowY+.036,.45)],[.009,.013,.001],6),IRON)
-        for s in [-1,1]:head.add(tube((s*.17,y+.09,-.13),(0,bowY-.025,.1),.027,.027,6),IRON)
-    elif kind=='cannon':
-        head.add(block((0,y+.045,0),(.43,.11,.45),.25),WOOD)
-        for s in [-1,1]:
-            head.add(block((s*.152,y+.16,0),(.105,.22,.33),.23),WOOD)
-            head.add(tube((s*.19,y+.17,-.03),(s*.24,y+.17,-.03),.095,.095,12),GOLD)
-        axisA=np.array([0,y+.19,-.24]);axisB=np.array([0,y+.30,.43])
-        head.add(tube(axisA,axisB,.102,.11,16),IRON,(.95,.99,1))
-        for t in [.1,.45,.85]:
-            c=lerp(axisA,axisB,t);d=norm(axisB-axisA)*.025;head.add(tube(c-d,c+d,.123,.123,16),GOLD)
-        d=norm(axisB-axisA)*.03;head.add(tube(axisB-d,axisB+d,.092,.092,15),FUR,(.15,.15,.15))
+def tower_stage(kind,L):
+    # Seven architectural families; each level adds actual construction and
+    # weapon geometry. +Z is the firing direction, and the head is one mesh.
+    p=Part('base'+str(L))
+    stone={'frosttower':(.69,.87,1),'mage':(.89,.82,1),'flame':(.66,.62,.55),'poison':(.77,.85,.67)}.get(kind,(.89,.90,.86)); bronze=(.95,.80,.48); wood=(.88,.75,.59)
+    magical=kind in ('frosttower','mage','poison','flame')
+    tall=kind in ('archer','frosttower','mage')
+    H=(.69 if tall else .52)+(L-1)*(.17 if tall else .13)
+    r=(.33 if tall else .39)+(L-1)*.025
+    side=8 if kind in ('archer','mage','ballista') else 10
+    def box(part,c,s,tile,tint=WHITE,rot=0):
+        part.add(block(c,s,.17,rot,jitter=.0015,seed=L),tile,tint)
+    cyl(p,(0,.075,0),r+.15,r+.12,.15,STONE,side,stone)
+    cyl(p,(0,.19,0),r+.105,r+.045,.10,ROCK,side,stone)
+    # Arched stone keep vs open timber watchtower; low cannon platform;
+    # faceted wizard/ice obelisks; alchemy and fire have heavy stone furnaces.
+    if kind=='archer' and L<=2:
+        for x in [-1,1]:
+            for z in [-1,1]:
+                a=(x*r*.72,.20,z*r*.72);b=(x*r*.82,H,z*r*.82)
+                p.add(tube(a,b,.055,.047,6),WOOD,wood)
+                p.add(tube((x*r*.72,.30,z*r*.72),(-x*r*.82,H-.05,z*r*.82),.026,.028,6),WOOD,wood)
+        box(p,(0,.26,0),(r*1.5,.15,r*1.5),STONE,stone)
+        if L==2:cyl(p,(0,.43,0),r*.78,r*.78,.29,WOOD,8,wood)
     else:
-        cyl(head,(0,y+.005,0),.30,.29,.12,GOLD)
-        if kind=='flame':
-            for j in range(6):
-                a=j*pi/3;head.add(curve([(sin(a)*.15,y+.03,cos(a)*.15),(sin(a)*.29,y+.20,cos(a)*.29),(sin(a)*.23,y+.35,cos(a)*.23)],[.039,.032,.015],8),GOLD)
-            for j in range(5):
-                a=j*pi*2/5;head.add(curve([(sin(a)*.15,y+.08,cos(a)*.15),(sin(a)*.11,y+.30,cos(a)*.11),(sin(a+.7)*.09,y+.46+R.random()*.15,cos(a+.7)*.09)],[.09,.064,.002],9),BONE,(1,.45,.025))
+        masonry(p,r,H-.23,(0,.23,0),2+(L-1)//2,side,.12 if magical else .07,random.Random(270+L),stone)
+        # Recessed slit or furnace mouth, with actual frame and buttresses.
+        if kind in ('flame','poison'):
+            box(p,(0,.36,r*.96),(.22,.25,.035),FUR,(.22,.19,.16))
+            box(p,(0,.38,r*1.02),(.145,.075,.025),BONE,(1,.35,.035) if kind=='flame' else (.27,.8,.10))
+        elif H>.75:
+            box(p,(0,.48,r*.94),(.105,.25,.042),FUR,(.25,.25,.24))
+            box(p,(0,.34,r*.97),(.20,.052,.09),STONE,stone)
+        for j in range(2 if L<3 else 4):
+            a=pi*.25+j*pi*2/(2 if L<3 else 4)
+            x,z=sin(a)*r*.85,cos(a)*r*.85
+            box(p,(x,(H+.23)/2,z),(.11,H-.25,.14),STONE,stone,a)
+            if L>=4:box(p,(sin(a)*r,H*.37,cos(a)*r),(.17,.30,.18),ROCK,stone,a)
+    # Architecture unique to the faction of magic/weaponry, visible at the
+    # actual small game-camera scale. Build outward/upward rather than scaling.
+    if kind=='frosttower':
+        for j in range(2+(L-1)//2):
+            a=pi*.2+j*2*pi/(2+(L-1)//2)
+            p.add(ico_rock((sin(a)*r*.95,.30+.035*L,cos(a)*r*.95),(.10+.014*L,.19+.045*L,.13),37+L*9+j,1),BONE,(.43,.78,1),flat=True)
+    elif kind=='mage':
+        for j in range(3 if L<4 else 4):
+            a=j*2*pi/(3 if L<4 else 4)
+            p.add(curve([(sin(a)*r*.95,.24,cos(a)*r*.95),(sin(a)*(r+.04),H*.55,cos(a)*(r+.04)),(sin(a)*(r+.09),H-.11,cos(a)*(r+.09))],[.038+.004*L,.028,.018],6),GOLD,bronze)
+            if L>=2: p.add(ico_rock((sin(a)*(r+.04),H*.56,cos(a)*(r+.04)),(.049,.083,.05),L*8+j,1),BONE,(.61,.30,1),flat=True)
+    elif kind=='poison':
+        for sign in [-1,1]:
+            x=sign*(r-.04);z=r*.52
+            p.add(curve([(x,.22,z),(sign*(r+.09),.31,z),(sign*(r+.09),H-.14,z),(sign*r,H-.05,z)],[.032,.043,.039,.028],7),GOLD,bronze)
+            if L>=3: p.add(ell((sign*(r+.025),H*.53,z),(.078,.12+.008*L,.085),8,5),BONE,(.35,.8,.13))
+    elif kind=='flame':
+        for j in range(3 if L<3 else 4):
+            a=j*2*pi/(3 if L<3 else 4)+pi*.23
+            p.add(curve([(sin(a)*r*.91,.26,cos(a)*r*.91),(sin(a)*(r+.06),H*.66,cos(a)*(r+.06)),(sin(a)*(r+.12),H-.07,cos(a)*(r+.12))],[.039+.008*L,.032,.019],7),IRON,(.88,.75,.49))
+            if L>=3: box(p,(sin(a)*(r+.04),H*.55,cos(a)*(r+.04)),(.038,.16+.024*L,.033),BONE,(1,.32,.025),a)
+    elif kind=='ballista':
+        for x in [-1,1]:
+            for z in [-1,1]:
+                p.add(tube((x*r*.65,.22,z*r*.76),(x*(r+.09),H-.05,z*r*.89),.045,.047,6),WOOD,wood)
+                if L>=3:p.add(tube((x*r*.64,.22,z*r*.76),(x*(r+.09),H-.05,-z*r*.89),.025,.028,5),WOOD,wood)
+    # Distinct silhouettes: an overhanging timber gallery, plated bastion,
+    # crenellations, golden collars, crystalline ramparts.
+    roofTile=WOOD if kind in ('archer','ballista') else STONE
+    if kind=='ballista':
+        box(p,(0,H,0),((r+.11)*1.8,.15,(r+.12)*1.85),WOOD,wood)
+    else:cyl(p,(0,H,0),r+.13,r+.13,.14,roofTile,side,stone if roofTile==STONE else wood)
+    cyl(p,(0,H-.09,0),r+.04,r+.11,.065,GOLD if magical else IRON,side,bronze if magical else (.64,.65,.63))
+    if kind in ('archer','cannon','ballista'):
+        for j in range(4 if L<4 else 6):
+            a=(j+.5)*2*pi/(4 if L<4 else 6)
+            # Corners leave the muzzle and bow clear.
+            box(p,(sin(a)*(r+.07),H+.09,cos(a)*(r+.07)),(.13,.16 if L<4 else .23,.12),roofTile,stone if roofTile==STONE else wood,a)
+    else:
+        for j in range(3 if L<3 else 4):
+            a=j*2*pi/(3 if L<3 else 4)
+            if kind=='frosttower':
+                p.add(ico_rock((sin(a)*r,H-.05,cos(a)*r),(.085,.18+.035*L,.095),L*31+j,1),BONE,(.37,.78,1),flat=True)
+            else:
+                box(p,(sin(a)*(r+.02),H+.04,cos(a)*(r+.02)),(.12,.19,.17),GOLD,bronze,a)
+    if L>=2:
+        p.add(ribbon([(0,H-.04,r+.11,.09),(0,H-.21,r+.105,.086),(0,H-.29,r+.10,.035)],.1,depth=.009),CLOTH,TEAM,True)
+    y=H+.10;head=Part('head'+str(L),(0,y,0))
+    if kind in ('archer','ballista'):
+        # Archer: agile, compact bow mount. Ballista: heavy horizontal stock,
+        # large symmetric bow and paired rails at elite construction stages.
+        siege=kind=='ballista'; span=(.34 if siege else .24)+L*.036
+        z=.12 if siege else .07; bowY=y+(.20 if siege else .31)+L*.012
+        box(head,(0,y+.045,0),(.37 if siege else .27,.105,.36),WOOD,wood)
+        for s in [-1,1]:
+            head.add(tube((s*.13,y+.07,-.12),(0,bowY-.035,z),.039,.028,7),IRON)
+            if siege or L>=3:box(head,(s*.14,y+.14,-.07),(.09,.22,.28),WOOD,wood)
+        head.add(curve([(-span,bowY,z-.13),(-span*.65,bowY,z+.02),(0,bowY,z+.11),(span*.65,bowY,z+.02),(span,bowY,z-.13)],[.016,.046,.048,.046,.016],7),WOOD,wood)
+        head.add(tube((-span,bowY,z-.13),(span,bowY,z-.13),.006,.006,5),BONE)
+        rails=[0] if L<4 else [-.045,.045]
+        for x in rails:
+            head.add(tube((x,bowY,-.25),(x,bowY,.37+L*.024),.033,.033,7),WOOD,wood)
+            head.add(curve([(x,bowY+.036,-.23),(x,bowY+.036,.38+L*.024),(x,bowY+.036,.45+L*.024)],[.009,.013,.001],6),IRON)
+        if L>=3:
+            box(head,(0,bowY-.09,-.19),(.28,.11,.14),IRON)
+            for s in [-1,1]:head.add(tube((s*.16,bowY-.08,-.2),(s*.16,bowY-.08,-.08),.055,.055,10),GOLD,bronze)
+        if not siege and L>=2:
+            # Roofed rear lookout keeps the bow's forward arc unobstructed.
+            half=.22+.025*L; rear=-.31; front=-.08
+            eave=bowY+.12; ridge=eave+.19+.025*L
+            for x in [-half*.8,half*.8]:
+                for z in [rear,front]:
+                    head.add(tube((x,y+.07,z),(x,eave,z),.029,.026,6),WOOD,wood)
+            vertices=[(-half,eave,rear-.05),(0,ridge,rear-.05),(half,eave,rear-.05),(-half,eave,front+.05),(0,ridge,front+.05),(half,eave,front+.05)]
+            head.add(raw(vertices,[(0,1,3),(1,4,3),(1,2,4),(2,5,4),(0,3,2),(2,3,5),(0,2,1),(3,4,5)]),ROOF,TEAM,True)
+            head.add(tube((0,ridge,rear-.065),(0,ridge,front+.065),.025,.025,7),GOLD,bronze)
+            if L>=4:
+                for x in [-half,half]:head.add(tube((x,eave,rear-.06),(x,eave,front+.06),.022,.022,6),WOOD,wood)
+        if L==5:
+            head.add(curve([(-span*.87,bowY-.09,z-.15),(0,bowY-.09,z+.12),(span*.87,bowY-.09,z-.15)],[.014,.042,.014],6),GOLD,bronze)
+    elif kind=='cannon':
+        box(head,(0,y+.06,0),(.48,.12,.48),WOOD,wood)
+        barrels=[0] if L<=2 else [-.15,.15] if L<=4 else [-.21,0,.21]
+        rad=.108 if L<=2 else .081 if L<=4 else .072
+        for j,x in enumerate(barrels):
+            lift=.07 if L==5 and j==1 else 0
+            a=np.array([x,y+.22+lift,-.21]); b=np.array([x,y+.31+lift,.36+.025*L])
+            box(head,(x,y+.10+lift,-.015),(.13,.16+lift,.28),WOOD,wood)
+            head.add(tube(a,b,rad,rad*1.10,12),IRON,(.82,.83,.80))
+            d=norm(b-a)
+            for k in ([.14,.91] if L==1 else [.1,.45,.90]):
+                c=lerp(a,b,k);head.add(tube(c-d*.02,c+d*.02,rad*1.2,rad*1.2,10),GOLD,bronze)
+            head.add(tube(b-d*.008,b+d*.022,rad*.81,rad*.81,12),FUR,(.10,.10,.10))
+        if L>=2:
+            for s in [-1,1]:head.add(tube((s*.25,y+.16,-.02),(s*.29,y+.16,-.02),.085,.085,10),GOLD,bronze)
+    else:
+        cyl(head,(0,y+.03,0),.24+.022*L,.28+.023*L,.10,GOLD,10,bronze)
+        if kind=='frosttower':
+            head.add(ico_rock((0,y+.35+.035*L,0),(.12+.024*L,.24+.039*L,.13+.018*L),31+L,1),BONE,(.28,.73,1),flat=True)
+            for j in range(L+1):
+                a=j*2*pi/(L+1)
+                head.add(ico_rock((sin(a)*(.17+.023*L),y+.20+.018*L,cos(a)*(.17+.023*L)),(.075+.008*L,.13+.027*L,.082),91+L*9+j,1),BONE,(.47,.85,1),flat=True)
+        elif kind=='mage':
+            center=y+.34+.032*L
+            head.add(ico_rock((0,center,0),(.13+.017*L,.14+.017*L,.13+.017*L),75,2),BONE,(.65,.32,1))
+            for j in range(3 if L<3 else 4):
+                a=j*2*pi/(3 if L<3 else 4)
+                head.add(curve([(sin(a)*.12,y+.05,cos(a)*.12),(sin(a)*(.25+.015*L),center,cos(a)*(.25+.015*L)),(sin(a)*.14,center+.20,cos(a)*.14)],[.032,.028,.012],7),GOLD,bronze)
+            head.add(ring((0,center-.12,0),.26+.015*L,.019,14),GOLD,bronze)
+            if L>=3:head.add(ring((0,center+.10,0),.24+.016*L,.017,14),GOLD,bronze)
+            if L==5:head.add(ico_rock((0,center+.24,0),(.075,.11,.075),87,1),BONE,(.65,.32,1),flat=True)
         elif kind=='poison':
-            head.add(profile(0,0,[(y,.18,.18,0),(y+.10,.25,.25,0),(y+.22,.24,.24,0),(y+.30,.14,.14,0)],13),IRON)
-            head.add(ell((0,y+.29,0),(.19,.12,.19),13,8),BONE,(.23,.86,.10))
-            for s in [-1,1]:head.add(curve([(s*.19,y+.20,0),(s*.27,y+.28,.08),(s*.24,y+.39,.15)],[.025,.028,.017],8),GOLD)
+            cap=.18+.021*L
+            head.add(profile(0,0,[(y+.06,.18,.18,0),(y+.15,cap,cap,0),(y+.32,cap,cap,0),(y+.39,.14,.14,0)],12),IRON)
+            head.add(ell((0,y+.39,0),(cap*.80,.12,cap*.80),12,5),BONE,(.31,.86,.10))
+            for j in range(2 if L<3 else 4):
+                a=j*2*pi/(2 if L<3 else 4);x,z=sin(a),cos(a)
+                head.add(curve([(x*cap,y+.20,z*cap),(x*(cap+.09),y+.34,z*(cap+.09)),(x*(cap+.06),y+.51,z*(cap+.06))],[.036,.032,.024],7),GOLD,bronze)
+                if L>=3:head.add(ell((x*.28,y+.16,z*.28),(.078,.12+.013*L,.078),9,5),BONE,(.25,.72,.10))
+            if L==5:cyl(head,(0,y+.52,0),.085,.10,.18,GOLD,10,bronze)
         else:
-            crystal=kind=='frosttower'
-            head.add(ico_rock((0,y+.30,0),(.145,.26 if crystal else .18,.145),31,1 if crystal else 2),BONE,(.27,.73,1) if crystal else (.48,.28,1),flat=crystal)
-            for j in range(4):
-                a=j*pi/2
-                head.add(curve([(sin(a)*.14,y+.03,cos(a)*.14),(sin(a)*.29,y+.23,cos(a)*.29),(sin(a)*.18,y+.48,cos(a)*.18)],[.027,.023,.015],8),GOLD)
-            head.add(ring((0,y+.24,0),.26,.019,18),GOLD)
-    GLB('tower-'+kind).static([p,head],{'kind':kind,'baseHeight':H,'headPivot':list(head.pivot)})
+            for j in range(4 if L<3 else 6):
+                a=j*2*pi/(4 if L<3 else 6)
+                head.add(curve([(sin(a)*.14,y+.06,cos(a)*.14),(sin(a)*(.26+.012*L),y+.20,cos(a)*(.26+.012*L)),(sin(a)*.23,y+.31+.02*L,cos(a)*.23)],[.045,.035,.014],7),GOLD,bronze)
+            for j in range(3+L):
+                a=j*2.399
+                head.add(curve([(sin(a)*.14,y+.11,cos(a)*.14),(sin(a)*.08,y+.31+.021*L,cos(a)*.08),(sin(a+.8)*.055,y+.43+.047*L+.045*sin(j*3),cos(a+.8)*.055)],[.075,.058,.001],8),BONE,(1,.43+.025*(j%3),.035))
+    return p,head
+
+def tower(kind):
+    parts=[part for L in range(1,6) for part in tower_stage(kind,L)]
+    GLB('tower-'+kind).static(parts,{'kind':kind,'levels':5},stages=True)
 def castle():
     wall=Part('wall');p=Part('tower');roof=Part('roof');keep=Part('keep');kr=Part('keepRoof');st=Part('stump')
     # Long curtain walls, ashlar courses, arched wooden gates; roofs are
@@ -674,6 +791,9 @@ def vegetation():
 if __name__=='__main__':
     import sys
     bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+    if '--towers-only' in sys.argv:
+        for k in ['archer','cannon','frosttower','mage','poison','flame','ballista']:tower(k)
+        sys.exit(0)
     if '--vegetation-only' in sys.argv:
         vegetation();sys.exit(0)
     if '--architecture-only' not in sys.argv:

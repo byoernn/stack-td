@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.11.2 – 01.01.2027
+
+- 35 eigenständige Turm-Entwicklungsstufen mit wachsender Architektur, zusätzlichen Waffen und Kristallen, je zwei sichtbaren Meshes.
+- Distanzbasierte Schritt- und Radbewegungen, differenzierte Flügelschläge, Gewichtsverlagerungen und zeitparametrisierte Fall-/Angriffsanimationen. Kampfwerte, Balance und Karten unverändert.
+
 ## 1.11.1 – 01.01.2027
 
 - Plastische Eichen, Fichten und Schneefichten aus einem gemeinsamen GLB-Asset; ferne Bäume bleiben günstige Instanzen.

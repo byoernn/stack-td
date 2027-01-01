@@ -4,6 +4,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import * as T from './textures.js';
 import { artTexture } from './art.js';
 import { glbUnit, glbTower, glbCastle } from './diorama-glb.js';
+import { motionPhase, walkPose, flightPose, fallPose, ease, mix } from './motion.js';
 
 export const TEAM = { p: 0x6f9fd8, e: 0xd0473b };
 const V2 = THREE.Vector2;
@@ -849,41 +850,56 @@ function attachUnitUI(g,A,kind,pid,height){
   return g;
 }
 
-export function animateUnit(g, t, moving, slow) {
-  const A = g.userData.A, k = slow ? 0.55 : 1;
-  const ph = t * A.gait * k;
-  if (A.fly) {
-    A.body.position.y = 1.0 + Math.sin(t * 5) * 0.08;
-    const w = Math.sin(t * (A.kind === 'drake' ? 7 : 16) * k) * 0.8; if (A.wings[0]) { A.wings[0].rotation.z = w; A.wings[1].rotation.z = -w; }
+export function animateUnit(g, t, moving, slow, motion) {
+  const ud=g.userData,A=ud.A, time=motion?.time ?? t;
+  const offset=motion ? (motion.uid*2.399)% (Math.PI*2) : 0;
+  // In card portraits there is no simulation; use the original time basis.
+  const ph=motion ? motionPhase(motion.distance,ud.size||g.scale.x,A.kind,offset) : t*A.gait;
+  const active=ud.activity=motion && ud.activity!==undefined
+    ? mix(ud.activity,Number(moving),1-Math.exp(-motion.dt*10)) : Number(moving);
+  if(A.fly){
+    const p=flightPose(A.kind,time,offset);
+    A.body.position.y=p.y;A.body.rotation.set(p.pitch,0,p.roll);
+    A.wings.forEach((w,i)=>{w.rotation.z=(i?-1:1)*p.wing;});
     return;
   }
-  const s = moving ? Math.sin(ph) * A.swing : 0;
-  if (A.hover) { A.body.position.y = 0.12 + Math.sin(t * 3) * 0.05; if (A.arms[0]) { A.arms[0].rotation.x = -0.6 + s * 0.3; A.arms[1].rotation.x = -0.6 - s * 0.3; } return; }
-  if (A.legs[0]) { A.legs[0].rotation.x = s * 1.25; A.legs[1].rotation.x = -s * 1.25; }
-  if (A.arms[0]) { A.arms[0].rotation.x = -s * 0.9 - 0.15; A.arms[1].rotation.x = s * 0.9 - 0.55; }
-  // Schritt: Hüpfen, Wiegen und leichte Vorlage, schwere Figuren wiegen stärker
-  const heavy = A.kind === 'troll' || A.kind === 'golem' ? 1.8 : 1;
-  A.body.position.y = moving ? Math.abs(Math.cos(ph)) * 0.05 : 0;
-  A.body.rotation.set(moving ? 0.1 : 0, s * 0.12, s * 0.07 * heavy);
-  if (A.wheels) { for (const w of A.wheels) w.rotation.x = -ph; A.body.position.y = 0; A.body.rotation.set(0, 0, Math.sin(ph * 2) * 0.015); A.log.position.z = Math.max(0, Math.sin(ph * 0.4)) * 0.1; }
-  if (A.cape) A.cape.rotation.x = 0.25 + Math.sin(ph * 0.5) * 0.08;
+  if(A.hover){
+    A.body.position.y=.12+Math.sin(time*3+offset)*.05;
+    A.body.rotation.x=.06*active;A.body.rotation.z=.045*Math.sin(time*2+offset);
+    A.arms.forEach((arm,i)=>{arm.rotation.x=-.6+(i?-1:1)*Math.sin(time*3+offset)*.14;});
+    return;
+  }
+  if(A.wheels){
+    const angle=motion ? -motion.distance/(.159*Math.max(.5,ud.size||g.scale.x)) : -ph;
+    A.wheels.forEach(w=>{w.rotation.x=angle;});
+    A.body.position.y=.012*active*Math.abs(Math.sin(angle*2));
+    A.body.rotation.set(0,0,.018*active*Math.sin(angle*2));
+    A.log.position.z=.026*active*Math.sin(angle);
+    return;
+  }
+  const p=walkPose(A.kind,ph,time,active);
+  if(A.legs[0]){A.legs[0].rotation.x=p.left;A.legs[1].rotation.x=p.right;}
+  if(A.arms[0]){A.arms[0].rotation.x=p.armL;A.arms[1].rotation.x=p.armR;}
+  A.body.position.y=p.y;A.body.rotation.set(p.pitch,p.yaw,p.roll);
+  if(A.cape)A.cape.rotation.x=p.cape;
 }
 
-/** Letzte Bewegung einer Figur, k = 0…1: 'attack' holt aus und schlägt zu, 'fall' kippt um und versinkt. */
+/** Pure time-parametrized exit poses, independent of render frame rate. */
 export function finishUnit(g, k, mode) {
-  const A = g.userData.A;
-  g.userData.bar.visible = false;
-  if (mode === 'attack') {
-    const wind = Math.min(1, k / 0.35), hit = Math.max(0, Math.min(1, (k - 0.35) / 0.2));
-    if (A.arms[1]) { A.arms[1].rotation.x = -0.55 - wind * 2.1 + hit * 2.9; A.arms[0].rotation.x = -0.4; }
-    if (A.log) A.log.position.z = -0.18 * wind + 0.45 * hit;
-    A.body.rotation.x = -0.15 * wind + 0.5 * hit; A.body.position.z = 0.3 * hit;
-    if (A.fly) A.body.position.y = 1 + 0.25 * wind - 0.6 * hit;
-    if (k > 0.75) g.scale.setScalar(g.userData.size * (1 - (k - 0.75) * 4 * 0.98));
-  } else {
-    const f = Math.min(1, k * 2.2), e = f * f;
-    A.body.rotation.x = -e * 1.45; if (A.fly) { A.body.position.y = 1 - e * 0.95; A.body.rotation.z = e * 1.2; }
-    A.body.position.y -= Math.max(0, k - 0.55) * (A.fly ? 0.5 : 1);
+  const ud=g.userData,A=ud.A;
+  ud.bar.visible=false;
+  const from=ud.exitPose ||= {x:A.body.rotation.x,y:A.body.position.y,z:A.body.rotation.z,
+    forward:A.body.position.z,armL:A.arms[0]?.rotation.x,armR:A.arms[1]?.rotation.x,log:A.log?.position.z};
+  if(mode==='attack'){
+    const wind=ease(k/.35),hit=ease((k-.35)/.2);
+    if(A.arms[1]){A.arms[1].rotation.x=mix(from.armR,-2.65,wind)+hit*2.9;A.arms[0].rotation.x=mix(from.armL,-.4,wind);}
+    if(A.log)A.log.position.z=mix(from.log,-.18,wind)+.45*hit;
+    A.body.rotation.x=mix(from.x,-.15,wind)+.5*hit;
+    A.body.rotation.z=mix(from.z,0,wind);A.body.position.z=mix(from.forward,.3,hit);
+    if(A.fly)A.body.position.y=mix(from.y,1.25,wind)-.6*hit;
+    if(k>.75)g.scale.setScalar(ud.size*(1-ease((k-.75)/.25)*.98));
+  }else{
+    const p=fallPose(k,from,A.fly);A.body.rotation.x=p.x;A.body.position.y=p.y;A.body.rotation.z=p.z;
   }
 }
 
