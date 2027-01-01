@@ -102,7 +102,7 @@ export class Scene3D {
     this.scene.fog = new THREE.FogExp2(FOG, 0.03);
     const pm = new THREE.PMREMGenerator(r);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.42;
+    this.scene.environmentIntensity = 0.47;
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
     const wide = canvas.clientWidth > canvas.clientHeight * 1.15;
     this.camera.position.set(wide ? 15 : 0, wide ? 10.6 : 15, wide ? 6 : 14);
@@ -110,13 +110,13 @@ export class Scene3D {
     c.target.set(0, 0, 0.6); c.enablePan = false; c.enableDamping = true;
     c.minPolarAngle = 0.25; c.maxPolarAngle = 1.25; c.minDistance = 8; c.maxDistance = 42;
     // Warmes Sonnenlicht, kühles Fülllicht und Himmelsreflexe
-    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x655b47, 0.76); this.scene.add(this.hemi);
-    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 2.65);
-    sun.position.set(-8, 15, 10); sun.castShadow = true;
+    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x80776a, 0.93); this.scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 2.35);
+    sun.position.set(-5.5, 14, 10); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 });
     this.scene.add(sun);
-    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.49); moon.position.set(5, 13, 10); this.scene.add(moon);
+    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.80); moon.position.set(10, 9, 6); this.scene.add(moon);
     this.sky = skyDome(); this.scene.add(this.sky);
     this.board = new THREE.Group(); this.scene.add(this.board);
     this.dyn = new THREE.Group(); this.scene.add(this.dyn);
@@ -271,6 +271,11 @@ export class Scene3D {
     ['top', 'mid', 'hor'].forEach((k, i) => this.sky.userData.u[k].value.set(look.sky[i]));
     const biome=BIOMES[G.mapId]||BIOMES.kristall;
     this.sun.color.set(biome.light); this.hemi.color.set(biome.ambient);
+    // Retain distinct weather: warmer, softer fill in the forests, cooler
+    // and restrained in snow and volcanic ash. Same lights and shadow map.
+    this.sun.intensity=biome.snow?2.12:biome.lava?2.2:2.35;
+    this.hemi.intensity=biome.snow?.81:biome.lava?.76:.93;
+    this.key.intensity=biome.lava?.66:biome.snow?.74:.80;
     const terrainMap=this.landDetail.surface[biome.snow?'snow':biome.lava?'rock':G.mapId==='oedland'?'dirt':'turf'];
     this.groundMat.map=terrainMap;this.groundMat.bumpMap=terrainMap;this.groundMat.bumpScale=.018;
     this.groundMat.color.set(0xffffff).lerp(new THREE.Color(biome.earth),.32);

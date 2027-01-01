@@ -3,7 +3,10 @@
 22 binäre glTF-2.0-Dateien: zwölf Figuren, sieben Türme, eine modulare
 Burg, drei Gesteinsvarianten und ein Vegetations-GLB mit Eiche, Fichte und Schneefichte. Die Architektur und Figuren verwenden den mitgelieferten 1024²-Albedoatlas
 atlas.jpg (16 Materialfelder); die Vegetation den separaten 512²-Atlas
-vegetation.jpg (Rinde, Eiche, Fichte, Schneefichte).
+vegetation.jpg (Rinde, Eiche, Fichte, Schneefichte). Der 4×4-Atlas unterscheidet
+real verfugtes Mauerwerk (Feld 8), unverfugten Kalkstein auf Einzelquadern (Feld 9),
+Schieferziegel (Feld 11) und Holz (Feld 12). Im Burg-GLB folgen die UVs nun auch
+seitlich gedrehten Steinflächen; Foliage-UVs folgen den Kronen und Astfächern.
 Die GPU-Attribute für Normalen, UVs, Farben und Gelenke sind kompakt codiert.
 Figuren besitzen einen einzelnen skinned Mesh mit starr gewichteten Drehgelenken für
 Spielbewegungen; Türme haben getrennte drehbare Köpfe, Burgen getrennte Zinnen-/Dachteile,

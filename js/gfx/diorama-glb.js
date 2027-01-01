@@ -78,6 +78,15 @@ function atlasPromise(){
       // Emission is calculated from their existing vertex colour: no extra
       // material section, texture or draw call.
       material.onBeforeCompile=shader=>{
+        // The narrow exposed mortar core should match the cooler limestone
+        // of the geometric ashlar; tint its existing atlas sample, not the
+        // characters or team fabric. No second texture lookup.
+        shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+          #ifdef USE_MAP
+          vec2 diffuseTile = floor(vMapUv * 4.0);
+          float masonryCore = (1.0-step(0.5,abs(diffuseTile.x)))*(1.0-step(0.5,abs(diffuseTile.y-2.0)));
+          diffuseColor.rgb *= mix(vec3(1.0),vec3(0.62,0.68,0.73),masonryCore);
+          #endif`);
         // IRON (2), GOLD (13), and SCALE (6) are already separate
         // atlas tiles. Classify them without an extra texture or material.
         shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
@@ -88,6 +97,11 @@ function atlasPromise(){
           float scaleTile = (1.0-step(0.5,abs(tile.x-2.0)))*(1.0-step(0.5,abs(tile.y-1.0)));
           roughnessFactor = mix(roughnessFactor,0.44,metalTile);
           roughnessFactor = mix(roughnessFactor,0.67,scaleTile);
+          // Limestone stays matte; slate has a subtle directional sheen.
+          float limestone = (1.0-step(0.5,abs(tile.y-2.0)))*(1.0-step(1.5,tile.x));
+          float slate = (1.0-step(0.5,abs(tile.y-2.0)))*(1.0-step(0.5,abs(tile.x-3.0)));
+          roughnessFactor = mix(roughnessFactor,0.96,limestone);
+          roughnessFactor = mix(roughnessFactor,0.74,slate);
           #endif`);
         shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
           #ifdef USE_MAP
@@ -101,7 +115,7 @@ function atlasPromise(){
           totalEmissiveRadiance += jewelColor*jewel*0.68;
           #endif`);
       };
-      material.customProgramCacheKey=()=> 'diorama-atlas-2';
+      material.customProgramCacheKey=()=> 'diorama-atlas-3';
       material.userData.shared=true;resolve();};
     im.onerror=()=>{clearTimeout(timer);reject(Error('atlas unavailable'));};im.src=assetURL('atlas.jpg').href;
   });

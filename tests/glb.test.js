@@ -101,6 +101,31 @@ test('Drei plastische Baumtypen teilen sich einen Atlas und bleiben im Geometrie
   assert.equal(json.extras.style,'branch-sprays');
 });
 
+test('UV-Projektion über Kronen und Nadelästen bleibt auf oberen Flächen flächig',()=>{
+  const {json,b,base}=readModel('vegetation');
+  let tested=0,covered=0;
+  const offset=a=>base+json.bufferViews[json.accessors[a].bufferView].byteOffset+(json.accessors[a].byteOffset||0);
+  for(const mesh of json.meshes){
+    const p=mesh.primitives[0],pos=offset(p.attributes.POSITION),uv=offset(p.attributes.TEXCOORD_0),ind=offset(p.indices);
+    const point=i=>Array.from({length:3},(_,k)=>b.readFloatLE(pos+i*12+k*4));
+    const tex=i=>[b.readUInt16LE(uv+i*4)/65535,b.readUInt16LE(uv+i*4+2)/65535];
+    for(let i=0;i<json.accessors[p.indices].count;i+=3){
+      const ids=[0,1,2].map(k=>b.readUInt16LE(ind+(i+k)*2)),coords=ids.map(point),st=ids.map(tex);
+      const tile=([u,v])=>Math.floor(u*2)+2*Math.floor(v*2);
+      assert.ok(st.every(q=>tile(q)===tile(st[0])),'Kein Dreieck über Atlasgrenzen');
+      if(tile(st[0])===0)continue; // Stamm und Wurzel
+      const a=coords[1].map((v,k)=>v-coords[0][k]),d=coords[2].map((v,k)=>v-coords[0][k]);
+      const n=[a[1]*d[2]-a[2]*d[1],a[2]*d[0]-a[0]*d[2],a[0]*d[1]-a[1]*d[0]];
+      const area=Math.hypot(...n);
+      if(area<=1e-5||Math.abs(n[1])<=area*.65)continue;
+      tested++;
+      const uvArea=Math.abs((st[1][0]-st[0][0])*(st[2][1]-st[0][1])-(st[1][1]-st[0][1])*(st[2][0]-st[0][0]));
+      if(uvArea>1e-6)covered++;
+    }
+  }
+  assert.ok(tested>1000&&covered/tested>.95,'Kronentextur darf auf sichtbaren Oberseiten nicht zu Streifen kollabieren');
+});
+
 test('GLB-Skelette: Hierarchie, inverse Bindematrizen und normierte Vertex-Gewichte',()=>{
   for(const unit of units){
     const {json,b,base}=readModel(unit),skin=json.skins[0],joints=skin.joints;
