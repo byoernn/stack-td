@@ -237,7 +237,25 @@ export class Scene3D {
     // Eigene UV-Skalierung des Weltbodens, damit die Textur des Spielareals unverändert bleibt.
     this.landDetail.map.repeat.set(1,1); this.landDetail.bump.repeat.set(1,1);
     const uv=geo.attributes.uv; for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*38,uv.getY(i)*38); const t = new THREE.Mesh(geo, this.groundMat); t.receiveShadow = true;
-    this.scene.add(t);
+    this.worldGround=t;this.scene.add(t);
+  }
+
+  paintValley(biome,look) {
+    // Layered desaturation and exposed rock on slope/height, written once
+    // to the existing world mesh. Not a second terrain pass or texture.
+    const g=this.worldGround.geometry,p=g.attributes.position,n=g.attributes.normal,c=g.attributes.color;
+    const stone=new THREE.Color(biome.cliff),earth=new THREE.Color(biome.earth),fog=new THREE.Color(look.fog);
+    const white=new THREE.Color(0xffffff),q=new THREE.Color();
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),z=p.getZ(i),h=p.getY(i),dist=Math.hypot(x,z);
+      const v=T.fbm(((x/60)%1+1)%1,((z/60)%1+1)%1,5,4,3);
+      const rock=clamp01((1-n.getY(i))*2.2+Math.max(0,h-2.7)*.07+(v-.50)*.5);
+      q.copy(white).lerp(earth,.20).lerp(stone,.55*rock);
+      q.multiplyScalar(.81+.22*v);
+      q.lerp(fog,clamp01((dist-22)/42)*.24);
+      c.setXYZ(i,q.r,q.g,q.b);
+    }
+    c.needsUpdate=true;
   }
 
   embers() {
@@ -278,8 +296,9 @@ export class Scene3D {
     this.key.intensity=biome.lava?.66:biome.snow?.74:.80;
     const terrainMap=this.landDetail.surface[biome.snow?'snow':biome.lava?'rock':G.mapId==='oedland'?'dirt':'turf'];
     this.groundMat.map=terrainMap;this.groundMat.bumpMap=terrainMap;this.groundMat.bumpScale=.018;
-    this.groundMat.color.set(0xffffff).lerp(new THREE.Color(biome.earth),.32);
-    this.fogBase *= .86;
+    this.groundMat.color.set(0xffffff).lerp(new THREE.Color(biome.earth),.19);
+    this.paintValley(biome,look);
+    this.fogBase *= 1.02;
     this.emberPts.material.size *= .55;
     this.runeTex ||= T.runeRingTex();
     const edgeWidth=buildLandscape(this.board,G,map.rows,lanes(G.mapId),S,this.landDetail);
@@ -354,7 +373,11 @@ export class Scene3D {
     };
     const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: 0xffffff }), rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: look.ground });
     const nearCastle = (x, z) => Math.abs(x) < 3 && Math.abs(z) > 6 && Math.abs(z) < 11;
-    if (look.pines) scatter(plantGeometry(1.32,2.25,3), plantMaterial(biome.snow?'snow-spruce':'spruce'), look.pines, 11.5, 37, 1.25, 2.5, (x,z)=>nearCastle(x,z)||((biome.water||biome.lava)&&valleyHeight(x,z)<-1.65), true);
+    // Preserve gaps in the forest so the viewer can see the terrain
+    // ridges, ruins and water behind the play area. Grouping and planting
+    // height use a persistent seed; no new instances.
+    const grove=(x,z)=>T.fbm(((x/32)%1+1)%1,((z/32)%1+1)%1,153,4,4);
+    if (look.pines) scatter(plantGeometry(1.32,2.25,3), plantMaterial(biome.snow?'snow-spruce':'spruce'), look.pines, 12.2, 39, 1.15, 2.6, (x,z)=>nearCastle(x,z)||grove(x,z)<.40||((biome.water||biome.lava)&&valleyHeight(x,z)<-1.65), true);
     scatter(deadTreeGeometry(), vc, look.dead, 10, 22, 1, 1.8, nearCastle);
     scatter(rockGeo(7,3),new THREE.MeshStandardMaterial({vertexColors:true,map:this.landDetail.surface.rock,bumpMap:this.landDetail.surface.rock,bumpScale:.025,roughness:.9,color:0xdfdcd1}),40,10.6,29,.28,.8,nearCastle);
     scatter(graveGeometry(), rock, look.graves, 9.6, 14, 0.9, 1.3, (x, z) => z > -4 || nearCastle(x, z));

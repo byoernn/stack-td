@@ -20,3 +20,5 @@ Der spezialisierte Loader unterstützt bewusst nur die vom Skript erzeugte
 Teilmenge von glTF 2.0; bei fehlenden Assets greift das frühere Modell.
 Die Dateien lassen sich auch mit einem glTF-Importer samt nebenliegendem
 jeweiligem Atlas öffnen. Keine dynamischen Downloads fremder Quellen.
+
+Die drei Felsvarianten sind geschlossene, aus unregelmäßigen Schichten modellierte kantige Körper mit versetzten Nebenblöcken (396 Dreiecke zusammen). Neu erzeugen: `blender -b --python tools/build-diorama-glb.py -- --rocks-only`. Auf der Landschaft verwenden sie die abgestimmte lokale Felsentextur mit flächenweiser UV-Projektion.

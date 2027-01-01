@@ -226,21 +226,21 @@ export function glbCastle(pid){
 export function glbRockGeometry(seed){
   const part=models.get('rocks')?.parts.get('rock'+Math.abs(seed%3));if(!part)return null;
   const g=part.g;
-  // Cylindrical perimeter coordinates give the side faces equal texel
-  // density instead of stretching the front projection across the slopes.
-  // The left/right seam is split below, preserving original face normals.
+  // Every fractured facet is planar-projected at a consistent density.
+  // An angular/cylindrical pole used to stretch textures on sharp ledges.
   const expanded=g.toNonIndexed();
   const ep=expanded.attributes.position,en=expanded.attributes.normal;
   const mapped=new Float32Array(ep.count*2);
   for(let i=0;i<ep.count;i+=3){
-    // A horizontal projection prevents the angular pole on upward faces.
-    if(Math.abs(en.getY(i)+en.getY(i+1)+en.getY(i+2))/3>.67){
-      for(let k=0;k<3;k++){mapped[(i+k)*2]=ep.getX(i+k)*.82;mapped[(i+k)*2+1]=ep.getZ(i+k)*.82;}
-      continue;
+    const ny=(en.getY(i)+en.getY(i+1)+en.getY(i+2))/3;
+    const nx=en.getX(i)+en.getX(i+1)+en.getX(i+2),nz=en.getZ(i)+en.getZ(i+1)+en.getZ(i+2);
+    const len=Math.hypot(nx,nz)||1;
+    const ux=nz/len,uz=-nx/len;
+    for(let k=0;k<3;k++){
+      const j=i+k,x=ep.getX(j),y=ep.getY(j),z=ep.getZ(j);
+      mapped[2*j]=(Math.abs(ny)>.66?x:x*ux+z*uz)*.74;
+      mapped[2*j+1]=(Math.abs(ny)>.66?z:y)*.74;
     }
-    const a=Array.from({length:3},(_,k)=>Math.atan2(ep.getZ(i+k),ep.getX(i+k))/(Math.PI*2)+.5);
-    if(Math.max(...a)-Math.min(...a)>.5)for(let k=0;k<3;k++)if(a[k]<.5)a[k]+=1;
-    for(let k=0;k<3;k++){mapped[(i+k)*2]=a[k]*2;mapped[(i+k)*2+1]=ep.getY(i+k)*.82;}
   }
   expanded.setAttribute('uv',new THREE.BufferAttribute(mapped,2));expanded.userData={};return expanded;
 }

@@ -229,7 +229,7 @@ export function landscapeTex(seed=67) {
   });
   const map=tex(c),bump=tex(h,false);
   const surface=Object.fromEntries(['rock','turf','snow','dirt','cliff'].map(id=>[id,artTexture('surfaces/'+id+'.webp',map)]));
-  surface.cliff.wrapS=surface.cliff.wrapT=THREE.MirroredRepeatWrapping;
+  surface.cliff.wrapS=surface.cliff.wrapT=surface.rock.wrapS=surface.rock.wrapT=THREE.MirroredRepeatWrapping;
   return {map,bump,surface,water:tex(wave.c),waterBump:tex(wave.h,false),flow:tex(flow.c)};
 }
 

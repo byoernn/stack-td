@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 01.01.2027 · Status: zur Prüfung · Version 1.11.6 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 01.01.2027 · Status: zur Prüfung · Version 1.11.7 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -412,3 +412,5 @@ Die Landschaftsgeometrie verwendet eine zusammenhängende, neunlagige Felskante 
 Die Festungs-GLBs besitzen weiterhin sechs getrennte Bauteile (Mauer, Turmkörper, oberes Turmteil, Stumpf, Bergfried, Bergfrieddach). Zinnen, Tore, Wappen und pennantartige Fahnen teilen sich den Architektur-Atlas; die sichtbare unbeschädigte Burg verwendet höchstens 22.000 Dreiecke. Eiche, Fichte und Schneefichte besitzen organische Kronen bzw. radiale Astfächer und einen eigenen 2×2-Atlas. Kristallfacetten sind opak, mit blickwinkelabhängigem Materialglanz statt teurer Transparenz.
 
 Die Oberflächenüberarbeitung nutzt unverändert dieselben Atlasabmessungen und Modellteile. Kalkstein ohne gemalte Fugen auf geometrischen Einzelsteinen, richtungsabhängige UVs der Burgfassaden und der Astfächer sowie schwächere eingebrannte Oberflächenschatten vermeiden doppelte Fugen und Streifen. Stein-/Schieferrauheit wird aus den Atlasfeldern gewählt. Kontaktfarben von Vegetationswurzeln und Geröll sowie erdige Wegränder werden einmal beim Kartenaufbau in vorhandene Terrain-Vertexfarben geschrieben. Sonnen-, Füll- und Umgebungslicht sind je Biom abgestimmt; keine zusätzlichen Lichter, Texturabfragen oder Renderdurchgänge.
+
+Die Terrainprofile in `js/gfx/terrain-profile.js` berechnen zusammenhängende neunlagige Felsabsätze anhand des äußeren Normalenverlaufs und periodischer Kontrolle entlang der Kante. Randmulden bleiben unter der Spielebene; die geschützten Bau- und Wegflächen verwenden unverändert die feste Höhe. Drei geschichtete GLB-Felsvarianten werden in bisherigen Instanzbatches an den Felsfuß eingebettet. Wasserfälle werden am tatsächlichen Felsprofil entlanggeführt. Talhänge und weiter entfernte Gipfel teilen eine Höhenfunktion mit der Positionierung der Dekoration; der bestehende Terrainmesh erhält einmal je Karte biomeigene Tiefen-/Hangtönung.
