@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 01.01.2027 · Status: zur Prüfung · Version 1.11.5 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 01.01.2027 · Status: zur Prüfung · Version 1.11.6 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -410,3 +410,5 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 Die Landschaftsgeometrie verwendet eine zusammenhängende, neunlagige Felskante mit breiten Rissen und Moos-/Schneekappen. Der Wasser- bzw. Lavaverlauf wird auf einem einzelnen opaken, vertexfarbenen Gitter gezeichnet. Kristall und Zwilling erhalten je ein kleines Mesh für zwei Felssickerbäche mit weich getönten Plungebecken. Wasser und fallende Schaumfäden werden per Textur-Offset entlang der renderseitigen Zeit bewegt; Pause hält die Zeit an. Schneefluss bewegt sich ohne Sickerbäche, Lava bleibt statisch. GLB-Metall- und Schuppenrauheit werden aus der vorhandenen Atlas-Kachel berechnet (keine weiteren Materialsektionen oder Texturabfragen). Die Oberflächen bleiben an den Bauplätzen und Wegen unverändert.
 
 Die Festungs-GLBs besitzen weiterhin sechs getrennte Bauteile (Mauer, Turmkörper, oberes Turmteil, Stumpf, Bergfried, Bergfrieddach). Zinnen, Tore, Wappen und pennantartige Fahnen teilen sich den Architektur-Atlas; die sichtbare unbeschädigte Burg verwendet höchstens 22.000 Dreiecke. Eiche, Fichte und Schneefichte besitzen organische Kronen bzw. radiale Astfächer und einen eigenen 2×2-Atlas. Kristallfacetten sind opak, mit blickwinkelabhängigem Materialglanz statt teurer Transparenz.
+
+Die Oberflächenüberarbeitung nutzt unverändert dieselben Atlasabmessungen und Modellteile. Kalkstein ohne gemalte Fugen auf geometrischen Einzelsteinen, richtungsabhängige UVs der Burgfassaden und der Astfächer sowie schwächere eingebrannte Oberflächenschatten vermeiden doppelte Fugen und Streifen. Stein-/Schieferrauheit wird aus den Atlasfeldern gewählt. Kontaktfarben von Vegetationswurzeln und Geröll sowie erdige Wegränder werden einmal beim Kartenaufbau in vorhandene Terrain-Vertexfarben geschrieben. Sonnen-, Füll- und Umgebungslicht sind je Biom abgestimmt; keine zusätzlichen Lichter, Texturabfragen oder Renderdurchgänge.

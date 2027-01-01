@@ -130,7 +130,7 @@ def rnorm(v,f):
 # painted shading, highlights, and team mask. All pieces share ONE material.
 class Part:
     def __init__(self,name,pivot=(0,0,0),parent=None,grid=4):
-        self.name=name;self.pivot=pivot;self.parent=parent;self.pieces=[];self.flex=None;self.grid=grid
+        self.name=name;self.pivot=pivot;self.parent=parent;self.pieces=[];self.flex=None;self.grid=grid;self.surface_finish=False
     def add(self,m,tile,tint=WHITE,team=False,flat=False,blend=False):
         self.pieces.append((m,tile,tint,team,flat,blend));return self
     def bend(self,child,axis,width):
@@ -144,12 +144,52 @@ class Part:
             n=rnorm(v,f);mi=v.min(0);ma=v.max(0);extent=np.maximum(ma-mi,.001)
             # Project high-detail art over each material patch. Irradiance baked
             # conservatively from orientation and sculpt creases, no black AO.
+            # For static architecture, choose the true horizontal face axis
+            # (also for rotated ashlar blocks). Front-only X/Y projection
+            # squeezed the atlas down to streaks on the side walls.
             u=(v[:,0]-mi[0])/extent[0];w=(v[:,1]-mi[1])/extent[1]
             if extent[1]<extent[2]*.55:w=(v[:,2]-mi[2])/extent[2]
-            u=.035+.93*u;w=.035+.93*(1-w)
+            def unit(values):
+                return (values-values.min())/max(float(np.ptp(values)),.001)
+            if self.surface_finish and tile in (ROCK,STONE,WOOD,ROOF):
+                xz=v[:,[0,2]]
+                cov=(xz-xz.mean(0)).T@(xz-xz.mean(0))
+                eig,axes=np.linalg.eigh(cov)
+                if extent[1]<max(extent[0],extent[2])*.27 and eig[0]>eig[1]*.18:
+                    # Horizontal coping stones & platforms.
+                    u=unit(xz[:,0]);w=unit(xz[:,1])
+                elif eig[1]>max(eig[0]*1.55,1e-8):
+                    u=unit(xz@axes[:,1]);w=unit(v[:,1])
+                if tile==ROCK:
+                    # A unique subregion of one *unjointed* limestone tile;
+                    # seams and bevels come from the physical masonry.
+                    cx,cy,cz=v.mean(0)
+                    sz=.58+.15*(.5+.5*sin(cx*41+cz*13+cy*27))
+                    u=.035+(.93-sz)*(.5+.5*sin(cx*37+cy*53+cz*19))+u*sz
+                    w=.035+(.93-sz)*(.5+.5*cos(cx*17+cy*31+cz*43))+(1-w)*sz
+                else:
+                    u=.035+.93*u;w=.035+.93*(1-w)
+            elif self.grid==2 and tile in (1,2,3):
+                # For foliage, map the canopy/needle fan rather than its
+                # narrow Y extent, so the top-facing camera sees real leaves.
+                xz=v[:,[0,2]]
+                if tile in (2,3):
+                    cov=(xz-xz.mean(0)).T@(xz-xz.mean(0))
+                    _,axes=np.linalg.eigh(cov)
+                    u=unit(xz@axes[:,0]);w=unit(xz@axes[:,1])
+                else:
+                    u=unit(xz[:,0]);w=unit(xz[:,1])
+                u=.035+.93*u;w=.035+.93*(1-w)
+            else:
+                u=.035+.93*u;w=.035+.93*(1-w)
             uvv=np.column_stack(((tile%self.grid+u)/self.grid,(tile//self.grid+w)/self.grid))
             rand=.93+.07*np.sin(v[:,0]*29+v[:,1]*19+v[:,2]*31)
             shade=np.clip(.86+.14*n[:,1]+.06*n[:,2]+.07*np.sin(v[:,1]*13+v[:,0]*5),.67,1.)
+            # Stone geometry already has cavities, bevels and real shadows.
+            # Avoid multiplying these by a second, strongly dark baked shade.
+            if self.surface_finish and tile in (STONE,ROCK,ROOF):
+                shade=.91+.09*n[:,1]
+                rand=.94+.06*np.sin(v[:,0]*29+v[:,1]*19+v[:,2]*31)
             color=np.clip(np.array(tint)[None,:]*shade[:,None]*rand[:,None],0,1)
             pos.extend(v);nor.extend(n);uv.extend(uvv);col.extend(color);teams.extend([int(team)]*len(v));idx.extend((f+offset).flatten());offset+=len(v)
             if joint_index is not None:
@@ -921,6 +961,7 @@ def castle():
         m=profile(0,0,[(y,r+.018,r+.018,0),(y+.035,r,r,0),(y+.145,max(.024,r-.090),max(.024,r-.090),0)],4)
         kr.add(trans(m,rot=pi/4),ROOF,(.90,.92,.97),True)
     kr.add(tube((0,2.98,0),(0,3.15,0),.031,.006,8),GOLD,(1,.86,.54))
+    for part in (wall,p,roof,st,keep,kr):part.surface_finish=True
     GLB('castle').static([wall,p,roof,st,keep,kr],{'kind':'castle','style':'fortified-ward'})
 def rocks():
     pp=[]
@@ -976,23 +1017,23 @@ def vegetation():
                 for k in range(4):
                     an=a+k*2.399;off=.13+r.random()*.13;xx=x+sin(an)*off;zz=z+cos(an)*off;yy=y+.09+r.random()*.21
                     q=.18+r.random()*.10
-                    tint=(.77+r.random()*.23,.87+r.random()*.12,.64+r.random()*.25)
+                    tint=(.80+r.random()*.20,.87+r.random()*.12,.66+r.random()*.25)
                     p.add(leaf_lobe((xx,yy,zz),(q,.14+r.random()*.11,q*.89),j*27+k+4),LEAVES,tint)
             for x,y,z in [(0,1.67,.02),(.18,1.58,-.18),(-.17,1.57,.14)]:
                 p.add(leaf_lobe((x,y,z),(.23,.20,.25),101+int((x+1)*10)),LEAVES,(.93,1,.86))
         else:
             p.add(curve([(0,0,0),(.017,.59,.016),(-.014,1.36,0),(0,2.13,0)],[.073,.055,.027,.008],8,.045),BARK,(.82,.79,.73))
             for j in range(7):
-                y=.33+j*.254;rad=.58*(1-j*.135)
+                y=.33+j*.254;rad=.64*(1-j*.136)
                 n=6 if j<4 else 5
                 for k in range(n):
                     a=k*2*pi/n+j*.39+r.uniform(-.15,.15)
                     rr=rad*(.87+r.random()*.21)
                     t=.79+r.random()*.20
                     tile=SNOW_NEEDLES if name=='snowPine' and (j>2 or k%4!=0) else NEEDLES
-                    p.add(spruce_spray(y+r.uniform(-.037,.033),rr,a,rr*.36,j*19+k),tile,(t,min(1,t+.08),min(1,t+.05)) if tile==NEEDLES else (.94,.98,1))
+                    p.add(spruce_spray(y+r.uniform(-.037,.033),rr,a,rr*.47,j*19+k),tile,(t,min(1,t+.08),min(1,t+.05)) if tile==NEEDLES else (.94,.98,1))
                     if j<3 and k%3==0:
-                        p.add(spruce_spray(y+.105,rr*.63,a+.29,rr*.24,j*43+k),tile,(.82,.91,.86) if tile==NEEDLES else (.95,.99,1))
+                        p.add(spruce_spray(y+.105,rr*.63,a+.29,rr*.31,j*43+k),tile,(.82,.91,.86) if tile==NEEDLES else (.95,.99,1))
             p.add(leaf_lobe((0,2.04,0),(.105,.18,.105),77),SNOW_NEEDLES if name=='snowPine' else NEEDLES,(.95,1,.96))
         for j in range(4):
             a=j*pi/2+.24

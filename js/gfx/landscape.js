@@ -166,7 +166,7 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
   };
   const Z=8.45, NX=40,NZ=48, p=[],c=[],id=[],uv=[],edge=[];
   const white=color(0xffffff);
-  const earth=white.clone().lerp(color(b.earth),.28),turf=white.clone().lerp(color(b.turf),.11);
+  const earth=white.clone().lerp(color(b.earth),.30),turf=white.clone().lerp(color(b.turf),.22);
   const rock=white.clone().lerp(color(b.rock),.14),cliff=white.clone().lerp(color(b.cliff),.27);
   const topMap=detail.surface[b.snow?'snow':b.lava?'rock':G.mapId==='oedland'?'dirt':'turf'];
   for(let j=0;j<=NZ;j++){
@@ -220,10 +220,11 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
       line.push([xx,yy,zz]);
       vp.push(xx,yy,zz);vu.push(length/perimeter*uRepeats,yy*.37);
       const ledge=k===1||k===3||k===5||k===7;
-      const q=cliff.clone().lerp(rock,ledge?.44:.15).multiplyScalar((ledge?.80:.59)+cap*.16);
+      const q=cliff.clone().lerp(rock,ledge?.44:.15).multiplyScalar((ledge?.86:.58)+cap*.19);
       // A broken moss/snow cap extends onto the first rock shelves. The
       // lower cliff stays cool and stone-like, with darker recesses.
-      q.lerp(moss,k===0?.54:k===1&&cap>.36?.32:k===2&&cap>.66?.16:0);
+      q.lerp(moss,k===0?.63:k===1&&cap>.30?.43:k===2&&cap>.53?.23:k===3&&cap>.76?.10:0);
+      if(k>0)q.multiplyScalar(.86+.14*(.5+.5*fracture));
       if(k>5)q.multiplyScalar(.84+.12*cap);
       vc.push(q.r,q.g,q.b);
       if(j<edge.length&&k<layers-1){const a=j*layers+k,nn=(j+1)*layers+k;vi.push(a,a+1,nn,a+1,nn+1,nn);}
@@ -284,6 +285,29 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
     plants.push({x:x-x/rad*.13,y:y+.025,z:z-z/rad*.13,sx:sz,sy:sz*(b.snow?.33:.8),sz,r:r()*TAU,color:lowTint});
     if(lush&&r()<.45)bushes.push({x:x-x/rad*.25,y:y+.025,z:z-z/rad*.25,sx:sz*.72,sy:sz*.49,sz:sz*.72,r:r()*TAU,color:0xffffff});
   }
+  // Paint roots and the transition between the paths, turf and cliff
+  // into the existing terrain vertex colours. Once per map; no added
+  // texture fetches, transparent AO decals, meshes or render passes.
+  const tc=top.geometry.attributes.color,tp=top.geometry.attributes.position;
+  const edgeDust=color(b.snow?0xd4e1e8:b.lava?0x9a8175:0xb8a78a);
+  const contacts=[...stones.filter(o=>o.y>-.4),...cliffPines,...oakTrees];
+  for(let i=0;i<tp.count;i++){
+    const x=tp.getX(i),z=tp.getZ(i);
+    const v=new THREE.Color().fromBufferAttribute(tc,i);
+    let path=Infinity,contact=0;
+    for(const [a,d] of segments)path=Math.min(path,distanceSegment(x,z,a,d));
+    // Broad earthen shoulders visually connect the raised stone curbs
+    // to the soil without altering the playable lane.
+    v.lerp(edgeDust,.22*(1-clamp((path-.49)/.72,0,1)));
+    for(const o of contacts){
+      const rad=Math.max(.22,Math.max(o.sx,o.sz)*.72);
+      const d=Math.hypot(x-o.x,z-o.z)/rad;
+      if(d<1.6)contact=Math.max(contact,(1-clamp(d/1.6,0,1))**2);
+    }
+    v.multiplyScalar(1-.27*contact);
+    tc.setXYZ(i,v.r,v.g,v.b);
+  }
+  tc.needsUpdate=true;
   variedRocks(board,detail,stones);
   batch(board,plantGeometry(.46,.29,3),plantMaterial('grass'),plants,false);
   batch(board,plantGeometry(.78,.51,3),plantMaterial('bush'),bushes,false);

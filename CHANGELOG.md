@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.11.6 – 01.01.2027
+
+- Feinere Kalksteinoberflächen ohne falsche Fugen auf Einzelquadern, abgestufte Mauer-, Schiefer- und Holztexturen im unverändert 1024² großen Materialatlas. Richtungsabhängige UV-Projektion und weniger eingebrannte Abschattung an den Burgteilen.
+- Detailliertere Blatt-/Nadelflächen, vollere Fichtenzweige, weichere Lichtbalance je Biom und gemalte Kontaktfarben an Wurzeln, Steinen, Wegen und Klippen. Keine neuen Renderdurchgänge, Texturen oder Dreiecke; Spiellogik unverändert.
+
 ## 1.11.5 – 01.01.2027
 
 - Burgen mit geschlossenen Wehrmauern, offenen Zinnentürmen, Torbögen, Fallgittern, Wappen und Fackeln. Dieselben getrennten Schadensbauteile mit weniger Dreiecken pro Burg.
