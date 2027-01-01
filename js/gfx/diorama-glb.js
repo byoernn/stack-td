@@ -78,6 +78,21 @@ function atlasPromise(){
       // Emission is calculated from their existing vertex colour: no extra
       // material section, texture or draw call.
       material.onBeforeCompile=shader=>{
+        // IRON (2), GOLD (13), and SCALE (6) are already separate
+        // atlas tiles. Classify them without an extra texture or material.
+        shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+          #ifdef USE_MAP
+          vec2 tile = floor(vMapUv * 4.0);
+          float metalTile = max((1.0-step(0.5,abs(tile.x-2.0)))*(1.0-step(0.5,abs(tile.y))),
+                                (1.0-step(0.5,abs(tile.x-1.0)))*(1.0-step(0.5,abs(tile.y-3.0))));
+          float scaleTile = (1.0-step(0.5,abs(tile.x-2.0)))*(1.0-step(0.5,abs(tile.y-1.0)));
+          roughnessFactor = mix(roughnessFactor,0.44,metalTile);
+          roughnessFactor = mix(roughnessFactor,0.67,scaleTile);
+          #endif`);
+        shader.fragmentShader=shader.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+          #ifdef USE_MAP
+          metalnessFactor = mix(metalnessFactor,0.56,metalTile);
+          #endif`);
         shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
           #if defined(USE_MAP) && defined(USE_COLOR)
           vec3 jewelColor = vColor.rgb;
@@ -86,7 +101,7 @@ function atlasPromise(){
           totalEmissiveRadiance += jewelColor*jewel*0.68;
           #endif`);
       };
-      material.customProgramCacheKey=()=> 'diorama-atlas-1';
+      material.customProgramCacheKey=()=> 'diorama-atlas-2';
       material.userData.shared=true;resolve();};
     im.onerror=()=>{clearTimeout(timer);reject(Error('atlas unavailable'));};im.src=assetURL('atlas.jpg').href;
   });
@@ -180,11 +195,24 @@ export function glbCastle(pid){
 // atlas UVs into that texture and preserve authored geometry and normals.
 export function glbRockGeometry(seed){
   const part=models.get('rocks')?.parts.get('rock'+Math.abs(seed%3));if(!part)return null;
-  const g=part.g.clone(),uv=g.attributes.uv;
-  // Uint16 normalized accessor must be converted before modifying.
-  const data=new Float32Array(uv.count*2);
-  for(let i=0;i<uv.count;i++){data[i*2]=uv.getX(i)*4-1;data[i*2+1]=1-(uv.getY(i)*4-2);}
-  g.setAttribute('uv',new THREE.BufferAttribute(data,2));g.userData={};return g;
+  const g=part.g;
+  // Cylindrical perimeter coordinates give the side faces equal texel
+  // density instead of stretching the front projection across the slopes.
+  // The left/right seam is split below, preserving original face normals.
+  const expanded=g.toNonIndexed();
+  const ep=expanded.attributes.position,en=expanded.attributes.normal;
+  const mapped=new Float32Array(ep.count*2);
+  for(let i=0;i<ep.count;i+=3){
+    // A horizontal projection prevents the angular pole on upward faces.
+    if(Math.abs(en.getY(i)+en.getY(i+1)+en.getY(i+2))/3>.67){
+      for(let k=0;k<3;k++){mapped[(i+k)*2]=ep.getX(i+k)*.82;mapped[(i+k)*2+1]=ep.getZ(i+k)*.82;}
+      continue;
+    }
+    const a=Array.from({length:3},(_,k)=>Math.atan2(ep.getZ(i+k),ep.getX(i+k))/(Math.PI*2)+.5);
+    if(Math.max(...a)-Math.min(...a)>.5)for(let k=0;k<3;k++)if(a[k]<.5)a[k]+=1;
+    for(let k=0;k<3;k++){mapped[(i+k)*2]=a[k]*2;mapped[(i+k)*2+1]=ep.getY(i+k)*.82;}
+  }
+  expanded.setAttribute('uv',new THREE.BufferAttribute(mapped,2));expanded.userData={};return expanded;
 }
 
 // Static, textured foreground trees share their buffers and the model atlas.

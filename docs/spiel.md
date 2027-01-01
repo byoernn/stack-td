@@ -1,6 +1,6 @@
 # Stack & Siege – Spiel
 
-Stand: 01.01.2027 · Status: zur Prüfung · Version 1.11.3 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 01.01.2027 · Status: zur Prüfung · Version 1.11.4 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt Regeln, Modi, Bildschirme, Bedienung, KI und Inhalte. Die Technik beschreibt [architektur.md](architektur.md). Fachbegriffe stehen dort im Glossar (Kapitel 12). Alle Zahlenwerte stehen im Code in `js/data.js`.
 
