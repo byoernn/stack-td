@@ -2,7 +2,7 @@
 // Alle Dateien kommen zuerst aus dem Cache. Eine neue Version ersetzt den Cache als Ganzes.
 // Nach jeder Änderung an einer Datei aus FILES: node tools/sw-hashes.mjs. Bei jeder Version den Cache-Namen anheben.
 const PREFIX = 'stacksiege-';
-const CACHE = PREFIX + 'v1.11.2';
+const CACHE = PREFIX + 'v1.11.3';
 // './' steht für index.html
 const FILES = [
   "js/gfx/diorama-glb.js",
@@ -135,22 +135,22 @@ const FILES = [
 
 // Fingerabdrücke (SHA-256, gekürzt), erzeugt mit tools/sw-hashes.mjs
 const HASHES = {
-  "js/gfx/diorama-glb.js": 'cd783136368f6871',
-  "js/gfx/motion.js": '0378b8678ac330f3',
+  "js/gfx/diorama-glb.js": 'f1945ab4b7617b51',
+  "js/gfx/motion.js": 'f7ed83c28cff792e',
   "assets/models/atlas.jpg": 'c2f488f05a4ebcf6',
-  "assets/models/bat.glb": 'b2ba665c8d8a44a7',
+  "assets/models/bat.glb": '4f19f471757cf4bd',
   "assets/models/castle.glb": '5cc875c90d3c35d7',
-  "assets/models/drake.glb": '5b5773e9bf455ce7',
-  "assets/models/ghost.glb": '5208a6951e18da77',
-  "assets/models/goblin.glb": 'ef860d7ad698b177',
-  "assets/models/golem.glb": 'b1dc872cded2b2ac',
-  "assets/models/healer.glb": '31d7ef6a9a8669c9',
-  "assets/models/knight.glb": 'c2da3d2251096f02',
-  "assets/models/orc.glb": '8113cd4dc47b076b',
-  "assets/models/ram.glb": '179bf64a27283e45',
-  "assets/models/recruit.glb": '0edae7eada9b6bf4',
+  "assets/models/drake.glb": '15c62a36b71f8abc',
+  "assets/models/ghost.glb": 'f75a6ca261982978',
+  "assets/models/goblin.glb": '890f6a54d9a6c418',
+  "assets/models/golem.glb": '7a2770134135daab',
+  "assets/models/healer.glb": 'dd6628002a0d8a89',
+  "assets/models/knight.glb": '50142dcc20575c9b',
+  "assets/models/orc.glb": '3f0310ebb7b53476',
+  "assets/models/ram.glb": '0067dc37e7931ae4',
+  "assets/models/recruit.glb": '3f4fb17f268051cd',
   "assets/models/rocks.glb": 'cd66c5998afd3412',
-  "assets/models/skeleton.glb": '4e0395c95c7ed45c',
+  "assets/models/skeleton.glb": '63d1fa6f1a21cfb2',
   "assets/models/tower-archer.glb": 'ac4fa14169566abf',
   "assets/models/tower-ballista.glb": '8ea620adf13846ce',
   "assets/models/tower-cannon.glb": '4b91a590b0f55e1b',
@@ -158,7 +158,7 @@ const HASHES = {
   "assets/models/tower-frosttower.glb": 'd575b17b4cc55ba9',
   "assets/models/tower-mage.glb": '00319d64cc62f5fe',
   "assets/models/tower-poison.glb": '84c70560a96bae39',
-  "assets/models/troll.glb": 'a1c4dedabd024209',
+  "assets/models/troll.glb": '7aec94ba41b1abb5',
   "assets/models/vegetation.glb": '59e071227c627c72',
   "./": 'addeb433280226f3',
   "style.css": '67932c4a885b4d62',
@@ -187,7 +187,7 @@ const HASHES = {
   "js/autoquality.js": '2c37ab10b8ba7143',
   "js/data.js": 'c55e357302448056',
   "js/game.js": '5baab853be45813b',
-  "js/gfx/models.js": '1f38834dee540d4b',
+  "js/gfx/models.js": 'c808cc474cd60190',
   "js/gfx/art.js": 'e63e1f4023289c75',
   "assets/art/cards/archer.webp": '7e486f304f9f17cc',
   "assets/art/cards/ballista.webp": 'a89e79bbccd1a93b',
@@ -233,7 +233,7 @@ const HASHES = {
   "js/gfx/textures.js": '1e5335032cf125ed',
   "js/haptics.js": '11398e1f05e7fe21',
   "js/i18n.js": '83240bbff443ff6e',
-  "js/diag.js": 'a9e7161fdb63047a',
+  "js/diag.js": 'e6b6e61627e7a5a0',
   "vendor/truegames-core/client/diag.js": 'b7713e39cac0d0ad',
   "vendor/truegames-core/client/files.js": 'c314a6e13eabc805',
   "vendor/truegames-core/client/navigation.js": '305a28d5b728c529',

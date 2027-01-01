@@ -1,6 +1,7 @@
 // Loader for the deliberately small, documented glTF 2.0 subset emitted by
 // tools/build-diorama-glb.py. All files are local, versioned and offline.
 import * as THREE from 'three';
+import { legRig } from './motion.js';
 export const UNIT_ASSETS=['goblin','orc','troll','knight','recruit','healer','skeleton','bat','drake','golem','ghost','ram'];
 export const TOWER_ASSETS=['archer','cannon','frosttower','mage','poison','flame','ballista'];
 export const MODEL_ASSETS=[...UNIT_ASSETS,...TOWER_ASSETS.map(k=>'tower-'+k),'castle','rocks','vegetation'];
@@ -58,7 +59,15 @@ function parseGLB(buffer) {
   }
   json.nodes.forEach(node=>{if(node.mesh!==undefined)parts.set(node.name,{...byMesh[node.mesh],pivot:node.extras?.pivot||[0,0,0]});});
   const skin=json.skins?.[0], joints=skin?.joints.map(i=>json.nodes[i]), inverse=skin?access(skin.inverseBindMatrices).arr:null;
-  return {parts,meta:json.extras,joints,inverse};
+  // glTF node indices are not necessarily bone-array offsets. Resolve the
+  // explicit parent hierarchy once while loading the shared asset.
+  let parents=null;
+  if(skin){
+    const map=new Map(skin.joints.map((node,i)=>[node,i]));
+    parents=Array(joints.length).fill(-1);
+    joints.forEach((node,i)=>{for(const child of node.children||[]){const c=map.get(child);if(c!==undefined)parents[c]=i;}});
+  }
+  return {parts,meta:json.extras,joints,inverse,parents};
 }
 function atlasPromise(){
   return new Promise((resolve,reject)=>{
@@ -113,9 +122,8 @@ export function glbUnit(kind,pid){
   const g=new THREE.Group(), body=new THREE.Group();g.add(body);
   const a=asset.meta, A={body,kind,legs:[],arms:[],wings:[],cape:null,fly:!!a.fly,hover:!!a.hover,gait:a.gait,swing:a.swing};
   const bones=asset.joints.map(n=>{const b=new THREE.Bone();b.name=n.name;b.position.fromArray(n.translation||[0,0,0]);return b;});
-  // Our exporter emits a root and its direct children, with rest-pose
-  // inverse bind matrices. Every instance owns only its small bone array.
-  bones.slice(1).forEach(b=>bones[0].add(b));
+  // Each instance shares the geometry but owns its articulated hierarchy.
+  for(let i=1;i<bones.length;i++)bones[asset.parents[i] < 0 ? 0 : asset.parents[i]].add(bones[i]);
   const inv=bones.map((_,i)=>new THREE.Matrix4().fromArray(asset.inverse,i*16));
   if(kind==='ghost'&&!spectral){spectral=material.clone();Object.assign(spectral,{transparent:true,opacity:.76,depthWrite:false,forceSinglePass:true,emissive:new THREE.Color(0x2a4666),emissiveIntensity:.32});spectral.userData.shared=true;}
   const skin=new THREE.SkinnedMesh(geometry(asset.parts.get('model'),pid),kind==='ghost'?spectral:material);skin.add(bones[0]);skin.bind(new THREE.Skeleton(bones,inv),new THREE.Matrix4());
@@ -126,6 +134,9 @@ export function glbUnit(kind,pid){
   body.add(skin);
   const find=name=>bones.find(b=>b.name===name);
   for(const [keys,arr] of [[['legL','legR'],A.legs],[['armL','armR'],A.arms],[['wingL','wingR'],A.wings]])for(const key of keys){const b=find(key);if(b)arr.push(b);}
+  A.knees=['kneeL','kneeR'].map(find);A.elbows=['elbowL','elbowR'].map(find);A.wingTips=['wingtipL','wingtipR'].map(find);
+  A.head=find('head');A.tail=find('tail');A.tailTip=find('tailtip');A.wisp=find('wisp');
+  if(a.feet&&A.knees.every(Boolean))A.legRigs=A.legs.map((leg,i)=>legRig(leg.position.toArray(),A.knees[i].position.toArray(),a.feet[i]));
   A.cape=find('cape');if(find('log')){A.log=find('log');A.wheels=bones.filter(b=>b.name.startsWith('wheel'));}
   if(A.fly)body.position.y=1;
   g.scale.setScalar(a.scale??1);g.userData.glb=true;g.userData.glbMesh=skin;

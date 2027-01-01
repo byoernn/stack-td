@@ -48,12 +48,12 @@ test('Ein Draw-Call pro Körper; Spielbewegungen und Burgschaden haben ihre Gele
   for(const unit of units){
     const {json}=readModel(unit);
     assert.equal(json.meshes.length,1);assert.ok(json.extras.triangles<=6000,unit);
-    assert.ok(json.skins[0].joints.length<=9);
+    assert.ok(json.skins[0].joints.length<=12);
     const names=json.skins[0].joints.map(i=>json.nodes[i].name),at=json.meshes[0].primitives[0].attributes;
     assert.ok(names.includes('body'));assert.ok(at.JOINTS_0!==undefined);assert.ok(at.WEIGHTS_0!==undefined);
     if(json.extras.fly)assert.ok(names.includes('wingL')&&names.includes('wingR'));
     else if(unit==='ram')assert.ok(names.includes('log')&&names.includes('wheel0')&&names.includes('wheel3'));
-    else if(unit!=='ghost')assert.ok(names.includes('armL')&&names.includes('legR'));
+    else if(unit!=='ghost')assert.ok(names.includes('armL')&&names.includes('legR')&&names.includes('kneeL')&&names.includes('kneeR')&&names.includes('elbowL')&&names.includes('elbowR'));
   }
   for(const kind of towers){
     const {json}=readModel('tower-'+kind);
@@ -87,4 +87,48 @@ test('Drei plastische Baumtypen teilen sich einen Atlas und bleiben im Geometrie
     assert.ok(json.accessors[prim.indices].count/3<2200);
   }
   assert.ok(json.extras.triangles<5000);
+});
+
+test('GLB-Skelette: Hierarchie, inverse Bindematrizen und normierte Vertex-Gewichte',()=>{
+  for(const unit of units){
+    const {json,b,base}=readModel(unit),skin=json.skins[0],joints=skin.joints;
+    const parents=new Map(),world=new Map();
+    for(const node of joints)for(const child of json.nodes[node].children||[]){
+      assert.ok(joints.includes(child)&&!parents.has(child));parents.set(child,node);
+    }
+    const root=skin.skeleton;assert.ok(!parents.has(root));
+    const visit=(id,parent=[0,0,0])=>{
+      assert.ok(!world.has(id));const t=json.nodes[id].translation;
+      const pos=t.map((x,i)=>x+parent[i]);world.set(id,pos);
+      for(const child of json.nodes[id].children||[])visit(child,pos);
+    };
+    visit(root);assert.equal(world.size,joints.length,unit);
+    function off(a){return base+(json.bufferViews[json.accessors[a].bufferView].byteOffset||0)+(json.accessors[a].byteOffset||0);}
+    const inv=off(skin.inverseBindMatrices),pr=json.meshes[0].primitives[0],a=pr.attributes,
+      j=off(a.JOINTS_0),w=off(a.WEIGHTS_0),n=json.accessors[a.POSITION].count;
+    joints.forEach((id,i)=>{
+      const p=world.get(id);
+      for(let k=0;k<3;k++)assert.ok(Math.abs(b.readFloatLE(inv+64*i+48+k*4)+p[k])<1e-6,unit);
+      for(const k of [0,5,10,15])assert.equal(b.readFloatLE(inv+64*i+4*k),1);
+    });
+    let blended=0;const used=new Set();
+    for(let i=0;i<n;i++){
+      let total=0,influences=0;
+      for(let k=0;k<4;k++){
+        const weight=b[w+i*4+k],index=b[j+i*4+k];total+=weight;
+        assert.ok(index<joints.length);if(weight){influences++;used.add(index);}
+      }
+      assert.equal(total,255,unit);assert.ok(influences<=2,unit);if(influences>1)blended++;
+    }
+    for(const [i,id] of joints.entries())if(id!==root)assert.ok(used.has(i),unit+' unused joint '+json.nodes[id].name);
+    if(['goblin','orc','troll','knight','recruit','healer','bat','drake'].includes(unit))assert.ok(blended>=8,unit+' needs blended vertices');
+    if(json.extras.feet){
+      assert.equal(json.extras.feet.length,2);
+      for(const label of ['L','R']){
+        const find=name=>joints.find(i=>json.nodes[i].name===name);
+        assert.equal(parents.get(find('knee'+label)),find('leg'+label));
+        assert.equal(parents.get(find('elbow'+label)),find('arm'+label));
+      }
+    }
+  }
 });
