@@ -6,7 +6,7 @@ const at = name => new URL('../'+name, import.meta.url);
 const dir='assets/models/';
 const units=['goblin','orc','troll','knight','recruit','healer','skeleton','bat','drake','golem','ghost','ram'];
 const towers=['archer','cannon','frosttower','mage','poison','flame','ballista'];
-const names=[...units,...towers.map(x=>'tower-'+x),'castle','rocks'];
+const names=[...units,...towers.map(x=>'tower-'+x),'castle','rocks','vegetation'];
 function readModel(name){
   const b=readFileSync(at(dir+name+'.glb'));
   assert.equal(b.readUInt32LE(0),0x46546c67,name);assert.equal(b.readUInt32LE(4),2);
@@ -16,7 +16,7 @@ function readModel(name){
   assert.equal(b.readUInt32LE(end),b.length-end-8);
   return {json,b,base:end+8};
 }
-test('21 lokale GLB-Modelle mit gültigen Zugriffen, Atlas und Offline-Cache',()=>{
+test('22 lokale GLB-Modelle mit gültigen Zugriffen, Atlas und Offline-Cache',()=>{
   const precache=files(readFileSync(at('sw.js'),'utf8'));
   assert.ok(precache.includes('js/gfx/diorama-glb.js'));
   assert.deepEqual(readdirSync(at(dir)).filter(x=>x.endsWith('.glb')).sort(),names.map(x=>x+'.glb').sort());
@@ -61,4 +61,14 @@ test('Ein Draw-Call pro Körper; Spielbewegungen und Burgschaden haben ihre Gele
   }
   const {json}=readModel('castle');assert.deepEqual(json.nodes.map(n=>n.name),['wall','tower','roof','stump','keep','keepRoof']);
   assert.ok(json.extras.triangles<16000);
+});
+
+test('Drei plastische Baumtypen teilen sich einen Atlas und bleiben im Geometriebudget',()=>{
+  const {json}=readModel('vegetation');
+  assert.deepEqual(json.nodes.map(n=>n.name),['oak','pine','snowPine']);
+  for(const mesh of json.meshes){
+    const prim=mesh.primitives[0];
+    assert.ok(json.accessors[prim.indices].count/3<2200);
+  }
+  assert.ok(json.extras.triangles<5000);
 });

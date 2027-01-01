@@ -96,13 +96,13 @@ export class Scene3D {
     this.canvas = canvas;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
         r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.99;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.94;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(FOG);
     this.scene.fog = new THREE.FogExp2(FOG, 0.03);
     const pm = new THREE.PMREMGenerator(r);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.34;
+    this.scene.environmentIntensity = 0.25;
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
     const wide = canvas.clientWidth > canvas.clientHeight * 1.15;
     this.camera.position.set(wide ? 15 : 0, wide ? 10.6 : 15, wide ? 6 : 14);
@@ -110,13 +110,13 @@ export class Scene3D {
     c.target.set(0, 0, 0.6); c.enablePan = false; c.enableDamping = true;
     c.minPolarAngle = 0.25; c.maxPolarAngle = 1.25; c.minDistance = 8; c.maxDistance = 42;
     // Warmes Sonnenlicht, kühles Fülllicht und Himmelsreflexe
-    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x75674e, 0.75); this.scene.add(this.hemi);
-    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 3.20);
-    sun.position.set(-10, 15, 5); sun.castShadow = true;
+    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x514b39, 0.57); this.scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 2.85);
+    sun.position.set(-11, 12, 6); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 });
     this.scene.add(sun);
-    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.39); moon.position.set(5, 13, 10); this.scene.add(moon);
+    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.27); moon.position.set(5, 13, 10); this.scene.add(moon);
     this.sky = skyDome(); this.scene.add(this.sky);
     this.board = new THREE.Group(); this.scene.add(this.board);
     this.dyn = new THREE.Group(); this.scene.add(this.dyn);
@@ -274,7 +274,7 @@ export class Scene3D {
     const terrainMap=this.landDetail.surface[biome.snow?'snow':biome.lava?'rock':G.mapId==='oedland'?'dirt':'turf'];
     this.groundMat.map=terrainMap;this.groundMat.bumpMap=terrainMap;this.groundMat.bumpScale=.035;
     this.groundMat.color.set(0xffffff).lerp(new THREE.Color(biome.earth),.32);
-    this.fogBase *= .86;
+    this.fogBase *= .68;
     this.emberPts.material.size *= .55;
     this.runeTex ||= T.runeRingTex();
     const edgeWidth=buildLandscape(this.board,G,map.rows,lanes(G.mapId),S,this.landDetail);
@@ -284,7 +284,7 @@ export class Scene3D {
       o.rotation.y=Math.PI/4; this.board.add(o);
     }
     // Pflasterwege mit Randsteinen
-    const curbs = [], roadMat = M.cobble.clone(); roadMat.userData = {}; roadMat.map=this.landDetail.surface.dirt;roadMat.bumpMap=this.landDetail.surface.dirt;roadMat.color.set(G.mapId==='flanke'?0xb19a86:0xf4eee2);roadMat.bumpScale=.05;
+    const curbs = [], roadMat = M.cobble.clone(); roadMat.userData = {}; roadMat.map=this.landDetail.surface.dirt;roadMat.bumpMap=this.landDetail.surface.dirt;roadMat.color.set(G.mapId==='flanke'?0xb19a86:biome.snow?0xe0e7e9:0xe9d8bd);roadMat.bumpScale=.08;
     for (const L of lanes(G.mapId)) {
       const pts = [];
       for (let i = 1; i < L.pts.length; i++) {
