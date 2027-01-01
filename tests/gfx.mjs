@@ -58,7 +58,7 @@ try {
     if (!old) { assert.ok(mem.at(-1).geometries <= mem[1].geometries + 5 && mem.at(-1).textures <= mem[1].textures + 2, 'Speicher bleibt gleich'); console.log('ok Speicher bleibt bei 31 Aufbauten gleich'); }
   }
   if (want.includes('welle')) {
-    for (const [map, q] of old ? [['kristall', null], ['zwilling', null]] : [['kristall', null], ['zwilling', null], ['oedland', 'high'], ['flanke', 'low']]) {
+    for (const [map, q] of old ? [['kristall', null], ['zwilling', null]] : [['kristall', null], ['zwilling', null], ['oedland', 'high'], ['flanke', 'low'], ['dreizack', 'mid']]) {
       await prepare(map, q); await load();
       await page.locator('#resumeBtn').tap();
       await page.waitForTimeout(1800);
@@ -67,9 +67,9 @@ try {
         await page.locator('#moreBtn').tap(); await page.locator('#qualBtn').waitFor({ state: 'visible' }); await shot('menue');
         await page.locator('#moreBtn').tap(); await page.locator('#qualBtn').waitFor({ state: 'hidden' }); console.log('ok Menü auf und zu');
       }
-      const r = await page.evaluate(() => { const s = window.__stackSiege.scene, c = s.canvas; s.composer.render(); const d = document.createElement('canvas'); d.width = d.height = 40; const x = d.getContext('2d'); x.drawImage(c, 0, 0, 40, 40); const p = x.getImageData(0, 0, 40, 40).data; let sum = 0; for (let i = 0; i < p.length; i += 4) sum += (p[i] + p[i + 1] + p[i + 2]) / 3; return { stufe: s.quality, pixel: c.width / c.clientWidth, samples: s.composer.renderTarget1.samples, hell: Math.round(sum / 1600) }; });
+      const r = await page.evaluate(async () => { const s = window.__stackSiege.scene, c = s.canvas; s.composer.render(); const d = document.createElement('canvas'); d.width = d.height = 40; const x = d.getContext('2d'); x.drawImage(c, 0, 0, 40, 40); const p = x.getImageData(0, 0, 40, 40).data; let sum = 0; for (let i = 0; i < p.length; i += 4) sum += (p[i] + p[i + 1] + p[i + 2]) / 3; return { stufe: s.quality, pixel: c.width / c.clientWidth, samples: s.composer.renderTarget1.samples, hell: Math.round(sum / 1600), glb: await import('/js/gfx/diorama-glb.js').then(m=>m.loadedDioramaCount(),()=>0), towers: [...s.towers.values()].every(o=>o.g.userData.glb), castles: Object.values(s.castles).every(o=>o.userData.glb), units: [...s.units.values()].every(o=>o.userData.glb) }; });
       console.log(map, JSON.stringify(r)); await shot('welle-' + map);
-      if (!old) { assert.ok(r.hell > 20, 'Bild ist nicht schwarz'); assert.ok(r.stufe === 'low' || r.samples > 0, 'Kantenglättung an'); console.log('ok Bild auf Stufe', r.stufe); }
+      if (!old) { assert.ok(r.hell > 20, 'Bild ist nicht schwarz'); assert.equal(r.glb,21,'Alle GLBs geladen'); assert.ok(r.towers&&r.castles&&r.units,'GLBs statt Ersatzmodelle'); assert.ok(r.stufe === 'low' || r.samples > 0, 'Kantenglättung an'); console.log('ok Bild auf Stufe', r.stufe); }
     }
   }
   if (want.includes('automatik') && !old) {

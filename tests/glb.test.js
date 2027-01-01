@@ -1,0 +1,64 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { files } from '../tools/sw-hashes.mjs';
+const at = name => new URL('../'+name, import.meta.url);
+const dir='assets/models/';
+const units=['goblin','orc','troll','knight','recruit','healer','skeleton','bat','drake','golem','ghost','ram'];
+const towers=['archer','cannon','frosttower','mage','poison','flame','ballista'];
+const names=[...units,...towers.map(x=>'tower-'+x),'castle','rocks'];
+function readModel(name){
+  const b=readFileSync(at(dir+name+'.glb'));
+  assert.equal(b.readUInt32LE(0),0x46546c67,name);assert.equal(b.readUInt32LE(4),2);
+  assert.equal(b.readUInt32LE(8),b.length);
+  const end=20+b.readUInt32LE(12);assert.equal(b.readUInt32LE(16),0x4e4f534a);
+  const json=JSON.parse(b.toString('utf8',20,end));assert.equal(b.readUInt32LE(end+4),0x004e4942);
+  assert.equal(b.readUInt32LE(end),b.length-end-8);
+  return {json,b,base:end+8};
+}
+test('21 lokale GLB-Modelle mit gültigen Zugriffen, Atlas und Offline-Cache',()=>{
+  const precache=files(readFileSync(at('sw.js'),'utf8'));
+  assert.ok(precache.includes('js/gfx/diorama-glb.js'));
+  assert.deepEqual(readdirSync(at(dir)).filter(x=>x.endsWith('.glb')).sort(),names.map(x=>x+'.glb').sort());
+  let bytes=readFileSync(at(dir+'atlas.jpg')).length;
+  assert.ok(precache.includes(dir+'atlas.jpg'));
+  for(const name of names){
+    const {json,b,base}=readModel(name);bytes+=b.length;
+    assert.ok(precache.includes(dir+name+'.glb'));assert.equal(json.images[0].uri,'atlas.jpg');
+    assert.equal(json.asset.version,'2.0');assert.equal(json.buffers.length,1);
+    const dimensions={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16},types={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4};
+    for(const a of json.accessors){
+      const v=json.bufferViews[a.bufferView],n=dimensions[a.type]*types[a.componentType];
+      assert.ok(v.byteOffset+v.byteLength<=b.length-base,name);
+      assert.ok((a.byteOffset||0)+(a.count-1)*(v.byteStride||n)+n<=v.byteLength,name);
+      if(v.target===34962)assert.equal((v.byteStride||n)%4,0,name);
+    }
+    for(const mesh of json.meshes){
+      assert.equal(mesh.primitives.length,1);
+      const p=mesh.primitives[0],pos=json.accessors[p.attributes.POSITION],ind=json.accessors[p.indices];
+      assert.equal(ind.count%3,0);assert.ok(pos.count<65536);
+      const v=json.bufferViews[ind.bufferView];
+      for(let i=0;i<ind.count;i++)assert.ok(b.readUInt16LE(base+v.byteOffset+i*2)<pos.count,name);
+      for(const x of ['NORMAL','COLOR_0','TEXCOORD_0','_TEAM'])assert.equal(json.accessors[p.attributes[x]].count,pos.count,name);
+    }
+  }
+  assert.ok(bytes<3*1024*1024,'Alle 3D-Modelle und Atlas kleiner als 3 MiB');
+});
+test('Ein Draw-Call pro Körper; Spielbewegungen und Burgschaden haben ihre Gelenke/Teile',()=>{
+  for(const unit of units){
+    const {json}=readModel(unit);
+    assert.equal(json.meshes.length,1);assert.ok(json.extras.triangles<=6000,unit);
+    assert.ok(json.skins[0].joints.length<=9);
+    const names=json.skins[0].joints.map(i=>json.nodes[i].name),at=json.meshes[0].primitives[0].attributes;
+    assert.ok(names.includes('body'));assert.ok(at.JOINTS_0!==undefined);assert.ok(at.WEIGHTS_0!==undefined);
+    if(json.extras.fly)assert.ok(names.includes('wingL')&&names.includes('wingR'));
+    else if(unit==='ram')assert.ok(names.includes('log')&&names.includes('wheel0')&&names.includes('wheel3'));
+    else if(unit!=='ghost')assert.ok(names.includes('armL')&&names.includes('legR'));
+  }
+  for(const kind of towers){
+    const {json}=readModel('tower-'+kind);
+    assert.deepEqual(json.nodes.map(n=>n.name),['base','head']);assert.ok(json.extras.triangles<4200);
+  }
+  const {json}=readModel('castle');assert.deepEqual(json.nodes.map(n=>n.name),['wall','tower','roof','stump','keep','keepRoof']);
+  assert.ok(json.extras.triangles<16000);
+});

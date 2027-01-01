@@ -1,0 +1,641 @@
+"""Original Stack & Siege diorama meshes. Run with Blender 4.x:
+   blender -b --python tools/build-diorama-glb.py
+   Output: standard glTF 2.0 binary, one skinned mesh per creature,
+   one mesh per animated architectural part. Shared atlas.jpg (external URI).
+   Coordinates: Three.js/glTF, Y up, +Z forward. No runtime Blender dependency.
+"""
+import bpy, math, random, struct, json, os
+import numpy as np
+from mathutils import Vector
+from math import sin,cos,pi,sqrt
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'assets/models'; OUT.mkdir(exist_ok=True,parents=True)
+R=random.Random(9203)
+# tile IDs of the shared diffuse material atlas
+SKIN,TROLL,IRON,BONE,LEATHER,CLOTH,SCALE,WING,STONE,ROCK,MOSS,ROOF,WOOD,GOLD,HUMAN,FUR=range(16)
+WHITE=(1,1,1); DARK=(.19,.18,.16); TEAM=(.91,.91,.94); OCHRE=(1,.76,.35)
+def norm(a): return a/max(float(np.linalg.norm(a)),1e-8)
+def lerp(a,b,t): return np.array(a)*(1-t)+np.array(b)*t
+def translate(p,c): return np.asarray(p)+np.asarray(c)
+def raw(v,f): return (np.asarray(v,dtype=np.float32),np.asarray(f,dtype=np.int32))
+def trans(m,c=(0,0,0),scale=(1,1,1),rot=0):
+    v,f=m; v=v*np.array(scale); x,z=v[:,0].copy(),v[:,2].copy()
+    v[:,0]=x*cos(rot)+z*sin(rot);v[:,2]=-x*sin(rot)+z*cos(rot)
+    return raw(v+np.array(c),f)
+# Smooth profiles; rings are perpendicular to the local path.
+def sweep(rings,n=12,ruff=0,seed=1):
+    rr=random.Random(seed); V=[];F=[]
+    for i,(p,rx,rz) in enumerate(rings):
+        p=np.array(p,dtype=float); a=np.array(rings[max(0,i-1)][0]);b=np.array(rings[min(len(rings)-1,i+1)][0])
+        t=norm(b-a); ref=np.array([1.,0,0]) if abs(t[0])<.9 else np.array([0.,0,1.]); u=norm(ref-t*np.dot(ref,t)); v=np.cross(u,t)
+        for j in range(n):
+            angle=2*pi*j/n; wob=1+ruff*(sin(angle*3+i*1.14)+.4*sin(angle*5+i*2.7+seed))
+            V.append(p+wob*(u*cos(angle)*rx+v*sin(angle)*rz))
+    for i in range(len(rings)-1):
+        for j in range(n):
+            a=i*n+j;b=i*n+(j+1)%n;c=a+n;d=b+n
+            F.extend([(a,c,b),(b,c,d)])
+    V.extend([rings[0][0],rings[-1][0]])
+    for j in range(n):
+        F.extend([(len(V)-2,j,(j+1)%n),(len(V)-1,(len(rings)-1)*n+(j+1)%n,(len(rings)-1)*n+j)])
+    return raw(V,F)
+def profile(x,z,rows,n=12,ruff=0,seed=1):return sweep([((x,y,z+dz),rx,rz) for y,rx,rz,dz in rows],n,ruff,seed)
+def ell(c,s,n=12,m=8,ruff=0,seed=1):
+    rows=[]
+    for k in range(m+1):
+        a=-pi/2+pi*k/m;rows.append((c[1]+s[1]*sin(a),max(.0002,s[0]*cos(a)),max(.0002,s[2]*cos(a)),0))
+    return profile(c[0],c[2],rows,n,ruff,seed)
+def tube(a,b,r1,r2=None,n=9,ruff=0):
+    if r2 is None:r2=r1
+    d=np.array(b)-np.array(a)
+    return sweep([(a,r1*.75,r1*.75),(np.array(a)+d*.08,r1,r1),(np.array(a)+d*.92,r2,r2),(b,r2*.75,r2*.75)],n,ruff)
+def curve(points,radii,n=8,ruff=0):
+    return sweep([(p,r,r*.87) for p,r in zip(points,radii)],n,ruff)
+# irregular bevel bricks and armour plates; straight spans, chamfered corners.
+def block(c,s,bevel=.13,rot=0,jitter=0,seed=1):
+    r=random.Random(seed); w,h,d=np.array(s)*.5; k=min(w,d,h)*bevel
+    corners=[(-w+k,-d),(w-k,-d),(w,-d+k),(w,d-k),(w-k,d),(-w+k,d),(-w,d-k),(-w,-d+k)]
+    V=[];F=[]
+    rings=[(-h,1),(h,1)] if jitter else [(-h,.86),(-h+k,1),(h-k,1),(h,.86)]
+    for y,fac in rings:
+        for x,z in corners:V.append((x*fac+r.uniform(-jitter,jitter),y+r.uniform(-jitter,jitter),z*fac+r.uniform(-jitter,jitter)))
+    for i in range(len(rings)-1):
+        for j in range(8):
+            a=i*8+j;b=i*8+(j+1)%8;F.extend([(a,a+8,b),(b,a+8,b+8)])
+    top=(len(rings)-1)*8
+    for j in range(1,7):F.extend([(0,j,j+1),(top,top+j+1,top+j)])
+    return trans(raw(V,F),c,rot=rot)
+def ico_rock(c,s,seed,sub=2):
+    # Sculpted angular rock: asymmetric broken strata in an irregular hull.
+    r=random.Random(seed)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=sub,radius=1)
+    o=bpy.context.object; v=[]
+    for vv in o.data.vertices:
+        x,y,z=vv.co; q=1+.12*sin(x*9+y*7+seed)+.09*sin(z*11-y*13)+r.uniform(-.05,.05)
+        # cleaves and multiple compressed layers; asymmetry is intentional
+        y=y*.92+.09*sin(x*4.8+z*2.3+seed)
+        x=x*q+.14*y+.06*sin(y*13+z*6);z=z*q+.1*sin(y*10+x*5)
+        v.append((x*s[0]+c[0],y*s[1]+c[1],z*s[2]+c[2]))
+    f=[tuple(p.vertices) for p in o.data.polygons];bpy.data.objects.remove(o,do_unlink=True)
+    return raw(v,f)
+def fused(parts,voxel=.014,target=700):
+    """Sculpt union, smooth and simplify via native Blender voxel remesh."""
+    vs=[];fs=[]
+    for v,f in parts:fs.extend((f+len(vs)).tolist());vs.extend(v.tolist())
+    m=bpy.data.meshes.new('sculpt');m.from_pydata(vs,[],fs);m.update()
+    o=bpy.data.objects.new('sculpt',m);bpy.context.collection.objects.link(o);bpy.context.view_layer.objects.active=o;o.select_set(True)
+    try:
+        # consistent outward normals before remesh
+        bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.mesh.normals_make_consistent(inside=False);bpy.ops.object.mode_set(mode='OBJECT')
+        o.data.remesh_voxel_size=voxel;bpy.ops.object.voxel_remesh()
+        if len(o.data.polygons):
+            sm=o.modifiers.new('Sculpt smoothing','SMOOTH');sm.factor=.65;sm.iterations=3;bpy.ops.object.modifier_apply(modifier=sm.name)
+            de=o.modifiers.new('Game topology','DECIMATE');de.ratio=min(1.,target/max(1,len(o.data.polygons)*2));bpy.ops.object.modifier_apply(modifier=de.name)
+            o.data.calc_loop_triangles();V=[tuple(v.co) for v in o.data.vertices];F=[tuple(t.vertices) for t in o.data.loop_triangles]
+            if F:return raw(V,F)
+    except Exception as e: print('sculpt fallback',str(e),flush=True)
+    finally:
+        if bpy.context.object and bpy.context.object.mode!='OBJECT':bpy.ops.object.mode_set(mode='OBJECT')
+        bpy.data.objects.remove(o,do_unlink=True)
+    return raw(vs,fs)
+def ribbon(points,w,depth=.015):
+    # cloth panel with irregular folds; columns are interpolated per row.
+    V=[];F=[];n=7
+    for i,(x,y,z,half) in enumerate(points):
+        for j in range(n):
+            t=j/(n-1)*2-1;V.append((x+t*half,y,z+depth*sin(t*pi*3+i*.65)*(1-abs(t)*.18)))
+    for i in range(len(points)-1):
+        for j in range(n-1):
+            a=i*n+j;b=a+1;c=a+n;d=c+1;F.extend([(a,b,c),(b,d,c)])
+    return raw(V,F)
+def polyplate(points,depth=.025):
+    # front silhouette, bevel by inner/outer ring. Points ordered around polygon.
+    p=np.asarray(points);ctr=np.mean(p,axis=0);v=np.vstack([p,lerp(p,ctr,.08)+[0,0,depth],p-[0,0,depth*.7]])
+    n=len(p);f=[]
+    for i in range(n):
+        j=(i+1)%n;f.extend([(i,j,j+n),(i,j+n,i+n),(i,i+2*n,j+2*n),(i,j+2*n,j)])
+    for i in range(1,n-1):f.extend([(n,n+i,n+i+1),(2*n,2*n+i+1,2*n+i)])
+    return raw(v,f)
+def ring(c,r,th,n=16,plane='xz'):
+    ps=[]
+    for i in range(n+1):
+        a=i*2*pi/n;ps.append((c[0]+r*cos(a),c[1]+(r*sin(a) if plane=='xy' else 0),c[2]+(r*sin(a) if plane=='xz' else 0)))
+    return curve(ps,[th]*(n+1),6)
+def rnorm(v,f): 
+    n=np.zeros_like(v,dtype=float); a,b,c=v[f[:,0]],v[f[:,1]],v[f[:,2]];d=np.cross(b-a,c-a)
+    for i in range(3):np.add.at(n,f[:,i],d)
+    lens=np.linalg.norm(n,axis=1);n/=np.maximum(lens[:,None],1e-8);return n
+# Model pieces: UVs confined to one atlas tile; vertex colour contains hand
+# painted shading, highlights, and team mask. All pieces share ONE material.
+class Part:
+    def __init__(self,name,pivot=(0,0,0)):self.name=name;self.pivot=pivot;self.pieces=[]
+    def add(self,m,tile,tint=WHITE,team=False,flat=False):
+        self.pieces.append((m,tile,tint,team,flat));return self
+    def geom(self,joint=0):
+        pos=[];nor=[];uv=[];col=[];teams=[];idx=[];offset=0
+        for (v,f),tile,tint,team,flat in self.pieces:
+            if flat:
+                v=v[f.flatten()];f=np.arange(len(v)).reshape(-1,3)
+            n=rnorm(v,f);mi=v.min(0);ma=v.max(0);extent=np.maximum(ma-mi,.001)
+            # Project high-detail art over each material patch. Irradiance baked
+            # conservatively from orientation and sculpt creases, no black AO.
+            u=(v[:,0]-mi[0])/extent[0];w=(v[:,1]-mi[1])/extent[1]
+            if extent[1]<extent[2]*.55:w=(v[:,2]-mi[2])/extent[2]
+            u=.035+.93*u;w=.035+.93*(1-w)
+            uvv=np.column_stack(((tile%4+u)/4,(tile//4+w)/4))
+            rand=.93+.07*np.sin(v[:,0]*29+v[:,1]*19+v[:,2]*31)
+            shade=np.clip(.86+.14*n[:,1]+.06*n[:,2]+.07*np.sin(v[:,1]*13+v[:,0]*5),.67,1.)
+            color=np.clip(np.array(tint)[None,:]*shade[:,None]*rand[:,None],0,1)
+            pos.extend(v);nor.extend(n);uv.extend(uvv);col.extend(color);teams.extend([int(team)]*len(v));idx.extend((f+offset).flatten());offset+=len(v)
+        arr=np.array(pos,dtype=np.float32)
+        return (arr,np.array(nor),np.array(uv),np.array(col),np.array(teams),np.array(idx),np.full(len(arr),joint,dtype=np.uint8))
+
+class GLB:
+    def __init__(self,name):
+        self.data=bytearray();self.g={'asset':{'version':'2.0','generator':'Stack & Siege original sculpt atelier / Blender 4.x'},'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],'buffers':[{}],'bufferViews':[],'accessors':[],'images':[{'uri':'atlas.jpg'}],'textures':[{'source':0,'sampler':0}],'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}],'materials':[{'name':'Diorama shared diffuse','pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0,'roughnessFactor':.86},'doubleSided':True}]}
+        self.name=name
+    def acc(self,arr,dtype,comp,typ,normalized=False,bounds=False,target=None,stride=None):
+        a=np.asarray(arr,dtype=dtype);off=len(self.data);self.data.extend(a.tobytes());self.data.extend(b'\x00'*(-len(self.data)%4));view={'buffer':0,'byteOffset':off,'byteLength':a.nbytes}
+        if target:view['target']=target
+        if stride:view['byteStride']=stride
+        vi=len(self.g['bufferViews']);self.g['bufferViews'].append(view)
+        d={'bufferView':vi,'componentType':comp,'count':int(len(a)),'type':typ}
+        if normalized:d['normalized']=True
+        if bounds:d['min']=a.min(0).tolist();d['max']=a.max(0).tolist()
+        i=len(self.g['accessors']);self.g['accessors'].append(d);return i
+    def primitive(self,parts,rig=False):
+        p=[];n=[];u=[];c=[];m=[];i=[];j=[];off=0
+        for bi,part in enumerate(parts):
+            P,N,U,C,M,I,J=part.geom(bi)
+            p.extend(P);n.extend(N);u.extend(U);c.extend(C);m.extend(M);i.extend(I+off);j.extend(J);off+=len(P)
+        assert off<65536,(self.name,off)
+        # Normals and UVs compactly quantized per KHR_mesh_quantization.
+        self.g['extensionsUsed']=['KHR_mesh_quantization'];self.g['extensionsRequired']=['KHR_mesh_quantization']
+        ats={'POSITION':self.acc(p,'<f4',5126,'VEC3',bounds=True,target=34962),'NORMAL':self.acc(np.column_stack((np.round(np.array(n)*127),np.zeros(len(n)))),'i1',5120,'VEC3',normalized=True,target=34962,stride=4),'TEXCOORD_0':self.acc(np.round(np.array(u)*65535),'<u2',5123,'VEC2',normalized=True,target=34962),'COLOR_0':self.acc(np.column_stack((np.round(np.array(c)*255),np.full(len(c),255))),'u1',5121,'VEC4',normalized=True,target=34962),'_TEAM':self.acc(np.column_stack((m,np.zeros((len(m),3)))),'u1',5121,'SCALAR',target=34962,stride=4)}
+        if rig:
+            J=np.zeros((len(p),4),dtype=np.uint8);J[:,0]=j
+            W=np.zeros_like(J);W[:,0]=255
+            ats['JOINTS_0']=self.acc(J,'u1',5121,'VEC4',target=34962)
+            ats['WEIGHTS_0']=self.acc(W,'u1',5121,'VEC4',normalized=True,target=34962)
+        pr={'attributes':ats,'indices':self.acc(i,'<u2',5123,'SCALAR',target=34963),'material':0,'mode':4}
+        mi=len(self.g['meshes']);self.g['meshes'].append({'primitives':[pr]});return mi,len(i)//3,off
+    def finish(self,extras):
+        self.g['extras']=extras;self.g['buffers'][0]['byteLength']=len(self.data)
+        b=json.dumps(self.g,separators=(',',':'),ensure_ascii=True).encode();b+=b' '*(-len(b)%4);d=self.data
+        dst=OUT/(self.name+'.glb')
+        dst.write_bytes(struct.pack('<III',0x46546C67,2,12+8+len(b)+8+len(d))+struct.pack('<II',len(b),0x4E4F534A)+b+struct.pack('<II',len(d),0x004E4942)+d)
+        print(self.name,extras.get('triangles'),dst.stat().st_size,flush=True)
+    def rig(self,parts,meta):
+        mesh,tri,vert=self.primitive(parts,True)
+        nodes=self.g['nodes']; nodes.append({'name':'model','mesh':mesh,'skin':0})
+        inv=[]
+        for i,p in enumerate(parts):
+            d={'name':p.name,'translation':list(p.pivot)}
+            if i==0:d['children']=list(range(2,len(parts)+1))
+            nodes.append(d);mat=np.identity(4,dtype=np.float32);mat[:3,3]=-np.array(p.pivot);inv.append(mat.T.flatten())
+        self.g['skins']=[{'joints':list(range(1,len(nodes))),'skeleton':1,'inverseBindMatrices':self.acc(inv,'<f4',5126,'MAT4')}]
+        self.g['scenes'][0]['nodes']=[0,1];self.finish({'type':'unit','triangles':tri,'vertices':vert,**meta})
+    def static(self,parts,meta={}):
+        tris=verts=0
+        for p in parts:
+            m,t,v=self.primitive([p]);tris+=t;verts+=v;idx=len(self.g['nodes'])
+            self.g['nodes'].append({'name':p.name,'mesh':m,'extras':{'pivot':list(p.pivot)}});self.g['scenes'][0]['nodes'].append(idx)
+        self.finish({'type':'static','triangles':tris,'vertices':verts,**meta})
+
+# ------------- sculpted characters -------------
+def eye(p,x,y,z,size,glow=(1,.74,.15)):
+    p.add(ell((x,y,z-.004),(size*1.65,size*.85,size*.65),8,5),FUR,DARK)
+    p.add(ell((x,y,z+size*.23),(size*.82,size*.58,size*.52),8,5),BONE,glow)
+def humanoid(kind):
+    data={
+      'goblin':(.78,.18,.20,SKIN,13,.61,1.04),
+      'orc':(.98,.245,.25,SKIN,9,.62,1.13),
+      'troll':(1.16,.33,.31,TROLL,6.6,.47,1.15),
+      'knight':(.99,.23,.265,IRON,8,.50,1.14),
+      'recruit':(.89,.18,.23,HUMAN,10,.63,1.02),
+      'healer':(.93,.18,.24,SKIN,8,.40,1.08),
+      'skeleton':(.84,.15,.25,BONE,12,.64,.97)
+    }
+    H,W,hip,skin,gait,swing,scale=data[kind];f=H/.98
+    armoured=kind in ('orc','knight','recruit'); is_skel=kind=='skeleton'; hood=kind in ('goblin','healer')
+    body=Part('body');parts=[body]
+    shoulder=H*.65;neck=H*.78;heady=H*.87;headr=H*(.15 if kind=='goblin' else .115 if kind=='knight' else .13)
+    # anatomical torso with integrated pectoral/shoulder form, narrower hips and hunched back
+    torso=profile(0,0,[(hip-.035,W*.49,W*.37,-.012),(hip,W*.61,W*.48,-.012),(H*.41,W*.65,W*.55,0),(H*.53,W*.82,W*.67,.016),(shoulder,W*.93,W*.57,.010),(H*.73,W*.61,W*.43,-.015),(neck,W*.24,W*.27,.019)],16,.035,3)
+    if is_skel:
+        body.add(curve([(0,hip,0),(0,H*.48,-.02),(0,shoulder,-.012),(0,neck,0)],[.035,.035,.038,.031]),BONE)
+        body.add(ell((0,hip+.015,.005),(W*.6,.066,.074),12,7),BONE,(.94,.92,.79))
+        for k in range(5):
+            y=H*(.43+.047*k);rad=W*(.8+sin(k*.6)*.18)
+            for s in [-1,1]:
+                body.add(curve([(0,y,-.033),(s*rad*.75,y+.015,-.022),(s*rad,y,.048),(s*rad*.55,y-.021,.096),(s*.028,y-.025,.099)],[.018,.018,.015,.013,.008],7),BONE)
+        body.add(tube((0,H*.43,.093),(0,H*.64,.09),.021,.024),BONE)
+    else:
+        torsoTile=skin if kind=='troll' else LEATHER if kind=='orc' else IRON if kind=='knight' else CLOTH
+        if kind in ('troll','orc'):
+            pecs=[ell((s*W*.39,H*.57,W*.36),(W*.54,H*.11,W*.34),12,8,.04,4+s) for s in [-1,1]]
+            if kind=='troll':torso=fused([torso,*pecs],.014,780)
+        body.add(torso,torsoTile,(.88,.94,.87) if kind=='troll' else WHITE,team=kind=='recruit')
+        # joint above the vest
+        if not hood and not kind=='knight':body.add(tube((0,H*.68,0),(0,H*.83,.05),headr*.66,headr*.75,12),skin)
+        if kind in ('orc','knight','recruit'):
+            # chamfered sculpted cuirass; overlapping plates, rivets, waist harness
+            c=H*.55;front=W*.53
+            pts=[(-W*.74,c+H*.095,front),(0,c+H*.13,front+.04),(W*.74,c+H*.095,front),(W*.54,c-H*.11,front+.009),(0,c-H*.14,front+.035),(-W*.54,c-H*.11,front+.009)]
+            body.add(polyplate(pts,.035),IRON,(.82,.91,.98))
+            for s in [-1,1]:
+                body.add(curve([(s*W*.66,c+H*.09,front+.02),(s*W*.36,c+.012,front+.072),(0,c-H*.08,front+.08)],[.015,.014,.013]),GOLD)
+                body.add(ell((s*W*.47,c+.047,front+.053),(.018,.021,.014),7,5),GOLD)
+            for k in range(3):
+                y=hip+.045+k*.046;body.add(polyplate([(-W*.53,y+.022,front-.02),(W*.53,y+.022,front-.02),(W*.44,y-.023,front+.015),(-W*.44,y-.023,front+.015)],.014),IRON,(.83,.88,.94))
+            # cloth coat-tail and tabard material: team colour is not on skin.
+            body.add(ribbon([(0,hip+.09,front+.044,W*.23),(0,hip-.035,front+.04,W*.20),(.01,hip-.12,front+.015,W*.18)],W*.46),CLOTH,TEAM,True)
+        elif hood:
+            # layered late medieval textile, cowl and waistcoat
+            body.add(ribbon([(0,shoulder+.035,W*.38,W*.6),(0,H*.49,W*.61,W*.49),(0,hip,W*.50,W*.6),(0,hip-.05,W*.40,W*.64)],W),CLOTH,TEAM,True)
+            body.add(curve([(-W*.53,shoulder,.05),(0,H*.53,W*.65),(W*.62,hip+.03,.07)],[.023,.022,.021]),LEATHER,(.87,.72,.48))
+        elif kind=='troll':
+            body.add(ribbon([(0,hip+.043,W*.44,W*.65),(0,hip-.02,W*.52,W*.51),(.015,hip-.11,W*.38,W*.39)],W),LEATHER)
+        # Belt
+        body.add(profile(0,0,[(hip+.016,W*.66,W*.50,0),(hip+.062,W*.68,W*.51,0)],14),LEATHER)
+        body.add(block((0,hip+.04,W*.53),(.09,.057,.032),.2),GOLD)
+    # Sculpted face; not a ball. Nose, brow, cheekbones and jaw fused.
+    h=heady; r=headr; z=.045 if kind in ('goblin','orc') else .09 if kind=='troll' else .01
+    if kind=='knight':
+        head=profile(0,z,[(h-r*.90,r*.63,r*.66,0),(h-r*.48,r*.94,r*.81,.012),(h+r*.1,r*.97,r*.98,0),(h+r*.66,r*.77,r*.77,-.018),(h+r*.98,r*.30,r*.40,-.022),(h+r*1.06,.002,.002,-.018)],14)
+        body.add(head,IRON,(.85,.89,.96))
+        # shaped visor with black aperture, golden ridge, angular cheek plates
+        body.add(polyplate([(-r*.89,h+r*.23,z+r*.66),(0,h+r*.40,z+r*.98),(r*.89,h+r*.23,z+r*.66),(r*.65,h-r*.60,z+r*.78),(0,h-r*.86,z+r*.96),(-r*.65,h-r*.60,z+r*.78)],.022),IRON)
+        body.add(polyplate([(-r*.80,h+r*.18,z+r*.92),(r*.80,h+r*.18,z+r*.92),(r*.64,h-.005,z+r*.96),(-r*.64,h-.005,z+r*.96)],.008),FUR,(.12,.12,.12))
+        body.add(curve([(0,h-r*.64,z+r*1.00),(0,h+r*.2,z+r*1.09),(0,h+r*.85,z+r*.59),(0,h+r*1.12,z-.015)],[.009,.013,.013,.009]),GOLD)
+        for s in [-1,1]:
+            for k in range(3):body.add(block((s*(r*.23+k*r*.19),h-r*.36,z+r*.995),(.011,.026,.008),.2),FUR,DARK)
+        body.add(curve([(0,h+r*.96,z-.02),(0,h+r*1.53,z-.049),(0,h+r*1.35,z-r*.75),(0,h+r*.85,z-r*1.26)],[.035,.03,.021,.002],9),CLOTH,TEAM,True)
+    else:
+        skull=profile(0,z,[(h-r*.92,r*.48,r*.59,.025),(h-r*.52,r*.81,r*.73,.03),(h-r*.15,r*.91,r*.80,.009),(h+r*.36,r*.93,r*.83,-.011),(h+r*.77,r*.69,r*.66,-.018),(h+r*.98,r*.19,r*.22,-.024)],16,.023)
+        nose=ell((0,h-r*.07,z+r*.85),(r*.28,r*.34,r*.43),12,8)
+        jaw=ell((0,h-r*.52,z+r*.26),(r*.77,r*.45,r*.69),12,8)
+        cheeks=[ell((s*r*.55,h-r*.18,z+r*.52),(r*.4,r*.34,r*.38),10,7) for s in [-1,1]]
+        brows=[ell((s*r*.42,h+r*.31,z+r*.66),(r*.46,r*.2,r*.33),10,6) for s in [-1,1]]
+        head=fused([skull,nose,jaw,*cheeks,*brows],.009 if kind=='goblin' else .010,520)
+        body.add(head,skin,(.89,.94,.84) if kind in ('goblin','orc') else WHITE)
+        for s in [-1,1]:
+            eye(body,s*r*.40,h+r*.15,z+r*.84,r*.19,(1,.79,.19) if kind not in ('recruit','healer') else (.58,.76,.86))
+            if kind in ('orc','goblin','troll'):
+                body.add(curve([(s*r*.68,h+r*.14,z-.008),(s*r*1.2,h+r*.32,z-.018),(s*r*1.63,h+r*.85,z-.054)],[r*.37,r*.22,.002],9),skin)
+                body.add(curve([(s*r*.49,h-r*.61,z+r*.79),(s*r*.55,h-r*.32,z+r*.97),(s*r*.59,h-r*.09,z+r*.91)],[r*.17,r*.11,.001],8),BONE)
+            if is_skel:
+                body.add(ell((s*r*.43,h+r*.08,z+r*.79),(r*.30,r*.29,r*.17),10,6),FUR,DARK)
+        body.add(curve([(-r*.52,h-r*.41,z+r*.78),(0,h-r*.46,z+r*.93),(r*.52,h-r*.41,z+r*.78)],[r*.07,r*.073,r*.07]),FUR,DARK)
+        if is_skel:
+            for k in range(5):
+                body.add(block(((k-2)*r*.23,h-r*.51,z+r*.85),(r*.19,r*.24,r*.18),.2),BONE)
+        elif hood:
+            # hood around face with dark interior, swept point and creased hem
+            V=[];F=[];nr=8;nc=15
+            for i in range(nr):
+                t=i/(nr-1); y=h-r*.86+t*r*1.93;rx=r*(.84+.23*sin(t*pi));rz=r*(.84+.37*sin(t*pi));a0=.62+.50*sin(t*pi)
+                for j in range(nc):
+                    a=a0+(2*pi-2*a0)*j/(nc-1);V.append((rx*sin(a),y,z+rz*cos(a)-.013))
+            for i in range(nr-1):
+                for j in range(nc-1):
+                    a=i*nc+j;F.extend([(a,a+1,a+nc),(a+1,a+nc+1,a+nc)])
+            body.add(raw(V,F),CLOTH,TEAM,True)
+            body.add(curve([(0,h+r*.70,z-.025),(0,h+r*1.1,z-r*.18),(0,h+r*.8,z-r*1.35),(0,h+r*.28,z-r*1.62)],[r*.75,r*.57,r*.30,.003],11),CLOTH,TEAM,True)
+        elif kind=='orc':
+            body.add(curve([(0,h+r*.85,z+.035),(0,h+r*1.30,z-.019),(0,h+r*1.02,z-r*.8),(0,h-r*.10,z-r*.92)],[r*.24,r*.28,r*.26,.016],9),FUR)
+        elif kind=='recruit':
+            body.add(profile(0,z,[(h+r*.12,r*1.15,r*1.06,0),(h+r*.37,r*1.13,r*.95,0),(h+r*.95,r*.63,r*.65,-.026),(h+r*1.1,.003,.003,-.026)],12),IRON)
+            body.add(ring((0,h+r*.18,z),r*1.13,.018),GOLD)
+    # Leg anatomy and feet, skinned around hip joint, animated by game
+    for s,label in [(-1,'L'),(1,'R')]:
+        x=s*W*.37;joint=(x,hip+.017,-.008);leg=Part('leg'+label,joint);parts.append(leg)
+        knee=(x+s*W*.07,hip*.53,.037);ank=(x+s*W*.085,.054,-.012)
+        if is_skel:
+            leg.add(tube(joint,knee,.025,.02),BONE);leg.add(tube(knee,ank,.019,.016),BONE);leg.add(ell(knee,(.033,.032,.027),9,5),BONE)
+            leg.add(ell((ank[0],.035,.046),(.034,.033,.075),9,5),BONE)
+        else:
+            legTile=skin if kind=='troll' else LEATHER if kind in ('orc','goblin','recruit','healer') else IRON
+            rad=W*(.37 if kind=='troll' else .25)
+            leg.add(sweep([(ank,rad*.58,rad*.67),((ank[0],hip*.27,-.018),rad*.83,rad*.76),(knee,rad*.73,rad*.78),((x,hip*.77,.005),rad,rad*.9),(joint,rad*.87,rad*.76)],12,.04),legTile)
+            leg.add(ell((ank[0],.038,.047),(rad*.86,.047,rad*1.44),12,6,.035),LEATHER if kind!='knight' else IRON)
+            if armoured:
+                leg.add(polyplate([(x-rad*.83,hip*.66,.077),(x+rad*.83,hip*.66,.077),(x+rad*.54,.077,.063),(x-rad*.54,.077,.063)],.018),IRON,(.83,.89,.94))
+    for s,label in [(-1,'L'),(1,'R')]:
+        x=s*W*.91; joint=(x,shoulder-.01,.006);arm=Part('arm'+label,joint);parts.append(arm)
+        armLen=H*(.41 if kind=='troll' else .33);rad=W*(.41 if kind=='troll' else .25)
+        elbow=(x+s*rad*.60,shoulder-armLen*.52,-.03);wrist=(x+s*rad*.60,shoulder-armLen,.055);hand=(wrist[0],wrist[1]-.02,wrist[2]+.011)
+        if is_skel:
+            arm.add(tube(joint,elbow,.025,.021),BONE);arm.add(tube(elbow,wrist,.019,.016),BONE);arm.add(ell(elbow,(.029,.025,.025),9,5),BONE)
+            arm.add(ell(hand,(.028,.037,.023),10,6),BONE)
+        else:
+            aTile=IRON if kind=='knight' else skin if kind in ('goblin','orc','troll') else CLOTH
+            arm.add(sweep([(wrist,rad*.58,rad*.56),(lerp(wrist,elbow,.38),rad*.91,rad*.76),(elbow,rad*.72,rad*.72),(lerp(elbow,joint,.47),rad,rad*.93),(joint,rad*.92,rad*.88)],13,.04),aTile)
+            arm.add(ell(hand,(rad*.66,rad*.78,rad*.64),11,7),skin if kind!='knight' else IRON)
+            # knuckle ridges and fingers are sculptural only (not more draw calls)
+            for k in range(2):
+                arm.add(ell((hand[0]+(k-1)*rad*.37,hand[1]-rad*.29,hand[2]+rad*.35),(rad*.19,rad*.32,rad*.31),7,5),skin if kind!='knight' else IRON)
+            if armoured:
+                # angular layered pauldrons, armour edge and wrist guard
+                for k in range(3):
+                    cy=joint[1]-.026-k*.042;rx=rad*(1.45-k*.17)
+                    arm.add(ell((x+s*.013,cy,0),(rx,.065,rad*1.21),12,7,.055),IRON,(.88,.93,1.))
+                arm.add(curve([(x-s*rad*.8,joint[1]+.03,.026),(x,joint[1]+.081,.067),(x+s*rad*1.2,joint[1]+.02,.04)],[.015,.014,.01]),GOLD)
+                arm.add(tube((wrist[0],wrist[1]+.015,wrist[2]),(wrist[0],wrist[1]+.10,wrist[2]-.03),rad*.82,rad*.98,10),IRON)
+                if kind=='orc':
+                    arm.add(curve([(x+s*rad*.67,joint[1]+.045,0),(x+s*rad*.87,joint[1]+.12,-.01),(x+s*rad*1.15,joint[1]+.19,-.026)],[rad*.44,rad*.21,.001],8),BONE)
+        hx,hy,hz=hand
+        if s==1:
+            if kind in ('orc','troll'):
+                arm.add(tube((hx,hy-.22,hz),(hx,hy+.29,hz),.023 if kind=='orc' else .036,.025 if kind=='orc' else .038),WOOD)
+                if kind=='orc':
+                    arm.add(polyplate([(hx,hy+.10,hz),(hx+.09,hy+.11,hz),(hx+.21,hy+.03,hz),(hx+.24,hy+.31,hz),(hx+.08,hy+.25,hz),(hx,hy+.25,hz)],.03),IRON)
+                    arm.add(tube((hx,hy+.10,hz+.04),(hx,hy+.27,hz+.04),.035,.033),GOLD)
+                else:
+                    arm.add(ico_rock((hx,hy+.23,hz),(.145,.11,.115),17,2),ROCK,flat=True)
+                    arm.add(block((hx,hy+.23,hz),(.31,.045,.24),.2),IRON)
+            elif kind=='healer':
+                arm.add(curve([(hx,hy-.32,hz),(hx+.013,hy+.1,hz),(hx-.02,hy+.49,hz),(hx+.065,hy+.60,hz)],[.023,.024,.021,.012]),WOOD)
+                arm.add(ell((hx+.06,hy+.53,hz),(.063,.075,.062),11,8),BONE,(.32,1,.28))
+                arm.add(ring((hx+.06,hy+.53,hz),.082,.011,14,'xy'),GOLD)
+            elif kind=='recruit':
+                arm.add(tube((hx,hy-.29,hz),(hx,hy+.54,hz),.018,.015),WOOD)
+                arm.add(curve([(hx,hy+.49,hz),(hx,hy+.60,hz),(hx,hy+.72,hz)],[.034,.046,.001]),IRON)
+            else:
+                ln=.47 if kind=='knight' else .33 if is_skel else .23;ww=.051 if kind=='knight' else .039
+                arm.add(tube((hx,hy-.075,hz),(hx,hy+.06,hz),.023,.022),LEATHER)
+                arm.add(block((hx,hy-.072,hz),(ww*2.6,.030,.045),.28),GOLD)
+                arm.add(polyplate([(hx-ww*.38,hy-.087,hz),(hx+ww*.38,hy-.087,hz),(hx+ww*.51,hy-ln*.78,hz),(hx,hy-ln,hz),(hx-ww*.51,hy-ln*.78,hz)],.022),IRON)
+        elif kind in ('knight','recruit'):
+            w=W*.56;shy=hy+.035;sz=hz+.072
+            arm.add(polyplate([(hx-w,shy+.13,sz),(hx,shy+.17,sz),(hx+w,shy+.13,sz),(hx+w*.82,shy-.065,sz),(hx,shy-.19,sz),(hx-w*.82,shy-.065,sz)],.027),IRON)
+            arm.add(polyplate([(hx-w*.79,shy+.108,sz+.031),(hx,shy+.134,sz+.035),(hx+w*.79,shy+.108,sz+.031),(hx+w*.63,shy-.049,sz+.031),(hx,shy-.145,sz+.034),(hx-w*.63,shy-.049,sz+.031)],.012),CLOTH,TEAM,True)
+            arm.add(ell((hx,shy,sz+.051),(.033,.039,.025),9,6),GOLD)
+    if hood or kind=='knight':
+        cape=Part('cape',(0,shoulder,-W*.40));parts.append(cape)
+        cape.add(ribbon([(0,shoulder,-W*.41,W*.63),(0,H*.51,-W*.66,W*.74),(0,H*.32,-W*.73,W*.71),(.018,hip-.11,-W*.69,W*.62)],W,depth=.026),CLOTH,TEAM,True)
+    GLB(kind).rig(parts,{'gait':gait,'swing':swing,'scale':scale,'bar':H+.16})
+
+def flyer(kind):
+    dragon=kind=='drake'; p=Part('body');parts=[p]
+    if dragon:
+        p.add(sweep([((0,.01,-.40),.056,.06),((0,.025,-.23),.125,.11),((0,.04,.02),.17,.145),((0,.08,.23),.13,.14),((0,.19,.38),.082,.085),((0,.29,.45),.085,.08)],14,.04),SCALE)
+        p.add(curve([(0,.02,-.31),(0,-.076,-.10),(0,-.074,.12),(0,.055,.32),(0,.215,.44)],[.066,.105,.108,.075,.05],12),BONE,(.82,.64,.31))
+        p.add(curve([(0,.02,-.33),(0,.015,-.56),(.08,-.06,-.81),(.20,-.01,-1.0),(.28,.11,-1.10)],[.079,.063,.045,.026,.004],11),SCALE)
+        h=fused([ell((0,.28,.45),(.12,.10,.135),13,8),ell((0,.235,.57),(.098,.053,.145),12,7),ell((0,.18,.56),(.081,.037,.13),12,6)],.012,580)
+        p.add(h,SCALE)
+        for s in [-1,1]:
+            eye(p,s*.085,.303,.515,.024)
+            p.add(curve([(s*.079,.34,.43),(s*.127,.42,.34),(s*.151,.48,.23)],[.035,.023,.002],9),BONE)
+            p.add(curve([(s*.115,.045,.15),(s*.22,-.13,.21),(s*.17,-.22,.31)],[.05,.038,.026],10),SCALE)
+            for k in range(2):p.add(curve([(s*(.154+k*.04),-.22,.31),(s*(.16+k*.04),-.23,.37)],[.015,.001],6),BONE)
+        for i in range(7):
+            z=-.52+i*.125;y=.13+.05*sin(i*.5);p.add(curve([(0,y,z),(0,y+.105,z-.064)],[.052,.001],7),BONE,(.78,.59,.28))
+    else:
+        p.add(fused([ell((0,.01,0),(.123,.14,.18),14,9),ell((0,.085,.155),(.11,.11,.08),12,8),ell((0,.04,.205),(.065,.048,.077),12,7)],.011,580),FUR,(.88,.84,.83))
+        for s in [-1,1]:
+            p.add(curve([(s*.063,.16,.148),(s*.109,.28,.11),(s*.135,.37,.09)],[.044,.034,.002],10),WING)
+            eye(p,s*.060,.11,.216,.020,(1,.45,.12))
+            p.add(curve([(s*.048,.015,.239),(s*.057,-.039,.245)],[.018,.001],7),BONE)
+    for s,name in [(-1,'L'),(1,'R')]:
+        pivot=(s*.10,.055,0); wing=Part('wing'+name,pivot);parts.append(wing)
+        sc=1 if dragon else .77
+        def wp(x,y,z):return (s*(.10+x*sc),.055+y*sc,z*sc)
+        root=wp(0,0,.03);elbow=wp(.27,.115,.10);wrist=wp(.50,.07,.07)
+        pts=[root,elbow,wrist,wp(.81,.02,-.08),wp(.60,-.04,-.35),wp(.43,-.02,-.28),wp(.29,-.055,-.38),wp(.13,-.04,-.26),wp(.025,0,-.13)]
+        # curved, scalloped membrane panels with intermediate ridges
+        for k in range(2,len(pts)-1):
+            a=np.array(pts[k]);b=np.array(pts[k+1]);e=np.array(elbow);v=[e,a,b,lerp(e,a,.5)+[0,-.025,0],lerp(e,b,.5)+[0,-.025,0],lerp(a,b,.5)+[0,-.027,.023]]
+            wing.add(raw(v,[(0,3,4),(3,1,5),(3,5,4),(4,5,2)]),WING,(.97,.78,.62) if dragon else (.65,.64,.69))
+        wing.add(raw([root,elbow,pts[-1],pts[-2]],[(0,1,2),(1,3,2)]),WING)
+        wing.add(curve([root,elbow,wrist,pts[3]],[.05*sc,.04*sc,.021*sc,.004],9),SCALE if dragon else FUR)
+        for k in [4,5,6,7]:
+            wing.add(curve([elbow,lerp(elbow,pts[k],.54)+[0,-.012,0],pts[k]],[.025*sc,.016*sc,.0025],7),SCALE if dragon else FUR)
+    GLB(kind).rig(parts,{'fly':True,'gait':8,'swing':.5,'scale':1.03 if dragon else .90,'bar':1.50})
+
+def golem():
+    p=Part('body');parts=[p]
+    # angular fissured rock limbs, stacked plates and glowing runic breaststone
+    for c,s,seed in [((0,.56,0),(.30,.29,.20),7),((0,.32,0),(.21,.14,.17),6),((0,.92,.035),(.14,.125,.13),4),
+                     ((-.18,.66,.095),(.17,.18,.14),11),((.19,.67,.085),(.16,.18,.14),12)]:
+        p.add(ico_rock(c,s,seed,2),ROCK,flat=True)
+    p.add(ico_rock((0,.62,.22),(.08,.095,.046),9,1),BONE,(.18,.92,1),team=True,flat=True)
+    for s in [-1,1]:
+        eye(p,s*.057,.944,.146,.028,(.35,.86,1))
+        p.add(ico_rock((s*.19,.73,-.125),(.115,.055,.12),123+s,1),MOSS,flat=True)
+        l=Part('leg'+('L' if s<0 else 'R'),(s*.135,.33,0));parts.append(l)
+        for c,sz in [((s*.14,.25,0),(.115,.14,.105)),((s*.16,.11,.012),(.10,.10,.12)),((s*.16,.055,.09),(.13,.065,.16))]:
+            l.add(ico_rock(c,sz,7+s,2),ROCK,flat=True)
+        a=Part('arm'+('L' if s<0 else 'R'),(s*.29,.70,0));parts.append(a)
+        for c,sz in [((s*.31,.68,0),(.19,.17,.15)),((s*.43,.48,.025),(.125,.14,.125)),((s*.45,.265,.06),(.17,.155,.14))]:
+            a.add(ico_rock(c,sz,51+s,2),ROCK,flat=True)
+        a.add(ico_rock((s*.37,.75,.03),(.13,.04,.11),8+s,1),MOSS,flat=True)
+    GLB('golem').rig(parts,{'gait':5.5,'swing':.43,'scale':1.15,'bar':1.30})
+def ghost():
+    p=Part('body');parts=[p]
+    p.add(profile(0,0,[(.10,.20,.16,-.02),(.20,.17,.133,-.025),(.42,.12,.099,0),(.60,.17,.10,0),(.69,.09,.08,0)],18,.12),CLOTH,(.58,.81,1))
+    p.add(ell((0,.77,0),(.15,.16,.14),13,8),CLOTH,(.53,.76,1))
+    p.add(ell((0,.76,.105),(.094,.10,.049),12,7),FUR,(.15,.26,.38))
+    for s in [-1,1]:
+        eye(p,s*.038,.79,.146,.023,(.45,.89,1))
+        a=Part('arm'+('L' if s<0 else 'R'),(s*.13,.60,.015));parts.append(a)
+        a.add(curve([(s*.13,.61,0),(s*.22,.44,.03),(s*.21,.33,.13)],[.067,.06,.025],11),CLOTH,(.59,.78,1))
+        a.add(curve([(s*.21,.34,.13),(s*.22,.30,.23)],[.031,.006],8),BONE,(.58,.84,1))
+    GLB('ghost').rig(parts,{'hover':True,'gait':7,'swing':.35,'scale':.99,'bar':1.15})
+def ram():
+    p=Part('body');parts=[p]
+    p.add(block((0,.28,0),(.44,.16,.72),.16),WOOD)
+    for s in [-1,1]:
+        p.add(block((s*.22,.44,0),(.07,.31,.67),.15),WOOD)
+        for z in [-.29,.29]:
+            p.add(tube((s*.21,.25,z),(s*.21,.66,z),.052,.045,7),WOOD)
+            p.add(block((s*.21,.62,z),(.11,.10,.13),.18),IRON)
+    roof=polyplate([(-.32,.61,-.37),(0,.83,-.37),(.32,.61,-.37),(.32,.61,.37),(0,.83,.37),(-.32,.61,.37)],.02)
+    # pitched roof made of two shingled slope meshes
+    for s in [-1,1]:
+        p.add(raw([(0,.84,-.43),(s*.33,.61,-.43),(s*.33,.61,.43),(0,.84,.43)],[(0,1,2),(0,2,3)]),ROOF)
+        for z in [-.32,-.1,.12,.34]:p.add(tube((0,.84,z),(s*.33,.61,z),.025,.021,7),WOOD)
+    for s in [-1,1]:
+        for i,z in enumerate([-.29,.29]):
+            w=Part('wheel'+str((s+1)//2*2+i),(s*.27,.17,z));parts.append(w)
+            w.add(tube((s*.28-.045,.17,z),(s*.28+.045,.17,z),.159,.159,14),WOOD)
+            for k in range(4):
+                an=k*pi/4;w.add(tube((s*.326,.17+.14*cos(an),z+.14*sin(an)),(s*.326,.17-.14*cos(an),z-.14*sin(an)),.016,.016,6),IRON)
+    l=Part('log',(0,0,0));parts.append(l)
+    l.add(tube((0,.42,-.45),(0,.42,.49),.092,.106,12),WOOD)
+    l.add(curve([(0,.42,.36),(0,.42,.54),(0,.42,.67)],[.115,.11,.037],10),IRON)
+    GLB('ram').rig(parts,{'gait':7,'swing':.4,'scale':1,'bar':.97})
+
+# ------------- architecture and rock assets -------------
+def cyl(p,c,rb,rt,h,tile, n=14,tint=WHITE,team=False):
+    p.add(profile(c[0],c[2],[(c[1]-h/2,rb,rb,0),(c[1]-h/2+.015,rb,rb,0),(c[1]+h/2-.015,rt,rt,0),(c[1]+h/2,rt,rt,0)],n),tile,tint,team)
+def facing_block(c,s,rot=0,seed=1):
+    r=random.Random(seed);w,h,d=np.array(s)*.5;k=min(w,h)*.18
+    xy=[(-w+k,-h),(w-k,-h),(w,-h+k),(w,h-k),(w-k,h),(-w+k,h),(-w,h-k),(-w,-h+k)]
+    # front bevel to the stone's irregular broad face. No hidden rear faces.
+    V=[(x,y,-d*.40) for x,y in xy]+[(x*.88+r.uniform(-.005,.005),y*.84+r.uniform(-.004,.004),d+r.uniform(-.006,.006)) for x,y in xy]
+    F=[]
+    for j in range(8):
+        n=(j+1)%8;F.extend([(j,n,j+8),(n,n+8,j+8)])
+    for j in range(1,7):F.append((8,8+j,8+j+1))
+    return trans(raw(V,F),c,rot=rot)
+def masonry(p,radius,h,c=(0,0,0),levels=6,N=12,taper=.13):
+    # individual bevelled stone blocks on the visible outer surface, mortar seams.
+    x,y,z=c;H=h/levels
+    cyl(p,(x,y+h/2,z),radius*.94,radius*(1-taper)*.94,h,STONE,14,(.64,.65,.64))
+    for k in range(levels):
+        rr=radius*(1-taper*(k+.5)/levels)
+        for j in range(N):
+            a=2*pi*(j+.5*(k%2))/N
+            w=2*pi*rr/N*.97; depth=.115
+            tint=.88+.16*R.random()
+            p.add(facing_block((x+sin(a)*(rr-depth*.35),y+(k+.5)*H,z+cos(a)*(rr-depth*.35)),(w,H*.96,depth),a,k*31+j),ROCK,(tint,tint,tint))
+def battlement(p,r,y,n=10):
+    cyl(p,(0,y-.045,0),r,r,.11,STONE,16)
+    for j in range(n):
+        a=j*2*pi/n
+        p.add(block((sin(a)*r*.90,y+.10,cos(a)*r*.90),(.18,.22,.17),.25,a,jitter=.005,seed=j),STONE)
+def arch(p,x,y,z,w,h,rot=0,door=True):
+    # arch voussoirs follow a true rounded opening; dark backing, wood gate.
+    if door:
+        p.add(block((x,y+h*.32,z-.022),(w*.81,h*.68,.055),.20,rot),FUR,(.25,.25,.25))
+        p.add(block((x,y+h*.29,z+.012),(w*.65,h*.57,.035),.10,rot),WOOD,(.57,.51,.43))
+    rad=w*.51;base=y+h-w*.5
+    for j in range(9):
+        a=pi*j/8
+        m=block((0,0,0),(w*.23,w*.23,.13),.19,jitter=.001)
+        v,f=m; X,Y=v[:,0].copy(),v[:,1].copy();v[:,0]=X*cos(a)+Y*sin(a);v[:,1]=-X*sin(a)+Y*cos(a)
+        p.add(trans(raw(v,f),(x+cos(a)*rad,base+sin(a)*rad,z)),STONE,(1,1,1))
+    for s in [-1,1]:
+        for k in range(3):
+            p.add(block((x+s*rad,y+(k+.5)*(base-y)/3,z),(w*.23,(base-y)/3*.97,.13),.18,jitter=.001),STONE)
+def tower(kind):
+    p=Part('base');H=1.02 if kind in ('archer','ballista') else .95
+    cyl(p,(0,.075,0),.57,.56,.15,STONE)
+    cyl(p,(0,.18,0),.52,.47,.12,STONE)
+    masonry(p,.43,H-.20,(0,.22,0),5,10,.17)
+    # frames, buttresses, banner ribbons, metal cables. Height silhouette is
+    # individual rather than a single cylindrical chess-piece.
+    for s in [-1,1]:
+        for z in [-.27,.27]:
+            p.add(block((s*.29,H*.48,z),(.105,H*.62,.125),.24),STONE,(.96,.97,1))
+    arch(p,0,.18,.40,.20,.49)
+    for z in [-.37,.37]:
+        p.add(ribbon([(0,.82,z,.095),(0,.58,z+.018,.086),(0,.49,z+.015,.039)],.1,depth=.009),CLOTH,TEAM,True)
+    p.add(block((0,.78,.425),(.22,.033,.08),.2),GOLD)
+    battlement(p,.49,H+.115,8 if kind in ('archer','cannon','ballista') else 6)
+    head=Part('head',(0,H+.14,0));y=H+.20
+    # local axes: +Z the attack direction, exact pivot retained
+    if kind in ('archer','ballista'):
+        head.add(block((0,y+.07,0),(.36,.14,.42),.2),WOOD)
+        head.add(tube((0,y+.04,-.14),(0,y+.35,0),.065,.047,8),IRON)
+        bowY=y+.37;span=.37 if kind=='ballista' else .31
+        head.add(curve([(-span,bowY,-.02),(-span*.65,bowY,.12),(0,bowY,.175),(span*.65,bowY,.12),(span,bowY,-.02)],[.012,.037,.045,.037,.012],9),WOOD)
+        head.add(tube((-span,bowY,-.02),(span,bowY,-.02),.006,.006,5),BONE)
+        head.add(tube((0,bowY,-.23),(0,bowY,.39),.035,.035,9),WOOD)
+        head.add(curve([(0,bowY+.036,-.23),(0,bowY+.036,.38),(0,bowY+.036,.45)],[.009,.013,.001],6),IRON)
+        for s in [-1,1]:head.add(tube((s*.17,y+.09,-.13),(0,bowY-.025,.1),.027,.027,6),IRON)
+    elif kind=='cannon':
+        head.add(block((0,y+.045,0),(.43,.11,.45),.25),WOOD)
+        for s in [-1,1]:
+            head.add(block((s*.152,y+.16,0),(.105,.22,.33),.23),WOOD)
+            head.add(tube((s*.19,y+.17,-.03),(s*.24,y+.17,-.03),.095,.095,12),GOLD)
+        axisA=np.array([0,y+.19,-.24]);axisB=np.array([0,y+.30,.43])
+        head.add(tube(axisA,axisB,.102,.11,16),IRON,(.95,.99,1))
+        for t in [.1,.45,.85]:
+            c=lerp(axisA,axisB,t);d=norm(axisB-axisA)*.025;head.add(tube(c-d,c+d,.123,.123,16),GOLD)
+        d=norm(axisB-axisA)*.03;head.add(tube(axisB-d,axisB+d,.092,.092,15),FUR,(.15,.15,.15))
+    else:
+        cyl(head,(0,y+.005,0),.30,.29,.12,GOLD)
+        if kind=='flame':
+            for j in range(6):
+                a=j*pi/3;head.add(curve([(sin(a)*.15,y+.03,cos(a)*.15),(sin(a)*.29,y+.20,cos(a)*.29),(sin(a)*.23,y+.35,cos(a)*.23)],[.039,.032,.015],8),GOLD)
+            for j in range(5):
+                a=j*pi*2/5;head.add(curve([(sin(a)*.15,y+.08,cos(a)*.15),(sin(a)*.11,y+.30,cos(a)*.11),(sin(a+.7)*.09,y+.46+R.random()*.15,cos(a+.7)*.09)],[.09,.064,.002],9),BONE,(1,.45,.025))
+        elif kind=='poison':
+            head.add(profile(0,0,[(y,.18,.18,0),(y+.10,.25,.25,0),(y+.22,.24,.24,0),(y+.30,.14,.14,0)],13),IRON)
+            head.add(ell((0,y+.29,0),(.19,.12,.19),13,8),BONE,(.23,.86,.10))
+            for s in [-1,1]:head.add(curve([(s*.19,y+.20,0),(s*.27,y+.28,.08),(s*.24,y+.39,.15)],[.025,.028,.017],8),GOLD)
+        else:
+            crystal=kind=='frosttower'
+            head.add(ico_rock((0,y+.30,0),(.145,.26 if crystal else .18,.145),31,1 if crystal else 2),BONE,(.27,.73,1) if crystal else (.48,.28,1),flat=crystal)
+            for j in range(4):
+                a=j*pi/2
+                head.add(curve([(sin(a)*.14,y+.03,cos(a)*.14),(sin(a)*.29,y+.23,cos(a)*.29),(sin(a)*.18,y+.48,cos(a)*.18)],[.027,.023,.015],8),GOLD)
+            head.add(ring((0,y+.24,0),.26,.019,18),GOLD)
+    GLB('tower-'+kind).static([p,head],{'kind':kind,'baseHeight':H,'headPivot':list(head.pivot)})
+def castle():
+    wall=Part('wall');p=Part('tower');roof=Part('roof');keep=Part('keep');kr=Part('keepRoof');st=Part('stump')
+    # Long curtain walls, ashlar courses, arched wooden gates; roofs are
+    # separate nodes for the existing damage states.
+    for z in [-.68,.68]:
+        for side in [-1,1]:
+            wall.add(block((side*.67,.43,z),(.78,.86,.16),.15),STONE,(.67,.67,.67))
+        wall.add(block((0,.81,z),(.78,.20,.16),.15),STONE,(.67,.67,.67))
+        for k in range(5):
+            for j in range(11):
+                x=(j-5+(k%2)*.35)*.19
+                if abs(x)<.31 and k<4:continue
+                wall.add(facing_block((x,.10+k*.17,z),(.194,.17,.21),pi if z<0 else 0,j+31*k),ROCK)
+        a=Part('arch')
+        arch(a,0,.01,.79,.64,.80)
+        for shape,tile,tint,team,flat in a.pieces:
+            if z<0:shape=trans(shape,rot=pi)
+            wall.add(shape,tile,tint,team,flat)
+        for j in range(6):
+            wall.add(block(((j-2.5)*.37,.99,z),(.23,.22,.23),.21,jitter=.002),STONE)
+        for s in [-1,1]:
+            wall.add(ribbon([(s*.78,.90,z*1.22,.13),(s*.78,.53,z*1.26,.13),(s*.78,.39,z*1.23,.04)],.12,depth=.019),CLOTH,TEAM,True)
+            wall.add(block((s*.78,.92,z*1.20),(.29,.042,.08),.19),GOLD)
+    masonry(p,.42,1.35,(0,0,0),8,10,.05)
+    cyl(p,(0,.10,0),.47,.45,.20,STONE);cyl(p,(0,1.27,0),.45,.46,.12,STONE)
+    battlement(p,.47,1.42,8)
+    for j in range(4):
+        an=j*pi/2
+        w=Part('window');arch(w,0,.73,.407,.115,.27)
+        for shape,tile,tint,team,flat in w.pieces:p.add(trans(shape,rot=an),tile,tint,team,flat)
+    # Sloped shingle roof with visible overlapping rings, less oversized blue cone.
+    for k in range(6):
+        y=1.53+k*.125;rr=.44*(1-k/6)
+        roof.add(profile(0,0,[(y,rr+.018,rr+.018,0),(y+.05,rr,rr,0),(y+.148,max(.014,rr*.79),max(.014,rr*.79),0)],16,.018,k),ROOF,(.90,.90,.96),True)
+    roof.add(curve([(0,2.25,0),(0,2.43,0)],[.026,.004],8),GOLD)
+    for k in range(9):
+        a=k*2*pi/9;st.add(ico_rock((sin(a)*.32,1.45+.03*(k%3),cos(a)*.32),(.11,.12,.10),k,1),ROCK,flat=True)
+    keep.add(block((0,1.04,0),(.96,2.08,.96),.10),STONE,(.70,.70,.70))
+    for k in range(9):
+        for j in range(4):
+            for s in [-1,1]:
+                y=.13+k*.222;x=(j-1.5+(k%2)*.2)*.24
+                keep.add(facing_block((x,y,s*.49),(.245,.218,.14),pi if s<0 else 0,k*36+j),ROCK)
+                keep.add(facing_block((s*.49,y,x),(.245,.218,.14),s*pi/2,k*36+j+2),ROCK)
+    for s in [-1,1]:
+        for z in [-.5,.5]:
+            keep.add(block((s*.51,1.04,z),(.14,2.08,.14),.20,jitter=.002),STONE)
+    for z in [-.57,.57]:
+        a=Part('keepArch');arch(a,0,1.19,.56,.22,.58)
+        for shape,tile,tint,team,flat in a.pieces:keep.add(trans(shape,rot=pi if z<0 else 0),tile,tint,team,flat)
+    for k in range(5):
+        y=2.04+k*.17;w=.66*(1-k/5)
+        kr.add(profile(0,0,[(y,w,w,0),(y+.06,w*.97,w*.97,0),(y+.19,max(.012,w*.78),max(.012,w*.78),0)],4),ROOF,TEAM,True)
+    kr.add(curve([(0,2.95,0),(0,3.15,0)],[.037,.005],8),GOLD)
+    GLB('castle').static([wall,p,roof,st,keep,kr],{'kind':'castle'})
+def rocks():
+    pp=[]
+    for i in range(3):
+        p=Part('rock'+str(i));pp.append(p)
+        p.add(ico_rock((0,0,0),(.90,.92,.86),15+i*19,2),ROCK,flat=True)
+        for k in range(3):
+            a=(k+.3)*2.1+i*.7
+            p.add(ico_rock((sin(a)*.42,-.05+k*.13,cos(a)*.38),(.51,.68-.1*k,.45),33+k+7*i,1),ROCK,flat=True)
+    GLB('rocks').static(pp,{'kind':'rocks'})
+
+if __name__=='__main__':
+    import sys
+    bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+    if '--architecture-only' not in sys.argv:
+        for k in ['goblin','orc','troll','knight','recruit','healer','skeleton']:humanoid(k)
+        for k in ['bat','drake']:flyer(k)
+        golem();ghost();ram()
+    for k in ['archer','cannon','frosttower','mage','poison','flame','ballista']:tower(k)
+    castle();rocks()

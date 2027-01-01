@@ -1,5 +1,6 @@
 // Prozedurale Texturen (Canvas): Stein, Ziegel, Holz, Pflaster, Boden, Partikel, Runen.
 import * as THREE from 'three';
+import { artTexture } from './art.js';
 
 // ---------- Rauschen ----------
 function hash(x, y, s) { let h = (x * 374761393 + y * 668265263 + s * 1442695041) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
@@ -102,7 +103,7 @@ export function plankTex(base = 0x6b4a2e, seed = 7) {
 // Kopfsteinpflaster (Voronoi)
 export function cobbleTex(base = 0x6e655a, seed = 11) {
   const r = rng(seed), pts = [];
-  for (let i = 0; i < 46; i++) pts.push([r(), r(), 0.7 + r() * 0.45]);
+  for (let i = 0; i < 32; i++) pts.push([r(), r(), 0.88 + r() * 0.24]);
   const [R, G, B] = rgb(base);
   const { c, h } = paint(256, (u, v) => {
     let d1 = 9, d2 = 9, t = 1;
@@ -111,10 +112,10 @@ export function cobbleTex(base = 0x6e655a, seed = 11) {
       if (d < d1) { d2 = d1; d1 = d; t = tone; } else if (d < d2) d2 = d;
     }
     const e = d2 - d1, n = fbm(u, v, seed, 4, 16);
-    const gap = e < 0.018;
+    const gap = e < 0.009;
     const dirt = fbm(u, v, seed + 3, 3, 4);
-    const k = gap ? 0.3 : t * (0.75 + n * 0.35) * Math.min(1, 0.6 + e * 8);
-    return [mix(R * k, 90 * k, dirt * 0.4), mix(G * k, 72 * k, dirt * 0.4), mix(B * k, 50 * k, dirt * 0.4), gap ? 0 : Math.min(1, 0.4 + e * 6) * (0.8 + n * 0.2)];
+    const k = gap ? 0.66 : t * (0.86 + n * 0.22) * Math.min(1, 0.87 + e * 5);
+    return [mix(R * k, 128 * k, dirt * 0.22), mix(G * k, 109 * k, dirt * 0.22), mix(B * k, 80 * k, dirt * 0.22), gap ? 0 : Math.min(1, 0.4 + e * 6) * (0.8 + n * 0.2)];
   });
   return { map: tex(c), bump: tex(h, false) };
 }
@@ -199,4 +200,87 @@ export function bannerTex(color, emblem) {
   if (emblem === 'p') { x.beginPath(); x.moveTo(0, -36); x.lineTo(28, -20); x.lineTo(24, 18); x.lineTo(0, 38); x.lineTo(-24, 18); x.lineTo(-28, -20); x.closePath(); x.fill(); x.fillStyle = color; x.fillRect(-4, -26, 8, 52); x.fillRect(-18, -8, 36, 8); }
   else { x.beginPath(); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - Math.PI / 2, rr = i % 2 ? 16 : 36; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } x.closePath(); x.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// Neutrale, kachelbare Materialmaske für Fels, Erde und Schnee. Die Feldfarben
+// kommen aus Vertexfarben, damit die fünf Landschaften keine eigenen Texturen laden.
+export function landscapeTex(seed=67) {
+  const {c,h}=paint(256,(u,v,x,y)=>{
+    const a=fbm(u,v,seed,4,4),b=fbm(u,v,seed+7,4,16),grain=hash(x,y,seed+9);
+    const vein=Math.abs(Math.sin(v*28+6*a+u*5));
+    const k=0.73+a*.15+b*.11+grain*.07+(vein<.07?-.1:0);
+    return [255*k,250*k,241*k,.25+a*.3+b*.28+grain*.17];
+  });
+  const wave=paint(128,(u,v)=>{
+    const a=fbm(u,v,seed+15,4,4);
+    const band=Math.sin(2*Math.PI*(v*12+a*2.7+Math.sin(u*2*Math.PI)*.38));
+    const fine=fbm(u,v,seed+21,3,16);
+    const k=.82+.035*band+.08*fine;
+    return [k*255,k*255,k*255,.5+.025*band+.1*fine];
+  });
+  const map=tex(c),bump=tex(h,false);
+  const surface=Object.fromEntries(['rock','turf','snow','dirt'].map(id=>[id,artTexture('surfaces/'+id+'.webp',map)]));
+  return {map,bump,surface,water:tex(wave.c),waterBump:tex(wave.h,false)};
+}
+
+// Kleine Illustrationsbühnen für die gerenderten Spielmodelle. Die Figur bleibt
+// dieselbe wie auf dem Feld; Tiefe, Silhouetten und Licht werden ins Bild komponiert.
+export function portraitBackdrop(w,h,id) {
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const x=c.getContext('2d'),seed=[...id].reduce((a,v)=>a*31+v.charCodeAt(0),11)>>>0,r=rng((seed%2147483646)+1);
+  const spell=['fireball','frost','rage','shield','haste','lightning','fog','curse','king'].includes(id);
+  const tower=['archer','cannon','frosttower','mage','poison','ballista','flame'].includes(id);
+  const icy=['frost','frosttower','ghost','shield','lightning'].includes(id);
+  const warm=['flame','fireball','rage','cannon'].includes(id);
+  const arc=['mage','curse','fog'].includes(id);
+  const sky=icy?['#263d5a','#a4c7d7']:warm?['#45372f','#d5a36c']:arc?['#3c304d','#a49bbd']:tower?['#36556a','#bcb7a1']:['#34382d','#9d997e'];
+  const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,sky[0]);g.addColorStop(.64,sky[1]);g.addColorStop(1,'#302d26');x.fillStyle=g;x.fillRect(0,0,w,h);
+  const halo=x.createRadialGradient(w*.38,h*.25,1,w*.38,h*.25,w*.6);
+  halo.addColorStop(0,icy?'rgba(208,242,255,.55)':'rgba(255,230,179,.52)');halo.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=halo;x.fillRect(0,0,w,h);
+  if(!spell){
+    // Tiefengestaffelte Bergketten und Ruinen.
+    for(let j=0;j<3;j++){
+      x.beginPath();x.moveTo(0,h);x.lineTo(0,h*(.45+j*.12));
+      for(let i=0;i<18;i++)x.lineTo(i*w/17,h*(.41+j*.13)+(r()-.5)*h*(.34-j*.075));
+      x.lineTo(w,h);x.closePath();x.fillStyle=['#687b86','#596965','#444a3a'][j];if(warm)x.fillStyle=['#948575','#756c5b','#504c3f'][j];x.globalAlpha=.72;x.fill();x.globalAlpha=1;
+    }
+    for(let i=0;i<12;i++){
+      const xx=r()*w,yy=h*(.68+r()*.2),hh=h*(.08+r()*.28),ww=hh*.27;
+      if(xx>w*.31&&xx<w*.69)continue;
+      x.fillStyle=warm?'#655847':'#34493c';x.globalAlpha=.55;
+      if(tower||i%3===0){x.fillRect(xx-ww*.32,yy-hh*.9,ww*.64,hh);x.fillRect(xx-ww*.42,yy-hh,ww*.25,hh*.2);x.fillRect(xx+ww*.12,yy-hh,ww*.25,hh*.2);}
+      else{for(let k=0;k<3;k++){x.beginPath();x.moveTo(xx,yy-hh*(1-k*.23));x.lineTo(xx-ww*(.65+k*.17),yy-hh*(.48-k*.19));x.lineTo(xx+ww*(.65+k*.17),yy-hh*(.48-k*.19));x.fill();}}
+      x.globalAlpha=1;
+    }
+    const floor=x.createLinearGradient(0,h*.65,0,h);floor.addColorStop(0,'rgba(78,75,58,0)');floor.addColorStop(1,'rgba(53,45,33,.88)');
+    x.fillStyle=floor;x.fillRect(0,h*.65,w,h*.35);
+  } else {
+    x.save();x.translate(w*.5,h*.48);x.strokeStyle=icy?'rgba(200,238,255,.32)':'rgba(255,210,150,.30)';
+    for(let j=0;j<3;j++){x.beginPath();x.ellipse(0,0,w*(.22+j*.04),h*(.25+j*.045),j*.3,0,Math.PI*2);x.lineWidth=j===1?1.5:.7;x.stroke();}
+    for(let i=0;i<24;i++){x.rotate(Math.PI/12);x.beginPath();x.moveTo(w*.28,0);x.lineTo(w*.31,0);x.stroke();}
+    x.restore();
+  }
+  for(let i=0;i<350;i++){x.fillStyle=i%2?'rgba(255,235,195,.045)':'rgba(15,20,20,.055)';x.fillRect(r()*w,r()*h,1+r()*2,1+r()*2);}
+  return c;
+}
+
+
+// Materialstruktur von Haut, Leder, Schuppen und Stoff; neutral, damit die
+// Teamfarbe und Beleuchtung nicht in die Textur eingebrannt werden.
+export function creatureTex(kind,seed=91) {
+  const {c,h}=paint(128,(u,v,x,y)=>{
+    const a=fbm(u,v,seed,4,5),b=fbm(u,v,seed+7,3,22),n=hash(x,y,seed+13);
+    let rel=.34+a*.26+b*.22+n*.18;
+    if(kind==='skin')rel=.45+a*.20+b*.16+n*.19;
+    else if(kind==='leather')rel=.32+a*.29+b*.19+n*.2;
+    else if(kind==='scales'){
+      const row=Math.floor(v*18),w=((u*12+(row%2)*.5)%1)-.5,z=(v*18%1)-.5;
+      const seam=Math.abs(w)+Math.abs(z)*.66;
+      rel=seam>.5?.34:.53+(.5-seam)*.65+n*.06;
+    }else if(kind==='cloth'){
+      rel=.47+a*.2+.10*Math.sin(x*2.4)+.10*Math.sin(y*2.4)+n*.06;
+    }
+    const k=.74+rel*.33;return [255*k,252*k,246*k,rel];
+  });
+  return {map:tex(c),bump:tex(h,false)};
 }

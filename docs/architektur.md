@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 31.12.2026 · Status: abgenommen · Version 1.10.4 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 31.12.2026 · Status: zur Prüfung · Version 1.11.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -72,7 +72,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 
 - Der ganze Spielzustand `G` ist ein reines JSON-Objekt. Die Spiellogik in `js/game.js` kennt keine Grafik. So laufen Simulationen in Node.js ohne Browser.
 - Die Grafik in `js/scene.js` liest `G` und die Effekt-Liste `G.fx`. Sie ändert den Spielzustand nicht.
-- Alle Modelle, Texturen, Kartenbilder, Musik und Effekte entstehen beim Start im Code. Als Bilddateien enthält das Repo nur Icons, Katalogbilder und Screenshots der Doku.
+- Die Modelle und Effekte entstehen im Code. Kartenbilder, Oberflächen und Pflanzen liegen als lokale WebP-Dateien unter `assets/art/`. Bei Ladefehlern greift prozeduraler Ersatz.
 - Ein Service Worker hält alle Dateien vor. Das Spiel startet aus diesem Cache, auch ohne Netz.
 
 ## 5. Bausteinsicht
@@ -92,6 +92,8 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 | Oberfläche | `js/main.js` | Bildschirme, Eingaben, Spielschleife, Grafikstufe, Zurück-Logik |
 | Szene | `js/scene.js` | 3D-Szene, Licht, Nachbearbeitung, Partikel, Kartenbilder |
 | Modelle | `js/gfx/models.js`, `js/gfx/textures.js` | 3D-Modelle mit Animation, prozedurale Texturen |
+| Landschaft | `js/gfx/landscape.js` | Gelände, Felsränder, Pflanzen, Wasser und Lava je Feld |
+| Grafikdateien | `js/gfx/art.js`, `assets/art/` | Lokale WebP-Dateien für Karten, Naturtexturen und Pflanzensilhouetten |
 | Ton | `js/audio.js` | Musik und Effekte mit Web Audio |
 | Vibration | `js/haptics.js` | Kurze Muster zu Ereignissen aus `G.fx` |
 | Update | `js/update.js` | Service Worker anmelden, nach einem Update neu laden |
@@ -116,7 +118,7 @@ Das Spiel sendet nur Diagnose-Einträge an einen Server, und nur bei laufender D
 
 1. Der Browser lädt `index.html`, dann `js/main.js`. Als erstes Modul lädt `js/diag.js`. Wenn eine Diagnose läuft, setzt es sie fort.
 2. `main.js` liest Sprache, Grafikstufe und Spielstand aus `localStorage`.
-3. `scene.js` baut die Szene und rendert die Kartenbilder aus den 3D-Modellen.
+3. `scene.js` baut die Szene. `art.js` lädt lokale Kartenbilder. Fehlende Bilder entstehen aus den 3D-Modellen.
 4. Der Startbildschirm erscheint. Im Browser registriert sich der Service Worker.
 
 ### Update
@@ -237,6 +239,14 @@ Alle Daten liegen im `localStorage` des Geräts:
 - Wenn die GPU keine Halbfloat-Puffer kann, rendert die Nachbearbeitung mit 8 Bit und ohne Bloom.
 
 ### Grafikspeicher und Modelle
+
+- `landscape.js` formt die nicht bespielbaren Ränder und erzeugt Details mit einem festen Zufallsstartwert.
+- Der Abstand zu Wegen und Sockeln hält die Eingabefläche frei.
+- Dekorationen teilen Geometrien und Materialien in instanzierten Gruppen. Die Spiellogik bleibt unverändert.
+- Die Kartenbilder sind eigene Fantasy-Illustrationen. Fehlende Bilder entstehen aus gerenderten Modellen und gezeichneten Hintergründen.
+- Pflanzen bestehen aus 3 gekreuzten texturierten Ebenen je Instanz. Felsen besitzen eigene Geometrien und Oberflächentexturen.
+- 4 Naturtexturen und 4 Pflanzenbilder werden gemeinsam genutzt. Die 32 Kartenbilder benötigen keinen zusätzlichen WebGL-Kontext im Normalfall.
+- Die tatsächliche Bildrate der neuen Landschaft muss noch auf dem HMD Skyline geprüft werden.
 
 - `js/gfx/models.js` baut jedes Modell einmal als Vorlage. Figuren, Türme und Burgen auf dem Feld sind Kopien mit geteilten Geometrien und Materialien (`userData.shared`).
 - `compact()` fasst unbewegte Teile mit gleichem Material zusammen. Das spart Zeichenaufrufe.
@@ -392,3 +402,7 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 | Workers Builds | Dienst von Cloudflare, der einen Worker bei jedem Push aus dem Repo baut und ausrollt |
 | XP | Erfahrungspunkte: 1 je verdientem Gold, 100 je Erfolg |
 | Zug | Abschnitt, in dem eine Person Karten spielt |
+
+### Diorama-GLB
+
+`assets/models/` enthält 21 lokale glTF-2.0-Modelle und einen gemeinsamen Atlas. `js/gfx/diorama-glb.js` lädt sie vor dem ersten Feldaufbau mit Zeitgrenze und Ersatzmodellen. Ein skinned Mesh je Figur (individuelle Bone-Instanz, geteilte Geometrie/Textur), zweiteiliger Turm und modulare Schadensstufen für Burgen. Auf Low werden statische Gebäudeschatten zwischengespeichert und animierte Monsterschatten durch die vorhandenen Teamschimmer ersetzt. Die Modellquelle liegt in `tools/build-diorama-glb.py`; Spielzustand und Kampfwerte bleiben unabhängig von Grafik-Assets.

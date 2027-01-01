@@ -1,5 +1,19 @@
 # Änderungen
 
+## 1.11.0 – 31.12.2026
+
+- 21 lokale GLB-Modelle mit eigenem Texturatlas: animierte Figuren, Türme, modular zerstörbare Burgen und Felsen. Zusammenhängende Meshes begrenzen Zeichenaufrufe; Low nutzt statische, zwischengespeicherte Gebäudeschatten und Teamschimmer statt zusätzlicher Monsterschatten.
+
+- 32 neue handgemalt wirkende Kartenbilder für Monster, Türme, Zauber und Könige.
+- Felsen mit gebrochenen Schichten und Naturtexturen, dichte Vegetation und Schneefichten.
+- Räumlich modellierte Flügel, plastischere Monster, Rüstungen und Materialstruktur.
+- Die neuen Grafiken liegen im Offline-Cache. Fehlende Bilder haben prozeduralen Ersatz.
+
+- Die 5 Felder liegen in geformten Landschaften mit Felsen, Vegetation und Wasser, Schnee oder Lava.
+- Burgen, Türme und Figuren erhalten neue Details, Materialien und Licht.
+- Kartenbilder und Oberfläche erhalten einen gemeinsamen mittelalterlichen Stil.
+- Die Spielregeln, Wege, Sockel, Werte und Spielstände bleiben gleich.
+
 ## 1.10.4 – 31.12.2026
 
 - Behoben: War das Spiel in zwei Fenstern offen, zum Beispiel in der App und im Browser-Tab, überschrieb das ältere Fenster Gold, Karten und Siege des neueren. Jetzt übernimmt jedes Fenster den neuesten Stand und legt seine Belohnung dazu.
