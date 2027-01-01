@@ -630,12 +630,55 @@ def rocks():
             p.add(ico_rock((sin(a)*.42,-.05+k*.13,cos(a)*.38),(.51,.68-.1*k,.45),33+k+7*i,1),ROCK,flat=True)
     GLB('rocks').static(pp,{'kind':'rocks'})
 
+def vegetation():
+    # Textured, truly three-dimensional foreground foliage. The crown is
+    # composed of irregular lobes at several heights, not intersecting cards.
+    pp=[]
+    for name in ('oak','pine','snowPine'):
+        p=Part(name);pp.append(p)
+        r=random.Random(310 if name=='oak' else 421)
+        if name=='oak':
+            p.add(curve([(0,0,0),(.03,.38,.03),(-.035,.85,0),(.075,1.3,-.03)],[.105,.075,.050,.022],9,.06),WOOD,(.8,.72,.58))
+            for j in range(7):
+                a=j*2.399; x,z=sin(a)*(.34+r.random()*.15),cos(a)*(.34+r.random()*.15); y=1.05+r.random()*.2
+                p.add(curve([(0,.51+j*.065,0),(x*.55,y-.21,z*.55),(x,y,z)],[.048,.034,.012],6,.04),WOOD,(.68,.57,.45))
+                for k in range(2):
+                    q=.32+r.random()*.12
+                    tint=(.65+r.random()*.23,.78+r.random()*.18,.36+r.random()*.17)
+                    p.add(ico_rock((x+(k-.5)*.24,y+.13+k*.18,z), (q,.23+r.random()*.065,q*.88), j*13+k+91,2),MOSS,tint)
+            p.add(ico_rock((.06,1.57,-.03),(.39,.29,.39),76,2),MOSS,(.86,.94,.52))
+        else:
+            p.add(curve([(0,0,0),(.018,.58,.015),(-.013,1.35,0),(0,2.1,0)],[.073,.056,.031,.009],8,.05),WOOD,(.63,.54,.42))
+            for j in range(6):
+                y=.31+j*.265;rad=.58*(1-j*.137)
+                n=14;v=[];f=[]
+                # Wavy radial skirt, with drooping branch tips and raised ridges.
+                for k,(yy,sc) in enumerate([(y-.13,.75),(y,1),(y+.21,.61),(y+.52,.035)]):
+                    for i in range(n):
+                        a=2*pi*i/n+j*.49; w=1+.17*sin(a*7+j)+.11*sin(a*3+2*j)
+                        v.append((sin(a)*rad*sc*w,yy+(.055*sin(a*4+j) if k<3 else 0),cos(a)*rad*sc*w))
+                for k in range(3):
+                    for i in range(n):
+                        a=k*n+i;b=k*n+(i+1)%n;f.extend([(a,b,a+n),(b,b+n,a+n)])
+                tint=(.48+j*.055,.65+j*.045,.44+j*.04)
+                p.add(raw(v,f),MOSS,tint)
+                if name=='snowPine':
+                    # Snow cap sits on the top half of each foliage skirt.
+                    v2=[(x*1.022,yy+.018,z*1.022) for x,yy,z in v]
+                    p.add(raw(v2,[t for t in f if min(t)>=n]),BONE,(.89,.94,1))
+        for j in range(4):
+            a=j*pi/2+.24
+            p.add(tube((sin(a)*.23,.018,cos(a)*.23),(0,.19,0),.026,.061,6),WOOD,(.68,.61,.48))
+    GLB('vegetation').static(pp,{'kind':'vegetation'})
+
 if __name__=='__main__':
     import sys
     bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+    if '--vegetation-only' in sys.argv:
+        vegetation();sys.exit(0)
     if '--architecture-only' not in sys.argv:
         for k in ['goblin','orc','troll','knight','recruit','healer','skeleton']:humanoid(k)
         for k in ['bat','drake']:flyer(k)
         golem();ghost();ram()
     for k in ['archer','cannon','frosttower','mage','poison','flame','ballista']:tower(k)
-    castle();rocks()
+    castle();rocks();vegetation()

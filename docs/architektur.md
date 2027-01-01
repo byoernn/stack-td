@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 31.12.2026 · Status: zur Prüfung · Version 1.11.0 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 01.01.2027 · Status: zur Prüfung · Version 1.11.1 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -405,4 +405,4 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 
 ### Diorama-GLB
 
-`assets/models/` enthält 21 lokale glTF-2.0-Modelle und einen gemeinsamen Atlas. `js/gfx/diorama-glb.js` lädt sie vor dem ersten Feldaufbau mit Zeitgrenze und Ersatzmodellen. Ein skinned Mesh je Figur (individuelle Bone-Instanz, geteilte Geometrie/Textur), zweiteiliger Turm und modulare Schadensstufen für Burgen. Auf Low werden statische Gebäudeschatten zwischengespeichert und animierte Monsterschatten durch die vorhandenen Teamschimmer ersetzt. Die Modellquelle liegt in `tools/build-diorama-glb.py`; Spielzustand und Kampfwerte bleiben unabhängig von Grafik-Assets.
+`assets/models/` enthält 22 lokale glTF-2.0-Modelle und einen gemeinsamen Atlas. `js/gfx/diorama-glb.js` lädt sie vor dem ersten Feldaufbau mit Zeitgrenze und Ersatzmodellen. Ein skinned Mesh je Figur (individuelle Bone-Instanz, geteilte Geometrie/Textur), zweiteiliger Turm und modulare Schadensstufen für Burgen. Vordergrundbäume (Eiche, Fichte, Schneefichte) werden als instanzierte, texturierte GLB-Körper gezeichnet; die fernen Wälder bleiben gekreuzte Pflanzengrafiken. Kristalle und Felsformen nutzen ebenfalls Instanzen. Auf Low werden statische Gebäudeschatten zwischengespeichert und animierte Monsterschatten durch die vorhandenen Teamschimmer ersetzt. Die Modellquelle liegt in `tools/build-diorama-glb.py`; Spielzustand und Kampfwerte bleiben unabhängig von Grafik-Assets.

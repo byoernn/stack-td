@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.11.1 – 01.01.2027
+
+- Plastische Eichen, Fichten und Schneefichten aus einem gemeinsamen GLB-Asset; ferne Bäume bleiben günstige Instanzen.
+- Felsen mit drei unregelmäßigen Silhouetten, stärkere Flankenreliefs, facettierte Kristallgruppen und kontrastreicheres Licht.
+- Kartenwege, Bauplätze und Spielregeln bleiben unverändert.
+
 ## 1.11.0 – 31.12.2026
 
 - 21 lokale GLB-Modelle mit eigenem Texturatlas: animierte Figuren, Türme, modular zerstörbare Burgen und Felsen. Zusammenhängende Meshes begrenzen Zeichenaufrufe; Low nutzt statische, zwischengespeicherte Gebäudeschatten und Teamschimmer statt zusätzlicher Monsterschatten.

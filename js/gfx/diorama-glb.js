@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 export const UNIT_ASSETS=['goblin','orc','troll','knight','recruit','healer','skeleton','bat','drake','golem','ghost','ram'];
 export const TOWER_ASSETS=['archer','cannon','frosttower','mage','poison','flame','ballista'];
-export const MODEL_ASSETS=[...UNIT_ASSETS,...TOWER_ASSETS.map(k=>'tower-'+k),'castle','rocks'];
+export const MODEL_ASSETS=[...UNIT_ASSETS,...TOWER_ASSETS.map(k=>'tower-'+k),'castle','rocks','vegetation'];
 const assetURL=name=>new URL('../../assets/models/'+name,import.meta.url);
 const models=new Map();
 let atlas, material, spectral, ready;
@@ -170,4 +170,10 @@ export function glbRockGeometry(seed){
   const data=new Float32Array(uv.count*2);
   for(let i=0;i<uv.count;i++){data[i*2]=uv.getX(i)*4-1;data[i*2+1]=1-(uv.getY(i)*4-2);}
   g.setAttribute('uv',new THREE.BufferAttribute(data,2));g.userData={};return g;
+}
+
+// Static, textured foreground trees share their buffers and the model atlas.
+export function glbVegetation(kind){
+  const part=models.get('vegetation')?.parts.get(kind);
+  return part?{geometry:part.g,material}:null;
 }

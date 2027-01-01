@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { fbm, rng } from './textures.js';
 import { plantGeometry, plantMaterial } from './art.js';
-import { glbRockGeometry } from './diorama-glb.js';
+import { glbRockGeometry, glbVegetation } from './diorama-glb.js';
 
 export const BIOMES = {
   kristall: { earth:0x747a45, turf:0x829c4b, rock:0x69767b, cliff:0x56646c, leaf:0xb1c17d, light:0xfff0ce, ambient:0xc2dcf5, water:0x285e72, snow:false, crystal:0x51b9ee },
@@ -55,10 +55,28 @@ export function rockGeo(seed, resolution=4) {
   return g;
 }
 function mineral(detail,rough=.95) {
-  return mat(0xece7df,{vertexColors:true,map:detail.surface.rock,bumpMap:detail.surface.rock,bumpScale:.09,roughness:rough});
+  return mat(0xdfd9cd,{vertexColors:true,map:detail.surface.rock,bumpMap:detail.surface.rock,bumpScale:.14,roughness:rough});
 }
+// One geometry for all crystal instances, with broad elongated facets and a
+// bevelled tip. Dark roots make the transparent-looking tips read as crystal.
+function crystalGeo(){
+  const p=[],c=[],idx=[],N=6, rings=[[-.8,.72],[-.51,1],[.57,.78],[1,.035]];
+  rings.forEach(([y,r],j)=>{
+    for(let i=0;i<N;i++){const a=i*TAU/N;p.push(Math.cos(a)*r,y,Math.sin(a)*r);
+      const k=(j===0?.34:j===1?.54:j===2?.94:1)*(.78+(i%3)*.10);
+      c.push(k,k,k);}
+  });
+  for(let j=0;j<rings.length-1;j++)for(let i=0;i<N;i++){
+    const a=j*N+i,b=j*N+(i+1)%N;idx.push(a,a+N,b,b,a+N,b+N);
+  }
+  return geoFrom(p,c,idx).toNonIndexed();
+}
+function variedRocks(board,detail,items,shadow=true){
+  for(let i=0;i<3;i++)batch(board,rockGeo(30+i,3),mineral(detail),items.filter((_,k)=>k%3===i),shadow);
+}
+
 function batch(board,geom,material,items,shadow=true) {
-  if(!items.length){geom.dispose();if(!material.userData.shared)material.dispose();return;}
+  if(!items.length){if(!geom.userData.shared)geom.dispose();if(!material.userData.shared)material.dispose();return;}
   const m=new THREE.InstancedMesh(geom,material,items.length);
   const dummy=new THREE.Object3D();
   items.forEach((v,i)=>{
@@ -134,18 +152,24 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
   rim.receiveShadow=rim.castShadow=true;board.add(rim);
 
   // Geröll entlang des Randes, außerhalb der Eingabefläche.
-  const stones=[],plants=[],bushes=[],cliffPines=[],crystals=[];
+  const stones=[],plants=[],bushes=[],cliffPines=[],oakTrees=[],crystals=[];
   for(let i=0;i<170;i++){
     const z=(r()*2-1)*Z,side=r()<.5?-1:1, x=side*(widthAt(z)-.35+r()*.9);
     if(!clear(x,z,.35))continue;
-    const s=.13+r()*.44,tint=color(b.rock).lerp(white,.7);
+    const s=.14+r()*.45,tint=color(b.rock).lerp(white,.61);
     stones.push({x,y:-.08-r()*.15,z,sx:s*(.9+r()*.4),sy:s*(.52+r()*.62),sz:s,r:r()*TAU,color:tint.getHex()});
     // Short, broken pillars along the rock face, below the gameplay surface.
-    if(r()<.48){
-      const size=.27+r()*.39, yy=-.85-r()*.32;
-      stones.push({x:x+side*.19,y:yy,z,sx:size*.9,sy:.67+r()*.65,sz:size,r:r()*TAU,color:tint.getHex()});
+    if(r()<.58){
+      const size=.28+r()*.41, yy=-1.05-r()*.26;
+      stones.push({x:x+side*.28,y:yy,z,sx:size*.88,sy:.84+r()*.76,sz:size,r:r()*TAU,rz:(r()-.5)*.12,color:tint.getHex()});
     }
-    if(b.crystal&&r()<.23)crystals.push({x:x+side*.25,y:-.03,z,sx:.14+r()*.13,sy:.65+r()*.7,sz:.12+r()*.13,r:r()*TAU,rz:(r()-.5)*.35});
+    if(b.crystal&&r()<.15&&clear(x,z,.49)){
+      const h=.34+r()*.43;
+      for(let j=0;j<4;j++){
+        const a=j*TAU/3+r()*.3,scale=j===0?1:.45+r()*.3,d=j===0?0:.18+r()*.1;
+        crystals.push({x:x+side*.20+Math.cos(a)*d,y:h*scale*.41,z:z+Math.sin(a)*d,sx:.16*scale,sy:h*scale,sz:.15*scale,r:r()*TAU,rz:j===0?.04:Math.cos(a)*.35,rx:j===0?.03:Math.sin(a)*.35});
+      }
+    }
   }
   // Dichte Pflanzen zwischen Gebäuden und Wegen. Jede Instanz hält den
   // Sockel und die Laufbahn frei; keine Veränderung an den Koordinaten.
@@ -162,17 +186,25 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
     }
   }
   // Kleine Bäume nur auf dem Außenrand. Innen bleibt jede Position frei.
-  if(lush||b.snow)for(let i=0;i<40;i++){
+  if(lush||b.snow)for(let i=0;i<34;i++){
     const z=(r()*2-1)*Z,side=r()<.5?-1:1,x=side*(widthAt(z)-.41);
     if(Math.abs(z)<1.3||!clear(x,z,.60)||r()<.24)continue;
-    const s=.48+r()*.47;
-    cliffPines.push({x,y:-.04,z,sx:s,sy:s*(.92+r()*.25),sz:s,r:r()*TAU});
+    const s=.51+r()*.45;
+    const tree={x,y:-.04,z,sx:s,sy:s*(.92+r()*.25),sz:s,r:r()*TAU};
+    if(lush&&r()<.52)oakTrees.push(tree);else cliffPines.push(tree);
   }
-  batch(board,rockGeo(11,3),mineral(detail),stones);
+  variedRocks(board,detail,stones);
   batch(board,plantGeometry(.46,.29,3),plantMaterial('grass'),plants,false);
   batch(board,plantGeometry(.78,.51,3),plantMaterial('bush'),bushes,false);
-  batch(board,plantGeometry(1.13,2.1,3),plantMaterial(b.snow?'snow-spruce':'spruce'),cliffPines,false);
-  if(crystals.length)batch(board,new THREE.OctahedronGeometry(1),mat(b.crystal,{roughness:.28,metalness:.18,emissive:b.crystal,emissiveIntensity:.3,flatShading:true}),crystals);
+  const pineKind=b.snow?'snowPine':'pine',pine=glbVegetation(pineKind),oak=glbVegetation('oak');
+  // Close trees have bark, branches and solid crown volume; the distant
+  // forest remains inexpensive atlas billboards. No new gameplay obstacles.
+  if(pine)batch(board,pine.geometry,pine.material,cliffPines,true);
+  else batch(board,plantGeometry(1.13,2.1,3),plantMaterial(b.snow?'snow-spruce':'spruce'),cliffPines,false);
+  if(oak)batch(board,oak.geometry,oak.material,oakTrees,true);
+  else batch(board,plantGeometry(1.13,1.7,3),plantMaterial('spruce'),oakTrees,false);
+  if(crystals.length)batch(board,crystalGeo(),mat(b.crystal,{vertexColors:true,roughness:.23,metalness:.22,emissive:b.crystal,emissiveIntensity:.18,flatShading:true,side:THREE.DoubleSide}),crystals);
+
   // Fluss/Rinne liegt vollständig unter der Spielfläche. Der Shader ist bewusst statisch.
   if(b.water||b.lava) {
     const waterGeo=new THREE.PlaneGeometry(43,38,1,1);waterGeo.rotateX(-Math.PI/2);
@@ -189,6 +221,6 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
     cliffs.push({x,y:y+s*.35,z,sx:s*(.75+r()*.45),sy:s*(.9+r()*1.2),sz:s,r:r()*TAU,color:tint});
     cliffs.push({x:x+side*(.4+r()*.8),y:y+s*.12,z:z+.4+r()*.8,sx:s*.65,sy:s*.95,sz:s*.7,r:r()*TAU,color:tint});
   }
-  batch(board,rockGeo(31,5),mineral(detail),cliffs,false);
+  variedRocks(board,detail,cliffs,false);
   return widthAt(0);
 }

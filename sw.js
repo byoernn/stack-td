@@ -2,7 +2,7 @@
 // Alle Dateien kommen zuerst aus dem Cache. Eine neue Version ersetzt den Cache als Ganzes.
 // Nach jeder Änderung an einer Datei aus FILES: node tools/sw-hashes.mjs. Bei jeder Version den Cache-Namen anheben.
 const PREFIX = 'stacksiege-';
-const CACHE = PREFIX + 'v1.11.0';
+const CACHE = PREFIX + 'v1.11.1';
 // './' steht für index.html
 const FILES = [
   "js/gfx/diorama-glb.js",
@@ -28,6 +28,7 @@ const FILES = [
   "assets/models/tower-mage.glb",
   "assets/models/tower-poison.glb",
   "assets/models/troll.glb",
+  "assets/models/vegetation.glb",
 
   "./",
   "style.css",
@@ -133,7 +134,7 @@ const FILES = [
 
 // Fingerabdrücke (SHA-256, gekürzt), erzeugt mit tools/sw-hashes.mjs
 const HASHES = {
-  "js/gfx/diorama-glb.js": 'f416a169c2f9887f',
+  "js/gfx/diorama-glb.js": 'b00f177946befc45',
   "assets/models/atlas.jpg": 'c2f488f05a4ebcf6',
   "assets/models/bat.glb": 'b2ba665c8d8a44a7',
   "assets/models/castle.glb": '5cc875c90d3c35d7',
@@ -156,6 +157,7 @@ const HASHES = {
   "assets/models/tower-mage.glb": '5a0461ee0682e96a',
   "assets/models/tower-poison.glb": '90bf83ec997a4967',
   "assets/models/troll.glb": 'a1c4dedabd024209',
+  "assets/models/vegetation.glb": '59e071227c627c72',
   "./": 'addeb433280226f3',
   "style.css": '67932c4a885b4d62',
   "fonts/alegreya-sans-latin-1.woff2": 'b2a5a35a2563a2f9',
@@ -225,11 +227,11 @@ const HASHES = {
   "assets/art/surfaces/rock.webp": '7caf887c16f2a526',
   "assets/art/surfaces/snow.webp": 'c17e52a6c57a917e',
   "assets/art/surfaces/turf.webp": '5fb7a3f90d6e3fe6',
-  "js/gfx/landscape.js": '8b437da89b883c95',
+  "js/gfx/landscape.js": '1131f47e87c1cff4',
   "js/gfx/textures.js": '1e5335032cf125ed',
   "js/haptics.js": '11398e1f05e7fe21',
   "js/i18n.js": '83240bbff443ff6e',
-  "js/diag.js": '54d5b809280577d2',
+  "js/diag.js": '8244b8417a98d457',
   "vendor/truegames-core/client/diag.js": 'b7713e39cac0d0ad',
   "vendor/truegames-core/client/files.js": 'c314a6e13eabc805',
   "vendor/truegames-core/client/navigation.js": '305a28d5b728c529',
@@ -241,7 +243,7 @@ const HASHES = {
   "js/meta.js": '279812fbe0f6b506',
   "js/story.js": '3fd9e9ab27a69f76',
   "js/update.js": '2ac1e5e1a898c911',
-  "js/scene.js": '3023261f2e820b32',
+  "js/scene.js": '0b3cff5b921b532f',
   "vendor/three.module.min.js": '08fd7545d13d2c7f',
   "vendor/addons/postprocessing/Pass.js": 'b3c6128340eaa37e',
   "vendor/addons/postprocessing/UnrealBloomPass.js": '3bd23a1097af75c7',
