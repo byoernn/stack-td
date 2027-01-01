@@ -133,14 +133,18 @@ export function glbUnit(kind,pid){
 }
 export function glbTower(kind,level,pid){
   const a=models.get('tower-'+kind);if(!a)return null;
-  const g=new THREE.Group(),head=new THREE.Group(),base=meshOf(a.parts.get('base'),pid);
-  const k=1+(level-1)*.20, pivot=a.meta.headPivot;
-  base.scale.y=k;g.add(base);head.position.set(pivot[0],pivot[1]*k,pivot[2]);
-  const m=meshOf(a.parts.get('head'),pid);m.position.fromArray(pivot).multiplyScalar(-1);head.add(m);
-  // Level silhouette: larger weapon or crystal atop the growing base.
-  head.scale.setScalar(1+(level-1)*.047);g.add(head);
+  const L=Math.max(1,Math.min(5,Math.round(level)||1));
+  const bp=a.parts.get('base'+L), hp=a.parts.get('head'+L);
+  // Only the active stage is added/uploaded to the GPU: two meshes, shared
+  // with other towers of the same kind/stage. A failed/incomplete asset uses
+  // the existing procedural fallback.
+  if(!bp||!hp)return null;
+  const g=new THREE.Group(),head=new THREE.Group(),base=meshOf(bp,pid);
+  g.add(base);head.position.fromArray(hp.pivot);
+  const m=meshOf(hp,pid);m.position.fromArray(hp.pivot).multiplyScalar(-1);head.add(m);
+  g.add(head);
   if(kind==='mage'||kind==='frosttower')head.userData.spin=.7;
-  g.userData={head,cloths:[],spinners:[],glb:true};return g;
+  g.userData={head,cloths:[],spinners:[],glb:true,level:L,kind};return g;
 }
 export function glbCastle(pid){
   const a=models.get('castle');if(!a)return null;

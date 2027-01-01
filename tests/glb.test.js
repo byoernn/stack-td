@@ -42,7 +42,7 @@ test('22 lokale GLB-Modelle mit gültigen Zugriffen, Atlas und Offline-Cache',()
       for(const x of ['NORMAL','COLOR_0','TEXCOORD_0','_TEAM'])assert.equal(json.accessors[p.attributes[x]].count,pos.count,name);
     }
   }
-  assert.ok(bytes<3*1024*1024,'Alle 3D-Modelle und Atlas kleiner als 3 MiB');
+  assert.ok(bytes<4*1024*1024,'Alle 3D-Modelle inkl. 35 Turmstufen und Atlas kleiner als 4 MiB');
 });
 test('Ein Draw-Call pro Körper; Spielbewegungen und Burgschaden haben ihre Gelenke/Teile',()=>{
   for(const unit of units){
@@ -57,7 +57,23 @@ test('Ein Draw-Call pro Körper; Spielbewegungen und Burgschaden haben ihre Gele
   }
   for(const kind of towers){
     const {json}=readModel('tower-'+kind);
-    assert.deepEqual(json.nodes.map(n=>n.name),['base','head']);assert.ok(json.extras.triangles<4200);
+    assert.equal(json.extras.levels,5);
+    assert.deepEqual(json.nodes.map(n=>n.name),Array.from({length:5},(_,i)=>['base'+(i+1),'head'+(i+1)]).flat());
+    assert.deepEqual(json.scenes.map(s=>s.nodes),Array.from({length:5},(_,i)=>[i*2,i*2+1]));
+    const counts=new Set();let top=0;
+    for(let i=0;i<5;i++){
+      const parts=json.scenes[i].nodes.map(n=>json.meshes[json.nodes[n].mesh].primitives[0]);
+      const triangles=parts.reduce((sum,p)=>sum+json.accessors[p.indices].count/3,0);
+      assert.ok(triangles<4200,kind+' level '+(i+1));
+      counts.add(triangles);
+      const bounds=parts.map(p=>json.accessors[p.attributes.POSITION]);
+      const height=Math.max(...bounds.map(b=>b.max[1]));
+      assert.ok(height>top&&height<2.8,kind+' height '+height);top=height;
+      assert.ok(bounds.every(b=>b.min[0]>-.82&&b.max[0]<.82&&b.min[2]>-.82&&b.max[2]<.82),kind+' footprint');
+      const pivot=json.nodes[i*2+1].extras.pivot;
+      assert.ok(pivot[1]>0&&pivot[1]<height,kind+' pivot');
+    }
+    assert.equal(counts.size,5,kind+' geometry differs, not merely scale');
   }
   const {json}=readModel('castle');assert.deepEqual(json.nodes.map(n=>n.name),['wall','tower','roof','stump','keep','keepRoof']);
   assert.ok(json.extras.triangles<16000);

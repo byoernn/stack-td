@@ -564,7 +564,7 @@ export class Scene3D {
       }
       e.position.set(u.x * S, 0.03, u.z * S);
       if (u.dx || u.dz) { const target = Math.atan2(u.dx, u.dz); e.rotation.y += (((target - e.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10); }
-      animateUnit(e, t + u.uid, true, u.slow > 0);
+      animateUnit(e, t + u.uid, !(u.stun > 0), u.slow > 0, {distance:u.d*S, time:W.t, uid:u.uid, dt});
       // Treffer: kurz zusammenzucken
       const ud = e.userData; if (u.hp < ud.hp - 0.4) ud.flinch = 1; ud.hp = u.hp; ud.flinch = Math.max(0, ud.flinch - dt * 6);
       e.scale.set(ud.size * (1 + ud.flinch * 0.12), ud.size * (1 - ud.flinch * 0.16), ud.size * (1 + ud.flinch * 0.12)); ud.state = u;
