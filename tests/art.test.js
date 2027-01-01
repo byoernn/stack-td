@@ -16,10 +16,10 @@ test('Alle Basiskarten und Könige haben ein lokales, gecachtes WebP-Kartenbild'
   }
   assert.equal(ids.length,32);
 });
-test('Alle 8 Naturgrafiken liegen als WebP im Offline-Cache, Paket bleibt klein',()=>{
+test('Alle 9 Naturgrafiken liegen als WebP im Offline-Cache, Paket bleibt klein',()=>{
   const list=files(readFileSync(at('sw.js'),'utf8'));
   const all=['surfaces','plants','cards'].flatMap(dir=>readdirSync(at('assets/art/'+dir)).map(f=>'assets/art/'+dir+'/'+f));
-  assert.equal(all.length,40);
+  assert.equal(all.length,41);
   let size=0;
   for(const path of all){
     assert.ok(list.includes(path),path);

@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.11.4 – 01.01.2027
+
+- Neue lokal gespeicherte vertikale Schiefer-/Granittextur. Natürlichere zusammenhängende Felskanten mit Schichten und Moos-/Schneekappen, Uferbewuchs und dichterer Wald auf den Talhängen. Getönte flache Ufer, Felssickerbäche und helleres Wasser in den feuchten Landschaften.
+- Überarbeitetes Tageslicht, weichere Materialstruktur und getrennte Metall-/Schuppenoberflächen im vorhandenen GLB-Atlas ohne weitere Modellmaterialien; Spielregeln und Bau-/Wegkoordinaten bleiben unverändert.
+
 ## 1.11.3 – 01.01.2027
 
 - Überarbeitete Kreaturenproportionen, Rüstungen, Kristalle, Drachendetails und verzierte Ramme; alle 12 Monster-GLBs aktualisiert.

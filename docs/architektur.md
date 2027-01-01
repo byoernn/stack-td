@@ -1,6 +1,6 @@
 # Stack & Siege – Architektur
 
-Stand: 01.01.2027 · Status: zur Prüfung · Version 1.11.3 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
+Stand: 01.01.2027 · Status: zur Prüfung · Version 1.11.4 · Gliederung: arc42 · Schreibregeln: [schreibregeln.md](schreibregeln.md)
 
 Dieses Dokument beschreibt die Technik von Stack & Siege. Regeln, Bildschirme, KI und Inhalte beschreibt [spiel.md](spiel.md).
 
@@ -406,3 +406,5 @@ Ergebnis der Balancing-Simulation mit dem Bot. Der Bot spielt schwächer als ein
 ### Diorama-GLB
 
 `assets/models/` enthält 22 lokale glTF-2.0-Modelle und einen gemeinsamen Atlas. `js/gfx/diorama-glb.js` lädt sie vor dem ersten Feldaufbau mit Zeitgrenze und Ersatzmodellen. Ein skinned Mesh je Figur (max. 11 hierarchische Bones, geteilte Geometrie/Textur; weiche Gelenkgewichte für Haut/Flügel, starre Waffen und Panzerplatten), zweiteiliger Turm je Entwicklungsstufe (35 Modellvarianten in 7 GLB-Dateien, nur die aktive Stufe in der Szene) und modulare Schadensstufen für Burgen. Vordergrundbäume (Eiche, Fichte, Schneefichte) werden als instanzierte, texturierte GLB-Körper gezeichnet; die fernen Wälder bleiben gekreuzte Pflanzengrafiken. Kristalle und Felsformen nutzen ebenfalls Instanzen. Auf Low werden statische Gebäudeschatten zwischengespeichert und animierte Monsterschatten durch die vorhandenen Teamschimmer ersetzt. Schritt- und Radbewegungen folgen der zurückgelegten Wegstrecke; Knie werden mit einer analytischen Zwei-Bone-IK aus den Modellproportionen angesteuert. Flügelschläge und Schwanzbewegung folgen der Simulationszeit. Individuelle Angriffs- und Fallbewegungen sind zeitparametrisiert. Die Modellquelle liegt in `tools/build-diorama-glb.py`; Spielzustand und Kampfwerte bleiben unabhängig von Grafik-Assets.
+
+Die Landschaftsgeometrie verwendet eine zusammenhängende, neunlagige Felskante mit breiten Rissen und Moos-/Schneekappen. Der Wasser- bzw. Lavaverlauf wird auf einem einzelnen opaken, vertexfarbenen Gitter gezeichnet. Kristall und Zwilling erhalten gemeinsam je ein kleines statisches Mesh für zwei Felssickerbäche mit weich getönten Plungebecken. GLB-Metall- und Schuppenrauheit werden aus der vorhandenen Atlas-Kachel berechnet (keine weiteren Materialsektionen oder Texturabfragen). Die Oberflächen bleiben an den Bauplätzen und Wegen unverändert.

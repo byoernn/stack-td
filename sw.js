@@ -2,7 +2,7 @@
 // Alle Dateien kommen zuerst aus dem Cache. Eine neue Version ersetzt den Cache als Ganzes.
 // Nach jeder Änderung an einer Datei aus FILES: node tools/sw-hashes.mjs. Bei jeder Version den Cache-Namen anheben.
 const PREFIX = 'stacksiege-';
-const CACHE = PREFIX + 'v1.11.3';
+const CACHE = PREFIX + 'v1.11.4';
 // './' steht für index.html
 const FILES = [
   "js/gfx/diorama-glb.js",
@@ -96,6 +96,7 @@ const FILES = [
   "assets/art/plants/grass.webp",
   "assets/art/plants/snow-spruce.webp",
   "assets/art/plants/spruce.webp",
+  "assets/art/surfaces/cliff.webp",
   "assets/art/surfaces/dirt.webp",
   "assets/art/surfaces/rock.webp",
   "assets/art/surfaces/snow.webp",
@@ -135,7 +136,7 @@ const FILES = [
 
 // Fingerabdrücke (SHA-256, gekürzt), erzeugt mit tools/sw-hashes.mjs
 const HASHES = {
-  "js/gfx/diorama-glb.js": 'f1945ab4b7617b51',
+  "js/gfx/diorama-glb.js": 'd498d605382d3c75',
   "js/gfx/motion.js": 'f7ed83c28cff792e',
   "assets/models/atlas.jpg": 'c2f488f05a4ebcf6',
   "assets/models/bat.glb": '4f19f471757cf4bd',
@@ -225,15 +226,16 @@ const HASHES = {
   "assets/art/plants/grass.webp": '6cf62b30f68aa76d',
   "assets/art/plants/snow-spruce.webp": 'a12e3f8771815a22',
   "assets/art/plants/spruce.webp": '853da2999c749457',
+  "assets/art/surfaces/cliff.webp": 'b882900d6880d168',
   "assets/art/surfaces/dirt.webp": '54d089f326cdb559',
   "assets/art/surfaces/rock.webp": '7caf887c16f2a526',
   "assets/art/surfaces/snow.webp": 'c17e52a6c57a917e',
   "assets/art/surfaces/turf.webp": '5fb7a3f90d6e3fe6',
-  "js/gfx/landscape.js": '1131f47e87c1cff4',
-  "js/gfx/textures.js": '1e5335032cf125ed',
+  "js/gfx/landscape.js": '8345751176bc212e',
+  "js/gfx/textures.js": 'e10ff401dcab957b',
   "js/haptics.js": '11398e1f05e7fe21',
   "js/i18n.js": '83240bbff443ff6e',
-  "js/diag.js": 'e6b6e61627e7a5a0',
+  "js/diag.js": '6827452bdba18379',
   "vendor/truegames-core/client/diag.js": 'b7713e39cac0d0ad',
   "vendor/truegames-core/client/files.js": 'c314a6e13eabc805',
   "vendor/truegames-core/client/navigation.js": '305a28d5b728c529',
@@ -245,7 +247,7 @@ const HASHES = {
   "js/meta.js": '279812fbe0f6b506',
   "js/story.js": '3fd9e9ab27a69f76',
   "js/update.js": '2ac1e5e1a898c911',
-  "js/scene.js": '70c84fcd27590c30',
+  "js/scene.js": 'b5adb47892d30c6f',
   "vendor/three.module.min.js": '08fd7545d13d2c7f',
   "vendor/addons/postprocessing/Pass.js": 'b3c6128340eaa37e',
   "vendor/addons/postprocessing/UnrealBloomPass.js": '3bd23a1097af75c7',

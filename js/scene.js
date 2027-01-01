@@ -30,8 +30,8 @@ const WEATHER = {
 // Aussehen je Feld: Platten, Weg, Boden, Bäume, Himmel (oben, Mitte, Horizont), Nebel, Licht von vorn und Besonderheit am Rand.
 // Jede Landschaft hat eine eigene Farbe für Wege, Atmosphäre und Licht.
 const LOOK = {
-  kristall: { plate: 0x8c9ab4, road: 0xffe9c6, ground: 0x5c6880, tree: 0x8fa6c0, sky: [0x587a9b, 0x8cabc0, 0xc3d2d7], fog: 0x9caebd, key: 0xe2edff, pines: 120, dead: 8, graves: 6, shard: [0x9fe4ff, 0x2f9fe0, 1.1, 34] },
-  zwilling: { plate: 0x84977a, road: 0xf2dcb4, ground: 0x64755a, tree: 0x9fc090, sky: [0x526d7a, 0x91a99e, 0xc1c6b0], fog: 0x91a799, key: 0xe7f5e1, pines: 230, dead: 10, graves: 34 },
+  kristall: { plate: 0x8c9ab4, road: 0xffe9c6, ground: 0x5c6880, tree: 0x8fa6c0, sky: [0x587a9b, 0x8cabc0, 0xc3d2d7], fog: 0x9caebd, key: 0xe2edff, pines: 195, dead: 8, graves: 6, shard: [0x9fe4ff, 0x2f9fe0, 1.1, 34] },
+  zwilling: { plate: 0x84977a, road: 0xf2dcb4, ground: 0x64755a, tree: 0x9fc090, sky: [0x526d7a, 0x91a99e, 0xc1c6b0], fog: 0x91a799, key: 0xe7f5e1, pines: 270, dead: 10, graves: 34 },
   oedland:  { plate: 0xb8935f, road: 0xffe6bc, ground: 0x9a7a54, tree: 0xc0a070, sky: [0x7890a0, 0xbab5a4, 0xd4c19e], fog: 0xb7ad98, key: 0xffeed2, pines: 0, dead: 70, graves: 26 },
   flanke:   { plate: 0x8a716c, road: 0xffd8b4, ground: 0x5c4644, tree: 0x7c5c54, sky: [0x52606d, 0x857979, 0xb68b6f], fog: 0x867c77, key: 0xd9e4ed, pines: 50, dead: 44, graves: 10, shard: [0x3a2420, 0xe0440c, 0.75, 26] },
   dreizack: { plate: 0xb4c4da, road: 0xf2dcc0, ground: 0xa0b2cc, tree: 0xd0e4f6, sky: [0x6689b1, 0xa4bacd, 0xdbe5ec], fog: 0xb7c9da, key: 0xeef4ff, pines: 180, dead: 14, graves: 6, shard: [0xd8f2ff, 0x3f7ca8, 0.4, 16] },
@@ -43,8 +43,8 @@ const VignetteShader = {
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float time; varying vec2 vUv;
     void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 d = vUv - 0.5;
-      float v = smoothstep(0.9, 0.2, length(d * vec2(1.15, 1.0)));
-      c.rgb *= mix(0.83, 1.0, v);
+      float v = (1.0 - smoothstep(0.20, 0.90, length(d * vec2(1.15, 1.0))));
+      c.rgb *= mix(0.90, 1.0, v);
       float n = fract(sin(dot(vUv * 731.0 + time, vec2(12.9898, 78.233))) * 43758.5453);
       c.rgb += (n - 0.5) * 0.004;
       c.rgb = mix(c.rgb, c.rgb * vec3(1.02, 1.0, 0.98), 0.3);
@@ -96,13 +96,13 @@ export class Scene3D {
     this.canvas = canvas;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
         r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.94;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.04;
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(FOG);
     this.scene.fog = new THREE.FogExp2(FOG, 0.03);
     const pm = new THREE.PMREMGenerator(r);
     this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.25;
+    this.scene.environmentIntensity = 0.42;
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 400);
     const wide = canvas.clientWidth > canvas.clientHeight * 1.15;
     this.camera.position.set(wide ? 15 : 0, wide ? 10.6 : 15, wide ? 6 : 14);
@@ -110,13 +110,13 @@ export class Scene3D {
     c.target.set(0, 0, 0.6); c.enablePan = false; c.enableDamping = true;
     c.minPolarAngle = 0.25; c.maxPolarAngle = 1.25; c.minDistance = 8; c.maxDistance = 42;
     // Warmes Sonnenlicht, kühles Fülllicht und Himmelsreflexe
-    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x514b39, 0.57); this.scene.add(this.hemi);
-    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 2.85);
-    sun.position.set(-11, 12, 6); sun.castShadow = true;
+    this.hemi = new THREE.HemisphereLight(0xd2e5f3, 0x655b47, 0.76); this.scene.add(this.hemi);
+    const sun = this.sun = new THREE.DirectionalLight(0xffefd0, 2.65);
+    sun.position.set(-8, 15, 10); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
     Object.assign(sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 45 });
     this.scene.add(sun);
-    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.27); moon.position.set(5, 13, 10); this.scene.add(moon);
+    const moon = this.key = new THREE.DirectionalLight(0xdfe8ff, 0.49); moon.position.set(5, 13, 10); this.scene.add(moon);
     this.sky = skyDome(); this.scene.add(this.sky);
     this.board = new THREE.Group(); this.scene.add(this.board);
     this.dyn = new THREE.Group(); this.scene.add(this.dyn);
@@ -272,9 +272,9 @@ export class Scene3D {
     const biome=BIOMES[G.mapId]||BIOMES.kristall;
     this.sun.color.set(biome.light); this.hemi.color.set(biome.ambient);
     const terrainMap=this.landDetail.surface[biome.snow?'snow':biome.lava?'rock':G.mapId==='oedland'?'dirt':'turf'];
-    this.groundMat.map=terrainMap;this.groundMat.bumpMap=terrainMap;this.groundMat.bumpScale=.035;
+    this.groundMat.map=terrainMap;this.groundMat.bumpMap=terrainMap;this.groundMat.bumpScale=.018;
     this.groundMat.color.set(0xffffff).lerp(new THREE.Color(biome.earth),.32);
-    this.fogBase *= .68;
+    this.fogBase *= .86;
     this.emberPts.material.size *= .55;
     this.runeTex ||= T.runeRingTex();
     const edgeWidth=buildLandscape(this.board,G,map.rows,lanes(G.mapId),S,this.landDetail);
@@ -284,7 +284,7 @@ export class Scene3D {
       o.rotation.y=Math.PI/4; this.board.add(o);
     }
     // Pflasterwege mit Randsteinen
-    const curbs = [], roadMat = M.cobble.clone(); roadMat.userData = {}; roadMat.map=this.landDetail.surface.dirt;roadMat.bumpMap=this.landDetail.surface.dirt;roadMat.color.set(G.mapId==='flanke'?0xb19a86:biome.snow?0xe0e7e9:0xe9d8bd);roadMat.bumpScale=.08;
+    const curbs = [], roadMat = M.cobble.clone(); roadMat.userData = {}; roadMat.map=this.landDetail.surface.dirt;roadMat.bumpMap=this.landDetail.surface.dirt;roadMat.color.set(G.mapId==='flanke'?0xb19a86:biome.snow?0xe0e7e9:0xe9d8bd);roadMat.bumpScale=.032;
     for (const L of lanes(G.mapId)) {
       const pts = [];
       for (let i = 1; i < L.pts.length; i++) {
@@ -335,10 +335,10 @@ export class Scene3D {
       const l = new THREE.PointLight(0xff8a3a, 2, 4, 1.8); l.position.set(x, 1.3, z); this.scene.add(l); this.lights.push(l);
     }
     // Wald, Felsen, Ruinen, Gräber
-    const scatter = (geo, mat, n, rmin, rmax, smin, smax, avoid) => {
+    const scatter = (geo, mat, n, rmin, rmax, smin, smax, avoid, concentrated=false) => {
       const im = new THREE.InstancedMesh(geo, mat, n); let k = 0;
       for (let i = 0; i < n * 4 && k < n; i++) {
-        const a = rnd() * Math.PI * 2, d = rmin + rnd() * (rmax - rmin), x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d;
+        const a = rnd() * Math.PI * 2, d = rmin + Math.pow(rnd(),concentrated?2.1:1) * (rmax - rmin), x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d;
         if (avoid && avoid(x, z)) continue;
         const y = valleyHeight(x,z);
         q.setFromAxisAngle(up, rnd() * 6.3); const s = smin + rnd() * (smax - smin); sc.set(s, s * (0.85 + rnd() * 0.3), s);
@@ -348,13 +348,14 @@ export class Scene3D {
     };
     const vc = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: 0xffffff }), rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, color: look.ground });
     const nearCastle = (x, z) => Math.abs(x) < 3 && Math.abs(z) > 6 && Math.abs(z) < 11;
-    if (look.pines) scatter(plantGeometry(1.32,2.25,3), plantMaterial(biome.snow?'snow-spruce':'spruce'), look.pines, 10.5, 37, 1.25, 2.5, nearCastle);
+    if (look.pines) scatter(plantGeometry(1.32,2.25,3), plantMaterial(biome.snow?'snow-spruce':'spruce'), look.pines, 11.5, 37, 1.25, 2.5, (x,z)=>nearCastle(x,z)||((biome.water||biome.lava)&&valleyHeight(x,z)<-1.65), true);
     scatter(deadTreeGeometry(), vc, look.dead, 10, 22, 1, 1.8, nearCastle);
-    scatter(rockGeo(7,3),new THREE.MeshStandardMaterial({vertexColors:true,map:this.landDetail.surface.rock,bumpMap:this.landDetail.surface.rock,bumpScale:.08,roughness:.95,color:0xbdb6a9}),40,10.6,29,.28,.8,nearCastle);
+    scatter(rockGeo(7,3),new THREE.MeshStandardMaterial({vertexColors:true,map:this.landDetail.surface.rock,bumpMap:this.landDetail.surface.rock,bumpScale:.025,roughness:.9,color:0xdfdcd1}),40,10.6,29,.28,.8,nearCastle);
     scatter(graveGeometry(), rock, look.graves, 9.6, 14, 0.9, 1.3, (x, z) => z > -4 || nearCastle(x, z));
     if (look.shard) { const [color, emissive, emissiveIntensity, n] = look.shard; scatter(shardGeometry(), new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, roughness: 0.25, flatShading: true }), n, 9.2, 17, 0.7, 1.7, nearCastle); }
     for (let i = 0; i < 4; i++) {
-      const a = rnd() * Math.PI * 2, d = 10 + rnd() * 3, x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d;
+      const a = rnd() * Math.PI * 2, d = 10 + rnd() * 3; let x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d;
+      if(biome.water||biome.lava)for(let k=0;k<7&&valleyHeight(x,z)<-1.58;k++){x*=1.08;z*=1.08;}
       if (nearCastle(x, z)) continue;
       const p = i<2 ? ruinArchModel(rnd) : pillarModel(rnd); p.position.set(x, valleyHeight(x,z), z); this.board.add(p);
     }
@@ -670,7 +671,7 @@ export class Scene3D {
     const W = 360, H = 264;
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setSize(W, H, false); r.setPixelRatio(1);
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.94;
+    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.04;
     const scene = new THREE.Scene();
     const pm = new THREE.PMREMGenerator(r);
     scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.65;
