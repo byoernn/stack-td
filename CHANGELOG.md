@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.11.3 – 01.01.2027
+
+- Überarbeitete Kreaturenproportionen, Rüstungen, Kristalle, Drachendetails und verzierte Ramme; alle 12 Monster-GLBs aktualisiert.
+- Hierarchische Gelenke für Knie, Ellbogen, Köpfe, Flügelspitzen und Drachenschwanz; weiche Vertexgewichte und analytische Bein-IK. Individuelle Angriffsbewegungen. Ein Körpermesh je Kreatur, keine Änderungen an Spielregeln oder Balance.
+
 ## 1.11.2 – 01.01.2027
 
 - 35 eigenständige Turm-Entwicklungsstufen mit wachsender Architektur, zusätzlichen Waffen und Kristallen, je zwei sichtbaren Meshes.
