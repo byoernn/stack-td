@@ -129,8 +129,8 @@ def rnorm(v,f):
 # Model pieces: UVs confined to one atlas tile; vertex colour contains hand
 # painted shading, highlights, and team mask. All pieces share ONE material.
 class Part:
-    def __init__(self,name,pivot=(0,0,0),parent=None):
-        self.name=name;self.pivot=pivot;self.parent=parent;self.pieces=[];self.flex=None
+    def __init__(self,name,pivot=(0,0,0),parent=None,grid=4):
+        self.name=name;self.pivot=pivot;self.parent=parent;self.pieces=[];self.flex=None;self.grid=grid
     def add(self,m,tile,tint=WHITE,team=False,flat=False,blend=False):
         self.pieces.append((m,tile,tint,team,flat,blend));return self
     def bend(self,child,axis,width):
@@ -147,7 +147,7 @@ class Part:
             u=(v[:,0]-mi[0])/extent[0];w=(v[:,1]-mi[1])/extent[1]
             if extent[1]<extent[2]*.55:w=(v[:,2]-mi[2])/extent[2]
             u=.035+.93*u;w=.035+.93*(1-w)
-            uvv=np.column_stack(((tile%4+u)/4,(tile//4+w)/4))
+            uvv=np.column_stack(((tile%self.grid+u)/self.grid,(tile//self.grid+w)/self.grid))
             rand=.93+.07*np.sin(v[:,0]*29+v[:,1]*19+v[:,2]*31)
             shade=np.clip(.86+.14*n[:,1]+.06*n[:,2]+.07*np.sin(v[:,1]*13+v[:,0]*5),.67,1.)
             color=np.clip(np.array(tint)[None,:]*shade[:,None]*rand[:,None],0,1)
@@ -165,8 +165,8 @@ class Part:
         return (arr,np.array(nor),np.array(uv),np.array(col),np.array(teams),np.array(idx),np.array(joints),np.array(weights))
 
 class GLB:
-    def __init__(self,name):
-        self.data=bytearray();self.g={'asset':{'version':'2.0','generator':'Stack & Siege original sculpt atelier / Blender 4.x'},'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],'buffers':[{}],'bufferViews':[],'accessors':[],'images':[{'uri':'atlas.jpg'}],'textures':[{'source':0,'sampler':0}],'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}],'materials':[{'name':'Diorama shared diffuse','pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0,'roughnessFactor':.86},'doubleSided':True}]}
+    def __init__(self,name,atlas='atlas.jpg'):
+        self.data=bytearray();self.g={'asset':{'version':'2.0','generator':'Stack & Siege original sculpt atelier / Blender 4.x'},'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],'buffers':[{}],'bufferViews':[],'accessors':[],'images':[{'uri':atlas}],'textures':[{'source':0,'sampler':0}],'samplers':[{'magFilter':9729,'minFilter':9987,'wrapS':33071,'wrapT':33071}],'materials':[{'name':'Diorama shared diffuse','pbrMetallicRoughness':{'baseColorTexture':{'index':0},'metallicFactor':0,'roughnessFactor':.86},'doubleSided':True}]}
         self.name=name
     def acc(self,arr,dtype,comp,typ,normalized=False,bounds=False,target=None,stride=None):
         a=np.asarray(arr,dtype=dtype);off=len(self.data);self.data.extend(a.tobytes());self.data.extend(b'\x00'*(-len(self.data)%4));view={'buffer':0,'byteOffset':off,'byteLength':a.nbytes}
@@ -771,61 +771,157 @@ def tower_stage(kind,L):
 def tower(kind):
     parts=[part for L in range(1,6) for part in tower_stage(kind,L)]
     GLB('tower-'+kind).static(parts,{'kind':kind,'levels':5},stages=True)
+# Castle-only lightweight ashlar: broad beveled face with no hidden back.
+# The continuous wall core seals all mortar joints. Ten triangles per exposed stone.
+def ashlar(c,s,rot=0,seed=1):
+    r=random.Random(seed);w,h,d=np.array(s)*.5
+    xy=[(-w,-h),(w,-h),(w,h),(-w,h)]
+    V=[(x,y,-d*.5) for x,y in xy]+[(x*.92+r.uniform(-.006,.006),y*.85+r.uniform(-.004,.004),d+r.uniform(-.007,.007)) for x,y in xy]
+    F=[(4,5,6),(4,6,7)]
+    for j in range(4):
+        k=(j+1)%4;F.extend([(j,k,j+4),(k,k+4,j+4)])
+    return trans(raw(V,F),c,rot=rot)
+def joinPart(dst,src,angle=0,offset=(0,0,0)):
+    for shape,tile,tint,team,flat,blend in src.pieces:
+        dst.add(trans(shape,offset,rot=angle),tile,tint,team,flat,blend)
+def castle_block(c,s,bevel=.13,rot=0,seed=1):
+    return block(c,s,bevel,rot,jitter=.001,seed=seed)
+def castle_banner(p,x,y,z,w=.30,h=.54):
+    # Cloth hangs as a pointed pennant with sculpted folds, gold edging and
+    # a raised, original diamond-and-chevron clasp in the same mesh.
+    p.add(castle_block((x,y+.018,z), (w+.06,.035,.048),.15),GOLD,(.88,.75,.49))
+    p.add(ribbon([(x,y,z,w*.5),(x,y-h*.39,z+.015,w*.5),(x,y-h*.82,z+.008,w*.48),(x,y-h,z,.018)],w*.5,.014),CLOTH,(1,1,1),True)
+    for side in [-1,1]:
+        p.add(curve([(x+side*w*.49,y-.025,z+.018),(x+side*w*.49,y-h*.78,z+.022),(x,y-h,z+.018)],[.011,.010,.008],5),GOLD,(.88,.76,.53))
+    emblem=[(x,y-h*.29,z+.035),(x+w*.19,y-h*.44,z+.035),(x,y-h*.62,z+.035),(x-w*.19,y-h*.44,z+.035)]
+    p.add(polyplate(emblem,.008),GOLD,(1,.91,.65))
+def gate_portal(p,z=.76,w=.64,h=.89,base=.07):
+    # True semicircular upper gate instead of a rectangle under loose blocks.
+    rad=w*.46;spring=base+h-rad;pts=[(-rad,base,z),(rad,base,z),(rad,spring,z)]
+    pts.extend((rad*cos(j*pi/10),spring+rad*sin(j*pi/10),z) for j in range(1,11))
+    p.add(polyplate(pts,.027),WOOD,(.55,.47,.35),flat=False)
+    for j in range(7):
+        x=(j-3)*rad*.26;top=spring+sqrt(max(0,rad*rad-x*x))-.045
+        p.add(castle_block((x,(base+top)/2,z+.034),(.018,top-base,.018),.02),IRON,(.51,.49,.42))
+    for yy in [base+.18,spring-.07]:
+        p.add(castle_block((0,yy,z+.043),(rad*1.83,.038,.027),.05),IRON,(.65,.62,.48))
+    # Radial tapered voussoirs follow the arch; shared plane and depth.
+    for j in range(9):
+        a=j*pi/9;b=(j+1)*pi/9;ri=rad+.012;ro=rad+.124
+        q=[(ri*cos(a+.014),spring+ri*sin(a+.014),z+.08),(ro*cos(a+.014),spring+ro*sin(a+.014),z+.08),(ro*cos(b-.014),spring+ro*sin(b-.014),z+.08),(ri*cos(b-.014),spring+ri*sin(b-.014),z+.08)]
+        p.add(polyplate(q,.052),ROCK,(.94+.07*sin(j*2.7),.91,.85))
+    for side in [-1,1]:
+        for j in range(4):
+            p.add(ashlar((side*(rad+.065),base+(j+.5)*(spring-base)/4,z+.055),(.138,(spring-base)/4*.95,.115),seed=j+36),ROCK,(.95,.91,.86))
+        p.add(castle_block((side*(rad+.083),base+.035,z+.06),(.19,.10,.19),.16),ROCK,(.89,.85,.77))
+def castle_facing(p,length,z,gate=False):
+    for k in range(5):
+        y=.12+k*.178
+        n=10 if length>1.8 else 7
+        for j in range(n):
+            x=(j-(n-1)/2+(k%2)*.37)*length/n
+            if abs(x)+length/n*.5>length*.51 or (gate and abs(x)<.41 and y<.89):continue
+            tint=.88+.16*(.5+.5*sin(k*7.2+j*3.1))
+            p.add(ashlar((x,y,z),(length/n*.99,.175,.09),seed=k*31+j),ROCK,(tint,tint*.98,tint*.94))
+    p.add(castle_block((0,.075,z), (length+.10,.12,.17),.10),ROCK,(.82,.80,.76))
+    p.add(castle_block((0,1.00,z), (length+.11,.12,.21),.12),ROCK,(.91,.89,.83))
+    for x in np.linspace(-length*.43,length*.43,6 if length>1.8 else 4):
+        p.add(castle_block((x,1.15,z),(.20,.24,.25),.12),ROCK,(.92,.89,.83))
+        p.add(castle_block((x,1.279,z),(.226,.055,.276),.14),ROCK,(1,.96,.89))
+    if gate:
+        gate_portal(p,z+.066)
+        for side in [-1,1]:
+            castle_banner(p,side*.77,.92,z+.17,.30,.57)
+            # lantern enclosure and warm glass/torch, all baked into wall mesh.
+            x=side*.51;p.add(castle_block((x,.57,z+.14),(.07,.15,.08),.09),IRON)
+            p.add(ell((x,.65,z+.19),(.036,.077,.034),6,4),BONE,(1,.49,.12))
+            p.add(castle_block((x,.72,z+.19),(.10,.033,.10),.12),GOLD,(.86,.68,.39))
+def slit(p,y,z,w=.082,h=.25):
+    p.add(ashlar((0,y,z), (w+.055,h+.05,.04),seed=12),ROCK,(.85,.85,.78))
+    p.add(castle_block((0,y,z+.035),(w,h,.026),.05),IRON,(.15,.17,.18))
+    p.add(castle_block((0,y-h*.48,z+.055),(w+.11,.056,.09),.12),ROCK,(.94,.91,.85))
 def castle():
     wall=Part('wall');p=Part('tower');roof=Part('roof');keep=Part('keep');kr=Part('keepRoof');st=Part('stump')
-    # Long curtain walls, ashlar courses, arched wooden gates; roofs are
-    # separate nodes for the existing damage states.
-    for z in [-.68,.68]:
-        for side in [-1,1]:
-            wall.add(block((side*.67,.43,z),(.78,.86,.16),.15),STONE,(.67,.67,.67))
-        wall.add(block((0,.81,z),(.78,.20,.16),.15),STONE,(.67,.67,.67))
-        for k in range(5):
-            for j in range(11):
-                x=(j-5+(k%2)*.35)*.19
-                if abs(x)<.31 and k<4:continue
-                wall.add(facing_block((x,.10+k*.17,z),(.194,.17,.21),pi if z<0 else 0,j+31*k),ROCK)
-        a=Part('arch')
-        arch(a,0,.01,.79,.64,.80)
-        for shape,tile,tint,team,flat in a.pieces:
-            if z<0:shape=trans(shape,rot=pi)
-            wall.add(shape,tile,tint,team,flat)
-        for j in range(6):
-            wall.add(block(((j-2.5)*.37,.99,z),(.23,.22,.23),.21,jitter=.002),STONE)
-        for s in [-1,1]:
-            wall.add(ribbon([(s*.78,.90,z*1.22,.13),(s*.78,.53,z*1.26,.13),(s*.78,.39,z*1.23,.04)],.12,depth=.019),CLOTH,TEAM,True)
-            wall.add(block((s*.78,.92,z*1.20),(.29,.042,.08),.19),GOLD)
-    masonry(p,.42,1.35,(0,0,0),8,10,.05)
-    cyl(p,(0,.10,0),.47,.45,.20,STONE);cyl(p,(0,1.27,0),.45,.46,.12,STONE)
-    battlement(p,.47,1.42,8)
+    # Four closed curtain walls, real raised parapets and an arched gate.
+    for z in [-.69,.69]:
+        for side in [-1,1]:wall.add(castle_block((side*.67,.45,z),(.78,.90,.20),.09),STONE,(.83,.82,.77))
+        wall.add(castle_block((0,.95,z),(.80,.19,.20),.09),STONE,(.80,.79,.74))
+    for x in [-1.10,1.10]:wall.add(castle_block((x,.48,0),(.17,.96,1.36),.10),STONE,(.83,.81,.76))
+    facade=Part('gate');castle_facing(facade,2.18,.74,True)
+    for angle in [0,pi]:joinPart(wall,facade,angle)
+    sides=Part('curtain');castle_facing(sides,1.42,1.10,False)
+    for angle in [pi/2,-pi/2]:joinPart(wall,sides,angle)
+    wall.add(castle_block((0,.96,0),(2.12,.09,1.39),.07),STONE,(.86,.84,.80))
+    # Octagonal stone turrets with flared base and supported upper gallery.
+    cyl(p,(0,.68,0),.43,.365,1.36,STONE,12,(.82,.81,.77))
+    for k in range(8):
+        y=.095+k*.155;rr=.435-.064*(k+.5)/8
+        for j in range(10):
+            a=2*pi*(j+.5*(k%2))/10;v=.83+.17*(.5+.5*sin(k*6.7+j*2.6))
+            p.add(ashlar((sin(a)*(rr-.025),y,cos(a)*(rr-.025)),(2*pi*rr/10*.99,.155,.074),a,k*21+j),ROCK,(v,v*.98,v*.95))
+    for y,rb,rt,h in [(.09,.49,.46,.18),(.27,.44,.41,.09),(1.22,.39,.45,.13),(1.39,.45,.49,.15),(1.49,.50,.50,.10)]:
+        cyl(p,(0,y,0),rb,rt,h,ROCK,12,(.94,.92,.86))
+    for j in range(8):
+        a=j*pi/4
+        p.add(castle_block((sin(a)*.407,1.285,cos(a)*.407),(.13,.21,.17),.12,a),ROCK,(.82,.79,.74))
     for j in range(4):
-        an=j*pi/2
-        w=Part('window');arch(w,0,.73,.407,.115,.27)
-        for shape,tile,tint,team,flat in w.pieces:p.add(trans(shape,rot=an),tile,tint,team,flat)
-    # Sloped shingle roof with visible overlapping rings, less oversized blue cone.
-    for k in range(6):
-        y=1.53+k*.125;rr=.44*(1-k/6)
-        roof.add(profile(0,0,[(y,rr+.018,rr+.018,0),(y+.05,rr,rr,0),(y+.148,max(.014,rr*.79),max(.014,rr*.79),0)],16,.018,k),ROOF,(.90,.90,.96),True)
-    roof.add(curve([(0,2.25,0),(0,2.43,0)],[.026,.004],8),GOLD)
-    for k in range(9):
-        a=k*2*pi/9;st.add(ico_rock((sin(a)*.32,1.45+.03*(k%3),cos(a)*.32),(.11,.12,.10),k,1),ROCK,flat=True)
-    keep.add(block((0,1.04,0),(.96,2.08,.96),.10),STONE,(.70,.70,.70))
-    for k in range(9):
+        w=Part('slit');slit(w,.96,.405,.075,.29);joinPart(p,w,j*pi/2)
+    for angle in [0,pi]:
+        flag=Part('towerShield');castle_banner(flag,0,.76,.427,.25,.44);joinPart(p,flag,angle)
+    # Open fighting platforms, prominent merlons and a small team pennant
+    # replace the heavy conical roofs. The entire top still falls as one part.
+    cyl(roof,(0,1.55,0),.49,.49,.09,ROCK,12,(.92,.90,.86))
+    for j in range(8):
+        a=j*pi/4;x,z=sin(a)*.425,cos(a)*.425
+        roof.add(castle_block((x,1.69,z),(.19,.23,.17),.14,a),ROCK,(.94,.91,.84))
+        roof.add(castle_block((x,1.815,z),(.213,.055,.193),.10,a),ROCK,(1,.97,.90))
+    roof.add(tube((0,1.57,0),(0,2.42,0),.020,.012,6),WOOD,(.78,.65,.44))
+    roof.add(ell((0,2.43,0),(.038,.044,.038),6,4),GOLD)
+    # Wavy forked silhouette, local mast on x=0, same geometry per turret.
+    verts=[];faces=[]
+    for i in range(5):
+        x=i*.101
+        for q in range(3):
+            y=2.35-q*.101+(i*.010 if q==2 else 0)
+            if i==4 and q==1:x0=x-.075
+            else:x0=x
+            verts.append((x0,y,.034*sin(i*1.9+q*.5)*(i/4)))
+        if i<4:
+            for q in range(2):
+                k=i*3+q;faces.extend([(k,k+3,k+1),(k+1,k+3,k+4)])
+    roof.add(raw(verts,faces),CLOTH,(1,1,1),True)
+    for j in range(7):
+        a=j*2*pi/7;st.add(ico_rock((sin(a)*.34,1.53+.035*(j%3),cos(a)*.34),(.13,.14,.12),j,1),ROCK,flat=True)
+    # Tall square keep with solid quoins, narrow gothic openings, heraldry
+    # and a compact hip roof. Its footprint and maximum height remain fixed.
+    keep.add(castle_block((0,1.05,0),(.92,2.10,.92),.09),STONE,(.84,.82,.79))
+    for k in range(8):
+        y=.13+k*.244
         for j in range(4):
-            for s in [-1,1]:
-                y=.13+k*.222;x=(j-1.5+(k%2)*.2)*.24
-                keep.add(facing_block((x,y,s*.49),(.245,.218,.14),pi if s<0 else 0,k*36+j),ROCK)
-                keep.add(facing_block((s*.49,y,x),(.245,.218,.14),s*pi/2,k*36+j+2),ROCK)
-    for s in [-1,1]:
-        for z in [-.5,.5]:
-            keep.add(block((s*.51,1.04,z),(.14,2.08,.14),.20,jitter=.002),STONE)
-    for z in [-.57,.57]:
-        a=Part('keepArch');arch(a,0,1.19,.56,.22,.58)
-        for shape,tile,tint,team,flat in a.pieces:keep.add(trans(shape,rot=pi if z<0 else 0),tile,tint,team,flat)
-    for k in range(5):
-        y=2.04+k*.17;w=.66*(1-k/5)
-        kr.add(profile(0,0,[(y,w,w,0),(y+.06,w*.97,w*.97,0),(y+.19,max(.012,w*.78),max(.012,w*.78),0)],4),ROOF,TEAM,True)
-    kr.add(curve([(0,2.95,0),(0,3.15,0)],[.037,.005],8),GOLD)
-    GLB('castle').static([wall,p,roof,st,keep,kr],{'kind':'castle'})
+            xx=(j-1.5+(k%2)*.20)*.231
+            for angle in [0,pi/2,pi,-pi/2]:
+                keep.add(ashlar((xx,y,.46),(.235,.238,.080),seed=k*29+j+int(angle*10)),ROCK,(.89+.10*sin(k*2.3+j),.88,.83))
+                # rotate the freshly added face around keep centre
+                m,tile,tint,team,flat,blend=keep.pieces[-1];keep.pieces[-1]=(trans(m,rot=angle),tile,tint,team,flat,blend)
+    for x in [-.46,.46]:
+        for z in [-.46,.46]:
+            for k in range(6):
+                keep.add(castle_block((x,.15+k*.334,z),(.16,.33,.16),.15),ROCK,(.97,.94,.87))
+    for k in [.16,1.66,2.06]:
+        keep.add(castle_block((0,k,0),(1.05,.10,1.05),.13),ROCK,(.94,.91,.85))
+    for an in [0,pi/2,pi,-pi/2]:
+        panel=Part('keepPanel');slit(panel,1.81,.507,.12,.25)
+        slit(panel,1.19,.507,.12,.43)
+        if an in [0,pi]:castle_banner(panel,0,1.47,.59,.35,.72)
+        joinPart(keep,panel,an)
+    # Continuous four-sided hip with real eaves, overlapping shingle strips
+    # and a finial; the shared roof atlas provides the small slate relief.
+    for j in range(8):
+        y=2.10+j*.112;r=.73*(1-j/8)
+        m=profile(0,0,[(y,r+.018,r+.018,0),(y+.035,r,r,0),(y+.145,max(.024,r-.090),max(.024,r-.090),0)],4)
+        kr.add(trans(m,rot=pi/4),ROOF,(.90,.92,.97),True)
+    kr.add(tube((0,2.98,0),(0,3.15,0),.031,.006,8),GOLD,(1,.86,.54))
+    GLB('castle').static([wall,p,roof,st,keep,kr],{'kind':'castle','style':'fortified-ward'})
 def rocks():
     pp=[]
     for i in range(3):
@@ -836,46 +932,72 @@ def rocks():
             p.add(ico_rock((sin(a)*.42,-.05+k*.13,cos(a)*.38),(.51,.68-.1*k,.45),33+k+7*i,1),ROCK,flat=True)
     GLB('rocks').static(pp,{'kind':'rocks'})
 
+# Trees use a tiny separate 2x2 material atlas: bark, oak leaves, spruce
+# needles and snow-laden spruce. Existing creature/stone atlas stays unchanged.
+BARK,LEAVES,NEEDLES,SNOW_NEEDLES=range(4)
+def leaf_lobe(c,s,seed):
+    r=random.Random(seed);x,y,z=c;rx,ry,rz=s
+    # Deform smooth crown lobes as organic leaves, never as stratified rock.
+    return sweep([((x-.05*rx,y-ry*.68,z),rx*.45,rz*.45),
+                  ((x,y-ry*.08,z),rx,rz),
+                  ((x+.09*rx,y+ry*.81,z-.10*rz),rx*.60,rz*.57)],7,.15,seed)
+def spruce_spray(y,rad,a,width,seed):
+    # A tapered, three-dimensional branch spray, with thick raised needle
+    # ridge, drooping tip and asymmetric sides. Overlapping radial sprays
+    # make a porous natural silhouette rather than a stack of cones.
+    r=random.Random(seed);v=[]
+    sections=[(.06,.22,.03),(.35,.91,.10),(.72,.60,.015),(1.0,.03,-.15)]
+    for t,w,dy in sections:
+        for side in [-1,0,1]:
+            xx=side*width*w*(.90+r.random()*.20)
+            yy=y+dy*rad+(1-abs(side))*.14*rad
+            zz=t*rad
+            v.append((xx,yy,zz))
+    f=[]
+    for j in range(3):
+        for i in range(2):
+            k=j*3+i;f.extend([(k,k+1,k+3),(k+1,k+4,k+3)])
+    # Folded solid lower edge and ridge with just six additional faces.
+    for j in range(3):
+        k=j*3;f.extend([(k,k+3,k+2),(k+2,k+3,k+5)])
+    return trans(raw(v,f),rot=a)
 def vegetation():
-    # Textured, truly three-dimensional foreground foliage. The crown is
-    # composed of irregular lobes at several heights, not intersecting cards.
     pp=[]
     for name in ('oak','pine','snowPine'):
-        p=Part(name);pp.append(p)
+        p=Part(name,grid=2);pp.append(p)
         r=random.Random(310 if name=='oak' else 421)
         if name=='oak':
-            p.add(curve([(0,0,0),(.03,.38,.03),(-.035,.85,0),(.075,1.3,-.03)],[.105,.075,.050,.022],9,.06),WOOD,(.8,.72,.58))
-            for j in range(7):
-                a=j*2.399; x,z=sin(a)*(.34+r.random()*.15),cos(a)*(.34+r.random()*.15); y=1.05+r.random()*.2
-                p.add(curve([(0,.51+j*.065,0),(x*.55,y-.21,z*.55),(x,y,z)],[.048,.034,.012],6,.04),WOOD,(.68,.57,.45))
-                for k in range(2):
-                    q=.32+r.random()*.12
-                    tint=(.65+r.random()*.23,.78+r.random()*.18,.36+r.random()*.17)
-                    p.add(ico_rock((x+(k-.5)*.24,y+.13+k*.18,z), (q,.23+r.random()*.065,q*.88), j*13+k+91,2),MOSS,tint)
-            p.add(ico_rock((.06,1.57,-.03),(.39,.29,.39),76,2),MOSS,(.86,.94,.52))
+            p.add(curve([(0,0,0),(.06,.38,.03),(-.035,.85,0),(.10,1.30,-.04)],[.106,.084,.052,.018],8,.05),BARK,(.92,.90,.85))
+            # Main forks and an asymmetrical crown with smaller satellite
+            # clumps: many lobes, visible branching and individual leaf mass.
+            for j in range(8):
+                a=j*2.399;d=.27+r.random()*.24;x,z=sin(a)*d,cos(a)*d;y=1.07+r.random()*.34
+                p.add(curve([(0,.48+j*.073,0),(x*.58,y-.22,z*.58),(x,y,z)],[.047,.031,.009],5,.035),BARK,(.90,.88,.81))
+                for k in range(4):
+                    an=a+k*2.399;off=.13+r.random()*.13;xx=x+sin(an)*off;zz=z+cos(an)*off;yy=y+.09+r.random()*.21
+                    q=.18+r.random()*.10
+                    tint=(.77+r.random()*.23,.87+r.random()*.12,.64+r.random()*.25)
+                    p.add(leaf_lobe((xx,yy,zz),(q,.14+r.random()*.11,q*.89),j*27+k+4),LEAVES,tint)
+            for x,y,z in [(0,1.67,.02),(.18,1.58,-.18),(-.17,1.57,.14)]:
+                p.add(leaf_lobe((x,y,z),(.23,.20,.25),101+int((x+1)*10)),LEAVES,(.93,1,.86))
         else:
-            p.add(curve([(0,0,0),(.018,.58,.015),(-.013,1.35,0),(0,2.1,0)],[.073,.056,.031,.009],8,.05),WOOD,(.63,.54,.42))
-            for j in range(6):
-                y=.31+j*.265;rad=.58*(1-j*.137)
-                n=14;v=[];f=[]
-                # Wavy radial skirt, with drooping branch tips and raised ridges.
-                for k,(yy,sc) in enumerate([(y-.13,.75),(y,1),(y+.21,.61),(y+.52,.035)]):
-                    for i in range(n):
-                        a=2*pi*i/n+j*.49; w=1+.17*sin(a*7+j)+.11*sin(a*3+2*j)
-                        v.append((sin(a)*rad*sc*w,yy+(.055*sin(a*4+j) if k<3 else 0),cos(a)*rad*sc*w))
-                for k in range(3):
-                    for i in range(n):
-                        a=k*n+i;b=k*n+(i+1)%n;f.extend([(a,b,a+n),(b,b+n,a+n)])
-                tint=(.48+j*.055,.65+j*.045,.44+j*.04)
-                p.add(raw(v,f),MOSS,tint)
-                if name=='snowPine':
-                    # Snow cap sits on the top half of each foliage skirt.
-                    v2=[(x*1.022,yy+.018,z*1.022) for x,yy,z in v]
-                    p.add(raw(v2,[t for t in f if min(t)>=n]),BONE,(.89,.94,1))
+            p.add(curve([(0,0,0),(.017,.59,.016),(-.014,1.36,0),(0,2.13,0)],[.073,.055,.027,.008],8,.045),BARK,(.82,.79,.73))
+            for j in range(7):
+                y=.33+j*.254;rad=.58*(1-j*.135)
+                n=6 if j<4 else 5
+                for k in range(n):
+                    a=k*2*pi/n+j*.39+r.uniform(-.15,.15)
+                    rr=rad*(.87+r.random()*.21)
+                    t=.79+r.random()*.20
+                    tile=SNOW_NEEDLES if name=='snowPine' and (j>2 or k%4!=0) else NEEDLES
+                    p.add(spruce_spray(y+r.uniform(-.037,.033),rr,a,rr*.36,j*19+k),tile,(t,min(1,t+.08),min(1,t+.05)) if tile==NEEDLES else (.94,.98,1))
+                    if j<3 and k%3==0:
+                        p.add(spruce_spray(y+.105,rr*.63,a+.29,rr*.24,j*43+k),tile,(.82,.91,.86) if tile==NEEDLES else (.95,.99,1))
+            p.add(leaf_lobe((0,2.04,0),(.105,.18,.105),77),SNOW_NEEDLES if name=='snowPine' else NEEDLES,(.95,1,.96))
         for j in range(4):
             a=j*pi/2+.24
-            p.add(tube((sin(a)*.23,.018,cos(a)*.23),(0,.19,0),.026,.061,6),WOOD,(.68,.61,.48))
-    GLB('vegetation').static(pp,{'kind':'vegetation'})
+            p.add(tube((sin(a)*.23,.018,cos(a)*.23),(0,.19,0),.026,.061,6),BARK,(.86,.80,.72))
+    GLB('vegetation','vegetation.jpg').static(pp,{'kind':'vegetation','style':'branch-sprays'})
 
 if __name__=='__main__':
     import sys
@@ -885,6 +1007,10 @@ if __name__=='__main__':
         sys.exit(0)
     if '--vegetation-only' in sys.argv:
         vegetation();sys.exit(0)
+    if '--castle-only' in sys.argv:
+        castle();sys.exit(0)
+    if '--nature-castle' in sys.argv:
+        castle();vegetation();sys.exit(0)
     if '--architecture-only' not in sys.argv:
         for k in ['goblin','orc','troll','knight','recruit','healer','skeleton']:humanoid(k)
         for k in ['bat','drake']:flyer(k)

@@ -12,9 +12,9 @@ import { MAPS, RULES, CARDS, baseOf, starOf } from './data.js';
 import { diag, measureGpu } from './diag.js';
 import { lanes, towerStats } from './game.js';
 import * as T from './gfx/textures.js';
-import { BIOMES, buildLandscape, valleyHeight, rockGeo } from './gfx/landscape.js';
+import { BIOMES, buildLandscape, valleyHeight, rockGeo, crystalClusterGeometry, crystalMaterial, animateLandscapeWater } from './gfx/landscape.js';
 import { plantGeometry, plantMaterial } from './gfx/art.js';
-import { M, TEAM, initMaterials, mesh, free, finishUnit, castleStage, castleFall, shardGeometry, towerModel, eliteHalo, unitModel, animateUnit, castleModel, kingModel, spellModel, deadTreeGeometry, graveGeometry, pillarModel, ruinArchModel, brazierModel } from './gfx/models.js';
+import { M, TEAM, initMaterials, mesh, free, finishUnit, castleStage, castleFall, towerModel, eliteHalo, unitModel, animateUnit, castleModel, kingModel, spellModel, deadTreeGeometry, graveGeometry, pillarModel, ruinArchModel, brazierModel } from './gfx/models.js';
 
 const S = 2.2; // Welt-Einheiten pro Rasterfeld
 const FOG = 0x1d1a22;
@@ -278,6 +278,7 @@ export class Scene3D {
     this.emberPts.material.size *= .55;
     this.runeTex ||= T.runeRingTex();
     const edgeWidth=buildLandscape(this.board,G,map.rows,lanes(G.mapId),S,this.landDetail);
+    this.waterAnimation={water:!!biome.water,springs:!!biome.water&&!biome.snow};
     // Diskrete Grenzsteine: gut sichtbar, aber keine magische Leuchtkette.
     for(let x=-3.6;x<=3.6;x+=1.2) {
       const o=mesh(new THREE.BoxGeometry(.13,.06,.13),M.bronze,x,.008,0);
@@ -352,7 +353,10 @@ export class Scene3D {
     scatter(deadTreeGeometry(), vc, look.dead, 10, 22, 1, 1.8, nearCastle);
     scatter(rockGeo(7,3),new THREE.MeshStandardMaterial({vertexColors:true,map:this.landDetail.surface.rock,bumpMap:this.landDetail.surface.rock,bumpScale:.025,roughness:.9,color:0xdfdcd1}),40,10.6,29,.28,.8,nearCastle);
     scatter(graveGeometry(), rock, look.graves, 9.6, 14, 0.9, 1.3, (x, z) => z > -4 || nearCastle(x, z));
-    if (look.shard) { const [color, emissive, emissiveIntensity, n] = look.shard; scatter(shardGeometry(), new THREE.MeshStandardMaterial({ color, emissive, emissiveIntensity, roughness: 0.25, flatShading: true }), n, 9.2, 17, 0.7, 1.7, nearCastle); }
+    if (look.shard) {
+      const [color, emissive,emissiveIntensity,n]=look.shard;
+      scatter(crystalClusterGeometry(color,emissive),crystalMaterial(emissive,Math.min(.34,emissiveIntensity*.42)),n,9.2,17,.7,1.7,nearCastle);
+    }
     for (let i = 0; i < 4; i++) {
       const a = rnd() * Math.PI * 2, d = 10 + rnd() * 3; let x = Math.cos(a) * d * 1.1, z = Math.sin(a) * d;
       if(biome.water||biome.lava)for(let k=0;k<7&&valleyHeight(x,z)<-1.58;k++){x*=1.08;z*=1.08;}
@@ -515,6 +519,7 @@ export class Scene3D {
   // ---------- Bild für Bild ----------
   sync(G, dt) {
     const t = this.time = (this.time || 0) + dt;   // dt = 0 hält in der Pause alle Bewegungen an
+    if(this.waterAnimation)animateLandscapeWater(this.landDetail,this.waterAnimation.water,this.waterAnimation.springs,t);
     if (G) this.consumeFx(G);
     // Türme
     const seen = new Set();

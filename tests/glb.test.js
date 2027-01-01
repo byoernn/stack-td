@@ -22,9 +22,12 @@ test('22 lokale GLB-Modelle mit gültigen Zugriffen, Atlas und Offline-Cache',()
   assert.deepEqual(readdirSync(at(dir)).filter(x=>x.endsWith('.glb')).sort(),names.map(x=>x+'.glb').sort());
   let bytes=readFileSync(at(dir+'atlas.jpg')).length;
   assert.ok(precache.includes(dir+'atlas.jpg'));
+  const foliage=readFileSync(at(dir+'vegetation.jpg'));bytes+=foliage.length;
+  assert.ok(precache.includes(dir+'vegetation.jpg'));assert.equal(foliage.readUInt16BE(0),0xffd8);
+  assert.ok(foliage.length<100*1024,'Vegetationsatlas unter 100 KiB');
   for(const name of names){
     const {json,b,base}=readModel(name);bytes+=b.length;
-    assert.ok(precache.includes(dir+name+'.glb'));assert.equal(json.images[0].uri,'atlas.jpg');
+    assert.ok(precache.includes(dir+name+'.glb'));assert.equal(json.images[0].uri,name==='vegetation'?'vegetation.jpg':'atlas.jpg');
     assert.equal(json.asset.version,'2.0');assert.equal(json.buffers.length,1);
     const dimensions={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16},types={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4};
     for(const a of json.accessors){
@@ -76,7 +79,15 @@ test('Ein Draw-Call pro Körper; Spielbewegungen und Burgschaden haben ihre Gele
     assert.equal(counts.size,5,kind+' geometry differs, not merely scale');
   }
   const {json}=readModel('castle');assert.deepEqual(json.nodes.map(n=>n.name),['wall','tower','roof','stump','keep','keepRoof']);
-  assert.ok(json.extras.triangles<16000);
+  assert.ok(json.extras.triangles<12500);
+  assert.equal(json.extras.style,'fortified-ward');
+  const tris=Object.fromEntries(json.nodes.map(n=>[n.name,json.accessors[json.meshes[n.mesh].primitives[0].indices].count/3]));
+  const whole=tris.wall+4*(tris.tower+tris.roof)+tris.keep+tris.keepRoof;
+  assert.ok(whole<=22000,'Unbeschädigte Burg mit vier Türmen im Budget');
+  for(const n of json.nodes){
+    const bounds=json.accessors[json.meshes[n.mesh].primitives[0].attributes.POSITION];
+    assert.ok(bounds.max[1]<=3.2&&bounds.min[1]>=-.05,n.name+' Höhe');
+  }
 });
 
 test('Drei plastische Baumtypen teilen sich einen Atlas und bleiben im Geometriebudget',()=>{
@@ -86,7 +97,8 @@ test('Drei plastische Baumtypen teilen sich einen Atlas und bleiben im Geometrie
     const prim=mesh.primitives[0];
     assert.ok(json.accessors[prim.indices].count/3<2200);
   }
-  assert.ok(json.extras.triangles<5000);
+  assert.ok(json.extras.triangles<4600);
+  assert.equal(json.extras.style,'branch-sprays');
 });
 
 test('GLB-Skelette: Hierarchie, inverse Bindematrizen und normierte Vertex-Gewichte',()=>{

@@ -7,16 +7,16 @@ export const TOWER_ASSETS=['archer','cannon','frosttower','mage','poison','flame
 export const MODEL_ASSETS=[...UNIT_ASSETS,...TOWER_ASSETS.map(k=>'tower-'+k),'castle','rocks','vegetation'];
 const assetURL=name=>new URL('../../assets/models/'+name,import.meta.url);
 const models=new Map();
-let atlas, material, spectral, ready;
+let atlas, material, vegetationMaterial, spectral, ready;
 const dims={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
 const types={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array};
-function parseGLB(buffer) {
+function parseGLB(buffer,name) {
   const d=new DataView(buffer);
   if(d.getUint32(0,true)!==0x46546c67||d.getUint32(4,true)!==2||d.getUint32(8,true)!==buffer.byteLength)throw Error('GLB header');
   const end=20+d.getUint32(12,true);
   if(d.getUint32(16,true)!==0x4e4f534a||d.getUint32(end+4,true)!==0x004e4942||end+8+d.getUint32(end,true)!==buffer.byteLength)throw Error('GLB chunks');
   const json=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,end-20)));
-  if(json.asset.version!=='2.0'||json.images?.[0]?.uri!=='atlas.jpg')throw Error('GLB atlas');
+  if(json.asset.version!=='2.0'||json.images?.[0]?.uri!==(name==='vegetation'?'vegetation.jpg':'atlas.jpg'))throw Error('GLB atlas');
   const base=end+8;
   function access(i) {
     const a=json.accessors[i], v=json.bufferViews[a.bufferView], T=types[a.componentType], n=dims[a.type];
@@ -106,15 +106,31 @@ function atlasPromise(){
     im.onerror=()=>{clearTimeout(timer);reject(Error('atlas unavailable'));};im.src=assetURL('atlas.jpg').href;
   });
 }
+function vegetationAtlasPromise(){
+  return new Promise((resolve,reject)=>{
+    const im=new Image(),timer=setTimeout(()=>reject(Error('vegetation atlas timeout')),12000);
+    im.onload=()=>{
+      clearTimeout(timer);
+      const map=new THREE.Texture(im);map.flipY=false;map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;map.needsUpdate=true;
+      vegetationMaterial=new THREE.MeshStandardMaterial({map,roughness:.89,metalness:0,vertexColors:true,side:THREE.DoubleSide});
+      vegetationMaterial.userData.shared=true;resolve();
+    };
+    im.onerror=()=>{clearTimeout(timer);reject(Error('vegetation atlas unavailable'));};
+    im.src=assetURL('vegetation.jpg').href;
+  });
+}
 async function load(name){
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
-  try{const response=await fetch(assetURL(name+'.glb'),{signal:ctrl.signal});if(!response.ok)throw Error('HTTP '+response.status);return parseGLB(await response.arrayBuffer());}
+  try{const response=await fetch(assetURL(name+'.glb'),{signal:ctrl.signal});if(!response.ok)throw Error('HTTP '+response.status);return parseGLB(await response.arrayBuffer(),name);}
   finally{clearTimeout(timer);}
 }
 export function loadDioramaAssets(){
   return ready ||= (async()=>{
-    const [image,files]=await Promise.all([atlasPromise().then(()=>true,()=>false),Promise.allSettled(MODEL_ASSETS.map(load))]);
-    if(image)files.forEach((f,i)=>{if(f.status==='fulfilled')models.set(MODEL_ASSETS[i],f.value);});
+    const [image,foliage,files]=await Promise.all([atlasPromise().then(()=>true,()=>false),vegetationAtlasPromise().then(()=>true,()=>false),Promise.allSettled(MODEL_ASSETS.map(load))]);
+    files.forEach((f,i)=>{
+      const name=MODEL_ASSETS[i];
+      if(f.status==='fulfilled'&&(name==='vegetation'?foliage:image))models.set(name,f.value);
+    });
     if(models.size!==MODEL_ASSETS.length)console.warn('GLB: Ersatzmodelle aktiv',MODEL_ASSETS.length-models.size);
     return models.size;
   })();
@@ -218,5 +234,5 @@ export function glbRockGeometry(seed){
 // Static, textured foreground trees share their buffers and the model atlas.
 export function glbVegetation(kind){
   const part=models.get('vegetation')?.parts.get(kind);
-  return part?{geometry:part.g,material}:null;
+  return part&&vegetationMaterial?{geometry:part.g,material:vegetationMaterial}:null;
 }

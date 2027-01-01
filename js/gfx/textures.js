@@ -218,10 +218,19 @@ export function landscapeTex(seed=67) {
     const k=.82+.035*band+.08*fine;
     return [k*255,k*255,k*255,.5+.025*band+.1*fine];
   });
+  // Vertikal lang gezogene Schaumfäden; periodisch in Y, damit das
+  // Wasser über dieselbe Textur ohne Sprung nach unten laufen kann.
+  const flow=paint(128,(u,v)=>{
+    const a=fbm(u,v,seed+43,3,5),b=fbm(u,v,seed+61,3,12);
+    const f=.5+.5*Math.sin(2*Math.PI*(u*11+.145*Math.sin(v*Math.PI*2)+.18*a));
+    const streak=Math.pow(f,5)*(.48+.52*b),foam=.5+.5*Math.sin(v*Math.PI*8+u*Math.PI*4+a*4.5);
+    const k=.48+.31*a+.20*streak+.10*foam;
+    return [k*235,k*249,k*255,.5];
+  });
   const map=tex(c),bump=tex(h,false);
   const surface=Object.fromEntries(['rock','turf','snow','dirt','cliff'].map(id=>[id,artTexture('surfaces/'+id+'.webp',map)]));
   surface.cliff.wrapS=surface.cliff.wrapT=THREE.MirroredRepeatWrapping;
-  return {map,bump,surface,water:tex(wave.c),waterBump:tex(wave.h,false)};
+  return {map,bump,surface,water:tex(wave.c),waterBump:tex(wave.h,false),flow:tex(flow.c)};
 }
 
 // Kleine Illustrationsbühnen für die gerenderten Spielmodelle. Die Figur bleibt
