@@ -963,15 +963,43 @@ def castle():
     kr.add(tube((0,2.98,0),(0,3.15,0),.031,.006,8),GOLD,(1,.86,.54))
     for part in (wall,p,roof,st,keep,kr):part.surface_finish=True
     GLB('castle').static([wall,p,roof,st,keep,kr],{'kind':'castle','style':'fortified-ward'})
+def fractured_stone(c,s,seed,n=9,levels=4):
+    # Closed, chipped slate/granite mass. Broad angular faces, displaced
+    # vertical clefts, a tilted irregular upper shelf; not an ico sphere.
+    r=random.Random(seed)
+    ang=[2*pi*j/n+r.uniform(-.10,.10) for j in range(n)]
+    radii=[r.uniform(.82,1.12) for _ in ang]
+    heights=[r.uniform(-.16,.16) for _ in ang]
+    V=[];F=[]
+    for k in range(levels):
+        t=k/(levels-1)
+        radius=[.69,1.,.86,.55][k] if levels==4 else [.72,1.,.56][k]
+        y=-.92+1.84*t
+        slide=.17*(t-.4)*sin(seed*.7)
+        for j,a in enumerate(ang):
+            q=radius*radii[j]*(1+.08*sin(j*3.1+k*.8+seed))
+            # The upper ring is asymmetric and partly sheared as if
+            # fractured by a slanted bedding plane.
+            yy=y+heights[j]*(.6+.5*t)+.06*sin(j*1.6+k*2.7)
+            V.append((q*cos(a)+slide,yy,q*sin(a)+.11*t*cos(seed)))
+    for k in range(levels-1):
+        for j in range(n):
+            a=k*n+j;b=k*n+(j+1)%n;d=a+n;e=b+n
+            F.extend([(a,d,b),(b,d,e)])
+    V.extend([(0,-.94,0),(.07,.88,-.07)])
+    for j in range(n):
+        F.extend([(len(V)-2,j,(j+1)%n),(len(V)-1,(levels-1)*n+(j+1)%n,(levels-1)*n+j)])
+    return trans(raw(V,F),c,scale=s)
 def rocks():
     pp=[]
     for i in range(3):
         p=Part('rock'+str(i));pp.append(p)
-        p.add(ico_rock((0,0,0),(.90,.92,.86),15+i*19,2),ROCK,flat=True)
-        for k in range(3):
-            a=(k+.3)*2.1+i*.7
-            p.add(ico_rock((sin(a)*.42,-.05+k*.13,cos(a)*.38),(.51,.68-.1*k,.45),33+k+7*i,1),ROCK,flat=True)
-    GLB('rocks').static(pp,{'kind':'rocks'})
+        p.add(fractured_stone((0,0,0),(.91,.97,.86),15+i*19),ROCK,(.94,.97,.98),flat=True)
+        for k in range(2):
+            a=(k+.3)*2.65+i*.83
+            p.add(fractured_stone((sin(a)*.58,-.34+k*.15,cos(a)*.54),(.47,.52+k*.13,.43),33+k+7*i,5,3),
+                  ROCK,(.89+.05*k,.92,.93),flat=True)
+    GLB('rocks').static(pp,{'kind':'rocks','style':'fractured-outcrops'})
 
 # Trees use a tiny separate 2x2 material atlas: bark, oak leaves, spruce
 # needles and snow-laden spruce. Existing creature/stone atlas stays unchanged.
@@ -1046,6 +1074,8 @@ if __name__=='__main__':
     if '--towers-only' in sys.argv:
         for k in ['archer','cannon','frosttower','mage','poison','flame','ballista']:tower(k)
         sys.exit(0)
+    if '--rocks-only' in sys.argv:
+        rocks();sys.exit(0)
     if '--vegetation-only' in sys.argv:
         vegetation();sys.exit(0)
     if '--castle-only' in sys.argv:

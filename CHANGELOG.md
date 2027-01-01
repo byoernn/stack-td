@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.11.7 – 01.01.2027
+
+- Natürlich geschichtete, zusammenhängende Felskanten mit Vorsprüngen, Einbuchtungen und eingewachsenen 3D-Felsformationen. Drei neu modellierte, kantige GLB-Felsvarianten sowie zwei abgestimmte Schiefer-/Granittexturen.
+- Staffelung von Talhängen und Ferngipfeln, unterschiedlich dichte Waldgruppen und atmosphärischer Tiefenverlauf im bestehenden Terrain. Vegetationswurzeln und Wasserfälle folgen der Geländeform. Bauplätze, Bau-/Wegkoordinaten, Kampfwerte und Kartenregeln unverändert. Kein zusätzlicher Renderpass.
+
 ## 1.11.6 – 01.01.2027
 
 - Feinere Kalksteinoberflächen ohne falsche Fugen auf Einzelquadern, abgestufte Mauer-, Schiefer- und Holztexturen im unverändert 1024² großen Materialatlas. Richtungsabhängige UV-Projektion und weniger eingebrannte Abschattung an den Burgteilen.

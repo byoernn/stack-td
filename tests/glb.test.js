@@ -90,6 +90,19 @@ test('Ein Draw-Call pro Körper; Spielbewegungen und Burgschaden haben ihre Gele
   }
 });
 
+test('Drei geschichtete, geschlossene Felsvarianten bleiben im bisherigen GLB-Budget',()=>{
+  const {json}=readModel('rocks');
+  assert.equal(json.extras.style,'fractured-outcrops');
+  assert.deepEqual(json.nodes.map(n=>n.name),['rock0','rock1','rock2']);
+  assert.ok(json.extras.triangles<=420);
+  for(const mesh of json.meshes){
+    const prim=mesh.primitives[0],bounds=json.accessors[prim.attributes.POSITION];
+    assert.ok(json.accessors[prim.indices].count/3<=140);
+    assert.ok(bounds.max[1]>.6&&bounds.min[1]<-.6);
+    assert.ok(bounds.max.every(x=>x<1.6)&&bounds.min.every(x=>x>-1.6));
+  }
+});
+
 test('Drei plastische Baumtypen teilen sich einen Atlas und bleiben im Geometriebudget',()=>{
   const {json}=readModel('vegetation');
   assert.deepEqual(json.nodes.map(n=>n.name),['oak','pine','snowPine']);

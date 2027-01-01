@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fbm, rng } from './textures.js';
 import { plantGeometry, plantMaterial } from './art.js';
 import { glbRockGeometry, glbVegetation } from './diorama-glb.js';
+import { valleyRelief, rimSurface, cliffSection, CLIFF_LAYERS } from './terrain-profile.js';
 
 export const BIOMES = {
   kristall: { earth:0x8c8455, turf:0x9cba65, rock:0x9ca8a9, cliff:0x77888e, leaf:0xb1c17d, light:0xfff0ce, ambient:0xc2dcf5, water:0x285e72, snow:false, crystal:0x51b9ee },
@@ -19,13 +20,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b,x));
 const noise=(x,z,s)=>fbm((x/40%1+1)%1,(z/40%1+1)%1,s,4,8);
 
 // Weltboden und Dekoration verwenden dieselbe Höhenfunktion.
-export function valleyHeight(x,z) {
-  const d=Math.hypot(x/10,z/11);
-  const rise=clamp((d-0.7)/1.4,0,1);
-  // Broad, uneven ridges rather than a flat lawn around the island.
-  const ridge=.55+.45*Math.sin(x*.29+Math.sin(z*.23)*2.1);
-  return -2.35 + rise*rise*(noise(x,z,17)*6.8+ridge*1.35 + Math.max(0,d-2.1)*1.5);
-}
+export function valleyHeight(x,z) { return valleyRelief(x,z,noise); }
 
 function geoFrom(pos, cols, ids, uv) {
   const g=new THREE.BufferGeometry();
@@ -127,7 +122,10 @@ export function animateLandscapeWater(detail,water,springs,t){
   if(springs)detail.flow.offset.set(0,-((t*.53)%1));
 }
 function variedRocks(board,detail,items,shadow=true){
-  for(let i=0;i<3;i++)batch(board,rockGeo(30+i,3),mineral(detail),items.filter((_,k)=>k%3===i),shadow);
+  for(let i=0;i<3;i++){
+    const m=batch(board,rockGeo(30+i,3),mineral(detail),items.filter((_,k)=>k%3===i),shadow);
+    if(m)m.name=shadow?'diorama-rock-outcrops':'diorama-valley-terraces';
+  }
 }
 
 function batch(board,geom,material,items,shadow=true) {
@@ -165,16 +163,18 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
     return Math.max(w,pathWidth)+.75;
   };
   const Z=8.45, NX=40,NZ=48, p=[],c=[],id=[],uv=[],edge=[];
+  const edgeWidth=z=>widthAt(z)+.16+.20*noise(z*3,0,8)+.11*Math.sin(z*1.32);
+  const surfaceY=(x,z)=>rimSurface(x,z,edgeWidth(z),Z,clear,noise);
   const white=color(0xffffff);
   const earth=white.clone().lerp(color(b.earth),.30),turf=white.clone().lerp(color(b.turf),.22);
   const rock=white.clone().lerp(color(b.rock),.14),cliff=white.clone().lerp(color(b.cliff),.27);
   const topMap=detail.surface[b.snow?'snow':b.lava?'rock':G.mapId==='oedland'?'dirt':'turf'];
   for(let j=0;j<=NZ;j++){
-    const z=(j/NZ*2-1)*Z,w=widthAt(z);
+    const z=(j/NZ*2-1)*Z,w=edgeWidth(z);
     for(let i=0;i<=NX;i++){
-      const u=i/NX*2-1, x=u*(w+Math.pow(Math.abs(u),5)*(.60*noise(z*4,0,8)-.20));
+      const u=i/NX*2-1, x=u*w;
       const outer=Math.max(Math.abs(u),Math.abs(z)/Z);
-      const y=-.065+Math.max(0,outer-.84)*(.9*noise(x,z,3)-.24); // innen eben
+      const y=surfaceY(x,z); // Wege & Bauplätze bleiben eben
       p.push(x,y,z);uv.push(x*.55,z*.55);
       const n=noise(x,z,51),d=noise(x*2,z*2,73);
       const cc=earth.clone().lerp(turf,clamp((n-.27)*1.6,0,1)).multiplyScalar(.89+d*.25);
@@ -184,13 +184,13 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
     }
   }
   const top=new THREE.Mesh(geoFrom(p,c,id,uv),mat(0xffffff,{vertexColors:true,map:topMap,bumpMap:topMap,bumpScale:.025}));
-  top.receiveShadow=true;board.add(top);
+  top.name='diorama-surface';top.receiveShadow=true;board.add(top);
   // Eine geschlossene, unregelmäßig gebrochene Felskante; keine sichtbare Brettplatte.
   for(let j=0;j<=NZ;j++)edge.push(j*(NX+1));
   for(let i=1;i<=NX;i++)edge.push(NZ*(NX+1)+i);
   for(let j=NZ-1;j>=0;j--)edge.push(j*(NX+1)+NX);
   for(let i=NX-1;i>0;i--)edge.push(i);
-  const vp=[],vc=[],vi=[],vu=[],profile=[],layers=9;
+  const vp=[],vc=[],vi=[],vu=[],profile=[],normals=[],layers=CLIFF_LAYERS;
   const moss=color(b.snow?0xe1e8ef:b.lava?0x82736e:G.mapId==='oedland'?0xc1a981:0xa6b66b);
   let length=0;
   const perimeter=edge.reduce((sum,id,j)=>{
@@ -201,79 +201,88 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
   // Duplicate the first profile at the UV seam; mirrored tiles have an
   // even period and do not interpolate across the whole perimeter.
   [...edge,edge[0]].forEach((id,j)=>{
-    const x=p[id*3],y=p[id*3+1],z=p[id*3+2],rad=Math.hypot(x,z)||1;
-    const prev=edge[(j+edge.length-1)%edge.length];
+    const x=p[id*3],y=p[id*3+1],z=p[id*3+2];
+    const prev=edge[(j+edge.length-1)%edge.length],next=edge[(j+1)%edge.length];
     if(j)length+=Math.hypot(x-p[prev*3],z-p[prev*3+2]);
-    // Coherent vertical ribs and irregular shelves; small corner fractures
-    // are tied to the perimeter coordinate, not independent random cubes.
-    const rib=Math.sin((j===edge.length?0:length)*3.1+noise(x*3,z*3,23)*3.2);
-    const fracture=Math.pow(Math.abs(rib),.35)*Math.sign(rib);
-    const strata=[0,.14,.08,.28,.18,.43,.32,.61,.74];
-    const column=.10+noise(x*4,z*4,29)*.25;
-    const cap=noise(x*6,z*6,117);
-    const line=[];
+    // Follow the true outward normal of the terrain rather than pointing
+    // every column away from the origin. Corners & bays remain continuous.
+    const tx=p[next*3]-p[prev*3],tz=p[next*3+2]-p[prev*3+2],tl=Math.hypot(tx,tz)||1;
+    const nx=-tz/tl,nz=tx/tl;
+    const {points,broad,cleft,cap}=cliffSection(x,z,y,j===edge.length?0:length,perimeter,nx,nz,noise);
     for(let k=0;k<layers;k++){
-      const t=k/(layers-1);
-      const dist=k===0?0:strata[k]+Math.sin(t*Math.PI*.72)*(.21*fracture+column);
-      const yy=k===0?y:y-2.76*t+(noise(x*3,z*3,12+k)-.5)*.12;
-      const xx=x+x/rad*dist,zz=z+z/rad*dist;
-      line.push([xx,yy,zz]);
-      vp.push(xx,yy,zz);vu.push(length/perimeter*uRepeats,yy*.37);
+      const [xx,yy,zz]=points[k];
+      vp.push(xx,yy,zz);vu.push(length/perimeter*uRepeats,yy*.40+cap*.10);
       const ledge=k===1||k===3||k===5||k===7;
-      const q=cliff.clone().lerp(rock,ledge?.44:.15).multiplyScalar((ledge?.86:.58)+cap*.19);
-      // A broken moss/snow cap extends onto the first rock shelves. The
-      // lower cliff stays cool and stone-like, with darker recesses.
-      q.lerp(moss,k===0?.63:k===1&&cap>.30?.43:k===2&&cap>.53?.23:k===3&&cap>.76?.10:0);
-      if(k>0)q.multiplyScalar(.86+.14*(.5+.5*fracture));
-      if(k>5)q.multiplyScalar(.84+.12*cap);
+      const q=cliff.clone().lerp(rock,ledge?.46:.12).multiplyScalar((ledge?.80:.62)+cap*.16);
+      q.multiplyScalar(1-(k?cleft*.23:0)+broad*.05);
+      // Moss and snow have an irregular edge and reach the upper shelves.
+      q.lerp(moss,k===0?.68:k===1&&cap>.27?.48:k===2&&cap>.46?.25:k===3&&cap>.66?.17:0);
+      if(k>5)q.multiplyScalar(.83+.12*cap);
       vc.push(q.r,q.g,q.b);
       if(j<edge.length&&k<layers-1){const a=j*layers+k,nn=(j+1)*layers+k;vi.push(a,a+1,nn,a+1,nn+1,nn);}
     }
-    if(j<edge.length)profile.push(line);
+    if(j<edge.length){profile.push(points);normals.push([nx,nz]);}
   });
   const rim=new THREE.Mesh(geoFrom(vp,vc,vi,vu),mat(0xffffff,{vertexColors:true,map:detail.surface.cliff,bumpMap:detail.surface.cliff,bumpScale:.059}));
+  // Weld the duplicated UV seam's normals without losing independent UVs.
+  const nr=rim.geometry.attributes.normal,tmp=new THREE.Vector3();
+  for(let k=0;k<layers;k++){
+    const e=edge.length*layers+k;
+    tmp.set(nr.getX(k)+nr.getX(e),nr.getY(k)+nr.getY(e),nr.getZ(k)+nr.getZ(e)).normalize();
+    nr.setXYZ(k,tmp.x,tmp.y,tmp.z);nr.setXYZ(e,tmp.x,tmp.y,tmp.z);
+  }
+  nr.needsUpdate=true;
   rim.name="diorama-cliff";rim.receiveShadow=rim.castShadow=true;board.add(rim);
 
   // Geröll entlang des Randes, außerhalb der Eingabefläche.
   const stones=[],plants=[],bushes=[],cliffPines=[],oakTrees=[],crystals=[];
   for(let i=0;i<130;i++){
-    const z=(r()*2-1)*Z,side=r()<.5?-1:1, x=side*(widthAt(z)-.52+r()*.32);
+    const z=(r()*2-1)*Z,side=r()<.5?-1:1, x=side*(edgeWidth(z)-.70+r()*.35);
     if(!clear(x,z,.35))continue;
     const s=.095+r()*.34,tint=color(b.rock).lerp(white,.72);
-    stones.push({x,y:-.08-r()*.055,z,sx:s*(.9+r()*.4),sy:s*(.52+r()*.62),sz:s,r:r()*TAU,color:tint.getHex()});
-    // Short, broken pillars along the rock face, below the gameplay surface.
-    if(r()<.26){
-      const size=.30+r()*.45, yy=-1.62-r()*.14;
-      stones.push({x:x+side*.85,y:yy,z,sx:size,sy:.54+r()*.32,sz:size*.73,r:r()*TAU,rz:(r()-.5)*.13,color:tint.getHex()});
-    }
+    stones.push({x,y:surfaceY(x,z)+s*.18,z,sx:s*(.9+r()*.4),sy:s*(.52+r()*.62),sz:s,r:r()*TAU,color:tint.getHex()});
     if(b.crystal&&r()<.15&&clear(x,z,.49)){
       const h=.39+r()*.46;
       for(let j=0;j<4;j++){
         const a=j*TAU/3+r()*.3,scale=j===0?1:.45+r()*.3,d=j===0?0:.18+r()*.1;
-        crystals.push({x:x+side*.12+Math.cos(a)*d,y:h*scale*.41,z:z+Math.sin(a)*d,sx:.17*scale,sy:h*scale,sz:.15*scale,r:r()*TAU,rz:j===0?.04:Math.cos(a)*.35,rx:j===0?.03:Math.sin(a)*.35});
+        const cx=x+side*.12+Math.cos(a)*d,cz=z+Math.sin(a)*d;
+        crystals.push({x:cx,y:surfaceY(cx,cz)+h*scale*.58,z:cz,sx:.17*scale,sy:h*scale,sz:.15*scale,r:r()*TAU,rz:j===0?.04:Math.cos(a)*.35,rx:j===0?.03:Math.sin(a)*.35});
       }
     }
+  }
+  // Large interlocking rock ribs replace isolated rocks floating in the
+  // water. All bases intersect the continuous lower wall, up to 20
+  // formations in the existing three instanced batches.
+  const wetVoids=b.water&&!b.snow?[[-1,-3.3],[1,3.8]]:[];
+  let ribs=0;
+  for(let j=2;j<edge.length&&ribs<20;j+=8){
+    const [x,y,z]=profile[j][4], [nx,nz]=normals[j];
+    if(wetVoids.some(([side,z0])=>side*x>0&&Math.abs(z-z0)<1.15))continue;
+    const q=.43+r()*.32,sy=.55+r()*.31;
+    const tint=color(b.cliff).lerp(white,.65).multiplyScalar(.91+r()*.09);
+    stones.push({x:x+nx*.09,y:y-.10,z:z+nz*.09,sx:q,sy,sz:q*(.71+r()*.23),r:Math.atan2(nx,nz)+r()*.4,rz:(r()-.5)*.09,color:tint.getHex()});
+    ribs++;
   }
   // Dichte Pflanzen zwischen Gebäuden und Wegen. Jede Instanz hält den
   // Sockel und die Laufbahn frei; keine Veränderung an den Koordinaten.
   const lush=G.mapId==='kristall'||G.mapId==='zwilling';
   const lowTint=b.snow?0xc2d5d9:b.lava?0x88736e:G.mapId==='oedland'?0xd5c39c:0xffffff;
   for(let i=0;i<(lush?2100:b.snow?850:680);i++){
-    const z=(r()*2-1)*(Z-.22), x=(r()*2-1)*(widthAt(z)-.15);
+    const z=(r()*2-1)*(Z-.22), x=(r()*2-1)*(edgeWidth(z)-.30);
     if(!clear(x,z,.13)||noise(x,z,91)<(lush?.32:.44))continue;
     const size=.55+r()*.95;
-    plants.push({x,y:-.032,z,sx:size,sy:size*(b.snow?.48:1),sz:size,r:r()*TAU,color:lowTint});
+    plants.push({x,y:surfaceY(x,z)+.015,z,sx:size,sy:size*(b.snow?.48:1),sz:size,r:r()*TAU,color:lowTint});
     if(lush&&r()<.30&&clear(x,z,.35)){
       const s=.54+r()*.80;
-      bushes.push({x,y:-.035,z,sx:s,sy:s*.83,sz:s,r:r()*TAU,color:0xffffff});
+      bushes.push({x,y:surfaceY(x,z)+.01,z,sx:s,sy:s*.83,sz:s,r:r()*TAU,color:0xffffff});
     }
   }
   // Kleine Bäume nur auf dem Außenrand. Innen bleibt jede Position frei.
   if(lush||b.snow)for(let i=0;i<34;i++){
-    const z=(r()*2-1)*Z,side=r()<.5?-1:1,x=side*(widthAt(z)-.41);
+    const z=(r()*2-1)*Z,side=r()<.5?-1:1,x=side*(edgeWidth(z)-.60);
     if(Math.abs(z)<1.3||!clear(x,z,.60)||r()<.24)continue;
     const s=.51+r()*.45;
-    const tree={x,y:-.04,z,sx:s,sy:s*(.92+r()*.25),sz:s,r:r()*TAU};
+    const tree={x,y:surfaceY(x,z)+.02,z,sx:s,sy:s*(.92+r()*.25),sz:s,r:r()*TAU};
     if(lush&&r()<.52)oakTrees.push(tree);else cliffPines.push(tree);
   }
   // Moss, flowers and tufts also root along the rocky lip rather than
@@ -325,9 +334,24 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
     const old=edge[best]*3,oldScore=Math.abs(p[old+2]-z0)+(Math.sign(p[old])!==side?100:0);
     return score<oldScore?i:best;
   },0)):[];
+  // Sample the rock envelope at each waterfall height. The chute rests
+  // on the broken wall, not in it. The same envelope anchors the foam.
+  const flowDistance=(j,y)=>{
+    const [x,,z]=profile[j][0],[nx,nz]=normals[j];
+    let best=0;
+    for(let dj=-1;dj<=1;dj++){
+      const p=profile[(j+dj+edge.length)%edge.length];
+      for(let k=1;k<layers;k++)if(y<=p[k-1][1]&&y>=p[k][1]){
+        const a=p[k-1],d=p[k],t=(a[1]-y)/(a[1]-d[1]||1);
+        best=Math.max(best,(a[0]+(d[0]-a[0])*t-x)*nx+(a[2]+(d[2]-a[2])*t-z)*nz);
+        break;
+      }
+    }
+    return best+.10;
+  };
   const spray=springs.map(j=>{
-    const [x,,z]=profile[j][0],rad=Math.hypot(x,z)||1;
-    return [x+x/rad*1.12,z+z/rad*1.12];
+    const [x,,z]=profile[j][0],[nx,nz]=normals[j],d=Math.max(1.22,flowDistance(j,-1.842));
+    return [x+nx*d,z+nz*d];
   });
   // Vertex-painted shore gradient and quiet water: one existing opaque
   // material, no screen-space reflections/double transparent surface.
@@ -339,7 +363,7 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
     for(let i=0;i<u.count;i++){
       const x=pos.getX(i),z=pos.getZ(i);
       u.setXY(i,x*.51,z*.36);
-      const shore=Math.max(Math.abs(x)-widthAt(clamp(z,-Z,Z))-.40,Math.abs(z)-Z-.40);
+      const shore=Math.max(Math.abs(x)-edgeWidth(clamp(z,-Z,Z))-.53,Math.abs(z)-Z-.53);
       const bank=Math.abs(valleyHeight(x,z)+1.85);
       const k=Math.max(1-clamp(shore/2.5,0,1),.47*(1-clamp(bank/.45,0,1)));
       const tint=deep.clone().lerp(shallow,k*.80).multiplyScalar(.91+.15*noise(x*3,z*3,85));
@@ -361,11 +385,11 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
     for(const j of springs){
       const base=fp.length/3, a=profile[j], next=profile[(j+1)%edge.length], prev=profile[(j+edge.length-1)%edge.length];
       const tx=next[0][0]-prev[0][0],tz=next[0][2]-prev[0][2],tl=Math.hypot(tx,tz)||1;
-      const [x,y,z]=a[0],rad=Math.hypot(x,z)||1, nx=x/rad,nz=z/rad;
+      const [x,y,z]=a[0],[nx,nz]=normals[j];
       // The short upper chute emerges from the stone before rounding the
       // ledge. Widen it at the waterline and give the face pale streaks.
       const heights=[y-.055,y-.20,y-.43,y-.76,y-1.10,-1.57,-1.842];
-      const ext=[.16,.41,.69,.83,.94,1.00,1.08];
+      const ext=[.18,.44,.72,.90,1.03,1.14,1.22].map((d,k)=>Math.max(d,flowDistance(j,heights[k])));
       const widths=[.29,.34,.36,.33,.36,.37,.45];
       for(let k=0;k<heights.length;k++){
         for(let l=0;l<=6;l++){
@@ -384,12 +408,15 @@ export function buildLandscape(board,G,rows,lanes,S,detail) {
   }
   // Tal und seitliche Felsterrassen rahmen die Szene, ohne Sicht auf Wege zu nehmen.
   const cliffs=[];
-  for(let i=0;i<34;i++){
-    const side=i%2?1:-1,z=(r()*2-1)*17,x=side*(widthAt(clamp(z,-Z,Z))+4.5+r()*7.8);
-    const y=valleyHeight(x,z),s=.65+r()*.82;
-    const tint=color(b.cliff).lerp(white,.76).getHex();
-    cliffs.push({x,y:y+s*.35,z,sx:s*(.75+r()*.45),sy:s*(.9+r()*1.2),sz:s,r:r()*TAU,color:tint});
-    cliffs.push({x:x+side*(.4+r()*.8),y:y+s*.12,z:z+.4+r()*.8,sx:s*.65,sy:s*.95,sz:s*.7,r:r()*TAU,color:tint});
+  for(let i=0;i<24;i++){
+    const side=i%2?1:-1,z=(r()*2-1)*20,x=side*(edgeWidth(clamp(z,-Z,Z))+4.8+r()*8.8);
+    const y=valleyHeight(x,z),s=.78+r()*.76;
+    // Outcrops join in little groups of real angular rock GLBs; muted
+    // distant colors and different scales create visible depth.
+    const tint=color(b.cliff).lerp(white,.67).getHex();
+    cliffs.push({x,y:y+s*.54,z,sx:s*(.78+r()*.42),sy:s*(.82+r()*.94),sz:s,r:r()*TAU,color:tint});
+    cliffs.push({x:x+side*(.35+r()*.82),y:y+s*.20,z:z+.35+r()*.8,sx:s*.66,sy:s*.83,sz:s*.76,r:r()*TAU,color:tint});
+    if(i%3===0)cliffs.push({x:x-side*.45,y:y+s*.13,z:z-.66,sx:s*.54,sy:s*.42,sz:s*.55,r:r()*TAU,color:tint});
   }
   variedRocks(board,detail,cliffs,false);
   return widthAt(0);
